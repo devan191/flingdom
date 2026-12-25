@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <title>Flingdom</title>
     <meta name="description" content="A retro physics roguelite. The heroes repossessed your castle: fling monsters at enormous fortresses until they give it back." />
+    <meta property="og:title" content="Flingdom" />
+    <meta property="og:description" content="A retro physics roguelite. Fling monsters at enormous fortresses, right in your browser." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://devan191.github.io/flingdom/" />
+    <meta property="og:image" content="https://devan191.github.io/flingdom/preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#1a1026" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <style>
@@ -14,7 +20,7 @@
       #loading { position: fixed; inset: 45% 0 auto; text-align: center; color: #ffdc8c; font: 16px ui-monospace, Consolas, monospace; }
       #game:has(canvas) ~ #loading { display: none; }
       #turn { display: none; }
-      @media (orientation: portrait) and (max-width: 700px) {
+      @media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
         #turn { display: block; position: fixed; inset: auto 0 12%; text-align: center; color: #ffdc8c; font: 16px/1.4 ui-monospace, Consolas, monospace; pointer-events: none; }
       }
     </style>

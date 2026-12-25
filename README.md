@@ -2,6 +2,8 @@
 
 *The heroes repossessed your castle. Fling everything until they give it back.*
 
+**[Play it in your browser](https://devan191.github.io/flingdom/)**
+
 A retro physics roguelite that runs in the browser. You are a small, recently evicted demon
 lord. Between you and your castle stand four regions of enormous fortresses, full of heroes
 who have never paid rent.
@@ -23,7 +25,7 @@ who have never paid rent.
 - **4 bosses:** a fortress that walks, one that bends gravity, one that flies, and the king in your chair.
 - **Full runs** with a branching map, shops, events, campfires and treasure; permanent upgrades, three siege engines, rising difficulty, endless mode and a daily challenge.
 
-## Play
+## Run it yourself
 
 ```
 npm install
@@ -63,5 +65,5 @@ npm run campaigns     # bots play 15 complete runs (needs a Unix-style shell)
 npm run build         # production build in dist/
 ```
 
-To publish, push to GitHub and set Settings > Pages > Source to "GitHub Actions".
+Every push to `main` is tested, built and published automatically.
 See [CREDITS.md](CREDITS.md) for libraries.
