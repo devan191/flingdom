@@ -55,13 +55,6 @@ export const FOLK: Folk[][] = [
       them: You don't look very good at it.
       @hop fizz 1
       fizz: He's OUT OF PRACTICE!` },
-    { key: 'cook', name: 'A woman with two baskets', pitch: 330, again: `them: She's got the kettle on. I can see the steam from here.`, text: `
-      them: One's for me, and one's for my sister. She lives over there. You see the blue door?
-      gloam: I see it.
-      them: It's four gold, to go to the blue door. So on Sundays I hold up a scarf, and she holds up a scarf, and that's us caught up.
-      @wait 700
-      gloam: How long is this road? With all the booths gone?
-      them: Oh, it'd only be a minute, love.` },
     { key: 'priest', name: 'A gravedigger', pitch: 150, again: `them: They like the weather best. And anything about a horse.`, text: `
       them: Nice and quiet, my trade. I've had no complaints.
       gloam: Do they get visitors?

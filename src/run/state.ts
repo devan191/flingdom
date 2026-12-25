@@ -49,6 +49,8 @@ export interface RunState {
   deedsEarned: number;
   /** The last spot a story scene was told at, so one spot never tells two. */
   told?: string;
+  /** The small map you are on. "key" says which stop it belongs to, and "home" is the map you go back to from a gate you have only looked at. */
+  at?: { key: string; room: string; by: string; home: string; x?: number; y?: number };
 }
 
 export const ROSTER_MAX = 8;

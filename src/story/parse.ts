@@ -15,7 +15,7 @@ export type Step =
 /** Every direction and how many words it needs at least. x runs from -440 to 440 around the middle of the stage, y from 0 (back) to 100 (front). */
 export const VERBS = {
   at: 3, party: 1, walk: 3, face: 2, pose: 2, hop: 1, emote: 2, gone: 1, prop: 4, clear: 1,
-  quake: 1, flash: 0, wait: 1, sfx: 1, song: 1, fade: 1, item: 1, feel: 1, pan: 1, rain: 1, title: 1, fly: 3,
+  quake: 1, flash: 0, wait: 1, sfx: 1, song: 1, fade: 1, item: 1, feel: 1, pan: 1, rain: 1, title: 1, fly: 3, set: 1, keep: 1,
 } as const;
 export type Verb = keyof typeof VERBS;
 

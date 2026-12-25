@@ -5,7 +5,8 @@ import { drawEmote, EMOTES } from '../art/emotes';
 import type { Px } from '../art/px';
 import { LAYERS, drawCamp, drawLayer, type LayerName } from '../art/scenery';
 import { drawBackwall } from '../art/backwall';
-import { drawVoid, paintGround, type GroundPlan } from '../art/ground';
+import { drawFace, drawPortal, paintGround, type Face, type GroundPlan } from '../art/ground';
+import { drawVillager, VILLAGERS } from '../art/villagers';
 import { drawGloom } from '../art/gloom';
 import * as S from '../art/sprites';
 import { drawFloor, drawPeddler, drawScenery, drawWall, framesOf, stepping, type Floor, type Scenery } from '../art/world';
@@ -57,6 +58,7 @@ export function catalogue(): Art {
   art['ghost-phase'] = () => S.drawMonster('ghost', 'phase');
   art['ghost3-phase'] = () => S.drawMonster('ghost', 'phase', true);
   for (const k of Object.keys(FOES) as FoeKind[]) for (const q of S.FOE_POSES) art[`${k}-${q}`] = () => S.drawFoe(k, q);
+  for (const k of VILLAGERS) for (const q of S.FOE_POSES) art[`${k}-${q}`] = () => drawVillager(k, q);
   Object.assign(art, { 'wren-old': () => S.drawWren(true), 'wren-old-talk': () => S.drawWren(true, true), 'wren-young': () => S.drawWren(false), 'wren-young-talk': () => S.drawWren(false, true) });
   for (const q of ['idle', 'talk', 'blink'] as const) art[`peddler-${q}`] = () => drawPeddler(q);
   for (const k of ['chest', 'hare', 'duck', 'egg', 'needle', 'letter', 'cup'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
@@ -74,7 +76,7 @@ export function catalogue(): Art {
     'heart-on': () => S.drawHeart(true), 'heart-off': () => S.drawHeart(false), 'crown-on': () => S.drawCrown(true), 'crown-off': () => S.drawCrown(false),
     star: S.drawStar, deed: S.drawDeed, medal: S.drawMedal, sign: S.drawSign, frostlay: S.drawFrostlay, shield: S.drawShield,
     bone: S.drawBone, cannonball: S.drawCannonball, arrow: S.drawArrow, spark: S.drawSpark, ember: S.drawEmber, mound: S.drawMound,
-    logo: () => drawLogo('UNWEPT', 14),
+    logo: () => drawLogo('GRAME', 14),
   });
 }
 const ANIMS = [
@@ -124,21 +126,27 @@ export function glow(scene: Scene, x: number, y: number, w: number, h: number, c
   }
   return scene.add.image(x, y, 'glow-soft').setDisplaySize(w, h).setTint(color).setAlpha(alpha).setBlendMode('ADD');
 }
-/** The land around a whole region, painted in one go. Only one is kept, because they are big. */
+/** The floor of one map. The last few are kept, so going in and out of a door is instant. */
 export function groundTexture(scene: Scene, plan: GroundPlan, name: string): string {
   const key = `ground-${name}`;
   if (scene.textures.exists(key)) return key;
-  for (const old of scene.textures.getTextureKeys()) if (old.startsWith('ground-')) scene.textures.remove(old);
-  const tex = scene.textures.createCanvas(key, plan.w, plan.h)!;
-  const img = tex.context.createImageData(plan.w, plan.h);
-  new Uint32Array(img.data.buffer).set(paintGround(plan));
+  const old = scene.textures.getTextureKeys().filter((k) => k.startsWith('ground-'));
+  for (const k of old.slice(0, Math.max(0, old.length - 5))) scene.textures.remove(k);
+  const { w, h, data } = paintGround(plan);
+  const tex = scene.textures.createCanvas(key, w, h)!;
+  const img = tex.context.createImageData(w, h);
+  new Uint32Array(img.data.buffer).set(data);
   tex.context.putImageData(img, 0, 0);
   tex.refresh();
   return key;
 }
-export function ensureVoid(scene: Scene, region: number): string {
-  const key = `below-${region}`;
-  return scene.textures.exists(key) ? key : addTexture(scene, key, drawVoid(region));
+export function faceTexture(scene: Scene, f: Face): string {
+  const key = `face-${f.w}-${f.door}-${f.paint}-${f.roof}-${f.wall}-${f.panes.join('_')}${f.lamp ? '-lit' : ''}${f.boarded ? '-shut' : ''}`;
+  return scene.textures.exists(key) ? key : addTexture(scene, key, drawFace(f));
+}
+export function portalTexture(scene: Scene, region: number, broken: boolean): string {
+  const key = `portal-${region}-${broken}`;
+  return scene.textures.exists(key) ? key : addTexture(scene, key, drawPortal(region, broken));
 }
 export function ensureWall(scene: Scene, kind: 'hall' | 'kitchen'): string {
   const key = `wall-${kind}`;

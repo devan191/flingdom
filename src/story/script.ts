@@ -60,9 +60,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @emote grudge dots
     grudge: Your bath is ready, my lord.
     @walk gloam 40 50 90
-    grudge: It is through the door at the far end. If you should pass the others, say something to them. Anything. They have kept every word you ever said.
-    > Arrow keys or WASD to walk. You can also click where you want to go.
-    > Press Z or Enter beside somebody to talk, or click on them. Most things here can be looked at, too.`, 'tea'],
+    grudge: It is through the door at the far end. If you should pass the others, say something to them. Anything. They have kept every word you ever said.`, 'tea'],
 
   prologue: ['bath', 3, `
     @at gloam 0 30 r
@@ -170,8 +168,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     gloam: Then I want my house back. Fling them all.
     @sfx fling
     @hop fizz 3
-    @pose gloam -
-    > The road leads east. Follow it.`, 'tea'],
+    @pose gloam -`, 'tea'],
 
   // --- arriving ----------------------------------------------------------------
   'region-0': ['arrive', 0, `
@@ -198,8 +195,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     grudge: I couldn't say, my lord.
     gloam: You couldn't, or you won't?
     @wait 600
-    grudge: I gave my word to somebody, my lord. He was in a dreadful state at the time.
-    > Walk on to choose your road. Signs show what is waiting at the end of each one.`],
+    grudge: I gave my word to somebody, my lord. He was in a dreadful state at the time.`],
   'region-1': ['arrive', 1, `
     @party -120
     @fade in 500

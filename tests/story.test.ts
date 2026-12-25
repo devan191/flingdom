@@ -7,6 +7,8 @@ import { nameOf } from '../src/story/names';
 import { flatten, parse, type Step } from '../src/story/parse';
 import { CAMPSITE, ELITES, EVICTED, FOLK, GUARDS, HALL, LOOKS, PARTY_TALK, PEDDLER, REMATCH, STRANGER, TREASURE } from '../src/story/folk';
 import { CAST, MEMORIES, SCENES, type Speaker } from '../src/story/script';
+import { ARRIVE, ROW, SEE } from '../src/story/row';
+import { HAND_MADE, makePlace } from '../src/world/places';
 import { EMOTES } from '../src/art/emotes';
 import { SCENERY } from '../src/art/world';
 import { SONG_NAMES } from '../src/audio/song';
@@ -89,6 +91,30 @@ describe('story', () => {
     for (const list of Object.values(PARTY_TALK)) for (let n = 0; n <= 4; n++) expect(list.some((t) => t.needs <= n && n <= t.until)).toBe(true);
     for (const t of Object.values(PARTY_TALK).flat()) check(t.text.slice(0, 40), parse(t.text), []);
     for (const [k, list] of Object.entries(LOOKS)) { expect(k in SCENERY, k).toBe(true); for (const t of list) check(k, parse(t), []); }
+  });
+
+  it('everybody in Lantern Row makes sense, whatever you know and whatever you did', () => {
+    const flags = ['hob', 'scarf', 'asked', 'told', 'kept', 'pip', 'crisp', 'ivy'];
+    for (const v of Object.values(ROW)) {
+      expect(readable(v.name)).toEqual([]);
+      expect(art.has(`${v.key}-talk`) || art.has(v.key), v.key).toBe(true);
+      check(v.name, parse(v.rest), [v.key]);
+      const met = new Set<string>();
+      for (let n = 0; n < 2 ** flags.length; n++) for (const ever of [false, true]) {
+        const has = (f: string) => !!(n & (1 << flags.indexOf(f)));
+        const says = v.says({ now: (f) => !ever && has(f), ever: (f) => ever && has(f) });
+        expect(says.length, v.name).toBeGreaterThan(0);
+        expect(new Set(says).size).toBe(says.length);
+        for (const t of says) if (!met.has(t)) { met.add(t); check(v.name, parse(t), [v.key]); }
+      }
+    }
+    check('arrive', parse(ARRIVE), []);
+    for (const [k, t] of Object.entries(SEE)) check(k, parse(t), []);
+    // Everything that was written can be found, and nothing is said by two different things.
+    const looks = HAND_MADE.flatMap((id) => { const p = makePlace(id, { region: 0, seed: 1, by: 'e', ways: ['e'], kind: 'start' }); return [...p.looks.map((l) => l.text), ...p.props.flatMap((q) => q.look ?? [])]; });
+    for (const [k, t] of Object.entries(SEE)) if (k !== 'castle') expect(looks.filter((l) => l === t).length, k).toBe(1);
+    for (const t of looks) if (t !== LOOKS.hay![0]) expect(looks.filter((l) => l === t).length, t).toBe(1);
+    for (const t of looks) check(t.slice(0, 40), parse(t), []);
   });
 
   const at = (region: number, phase: RunState['phase'], kind: 'battle' | 'boss' | null): RunState => {

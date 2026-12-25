@@ -1,4 +1,4 @@
-# Unwept
+# Grame
 
 *He hid his heart where grief could not find it. A hundred years later, neither can he.*
 
@@ -11,6 +11,8 @@ volunteered to be thrown.
 
 ![The title screen: a grave with a red scarf, and one lit window](docs/title.jpg)
 
+![Lantern Row, where the lamplighter is still lighting lamps for nobody](docs/village.jpg)
+
 | | |
 |---|---|
 | ![A castle in the Toll Marches](docs/marches.jpg) | ![A monastery of ice](docs/audit.jpg) |
@@ -18,7 +20,7 @@ volunteered to be thrown.
 
 ## What is in it
 
-- **A story you walk through.** Four lands seen from above, with your friends behind you: roads that really fork, castles you can see before you choose them, people who never repeat themselves in one run, and scenes that play out where they happen.
+- **A story you walk through.** Small places, one after another, with your friends behind you: a village with doors to go through, people who know each other and remember what you did, and roads that really fork. Lantern Row, the first village, is built by hand; the rest follow one at a time.
 - **Buildings that come down under their own weight.** Castles, villages, monasteries, palaces and 48 stranger places, built fresh each time. Take out what holds them up and gravity does the rest.
 - **People inside with something to lose.** 15 kinds of hero, each with a name, a voice and a face. They bicker, they jeer when you miss, and they panic when you do not.
 - **Living scenery:** waterfalls, windmills, fountains, boats and whales, and balloons and biplanes that are worth hitting.

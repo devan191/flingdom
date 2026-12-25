@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { C, num } from '../art/palette';
 import { audio } from '../audio/audio';
-import { VIEW_W } from '../config';
+import { VIEW_H, VIEW_W } from '../config';
 import { pages, TALK } from '../story/pages';
 import { reducedMotion, text } from './fx';
 import { box, button, pic, type Button, type Menu } from './ui';
@@ -37,6 +37,9 @@ export class TalkBox {
     this.more = text(s, TALK.x + TALK.w - 20, TALK.y + TALK.h - 26, '>', 3, C.gold1).setOrigin(1, 0).setDepth(52);
     this.hide();
   }
+  /** Sits at the foot of the screen instead of the top, whichever keeps clear of the people talking. */
+  low = false;
+  private get y(): number { return this.low ? VIEW_H - TALK.h - 14 : TALK.y; }
   get open(): boolean { return this.g.visible; }
   /** Letters are still appearing. */
   get busy(): boolean { return this.open && this.shown < this.full.length; }
@@ -46,15 +49,17 @@ export class TalkBox {
     this.voice = voice;
     this.queue = pages(line, !!voice.face);
     this.g.setVisible(true).clear();
-    box(this.g, TALK.x, TALK.y, TALK.w, TALK.h, { edge: voice.name ? voice.color : C.lord2 });
+    box(this.g, TALK.x, this.y, TALK.w, TALK.h, { edge: voice.name ? voice.color : C.lord2 });
     const left = TALK.x + 24 + (voice.face ? TALK.face : 0);
     if (voice.face) {
-      this.g.fillStyle(num(C.night1)).fillRect(TALK.x + 14, TALK.y + 14, 108, TALK.h - 28);
+      this.g.fillStyle(num(C.night1)).fillRect(TALK.x + 14, this.y + 14, 108, TALK.h - 28);
       this.look(voice.face, voice.flip);
     }
     this.face.setVisible(!!voice.face);
-    this.name.setText(voice.name).setTint(num(voice.color)).setX(left).setVisible(!!voice.name);
-    this.words.setPosition(left, TALK.y + (voice.name ? 37 : 26)).setTint(num(voice.name ? C.cream0 : C.lord0)).setVisible(true);
+    this.name.setText(voice.name).setTint(num(voice.color)).setPosition(left, this.y + 13).setVisible(!!voice.name);
+    this.words.setPosition(left, this.y + (voice.name ? 37 : 26)).setTint(num(voice.name ? C.cream0 : C.lord0)).setVisible(true);
+    this.face.y = this.y + TALK.h / 2 + 4;
+    this.more.y = this.y + TALK.h - 26;
     this.turn();
     return new Promise((ok) => { this.done = ok; });
   }
@@ -93,7 +98,7 @@ export class TalkBox {
       this.m.keys = true;
       const w = Math.min(430, Math.floor((TALK.w - (options.length - 1) * 16) / options.length));
       const left = (VIEW_W - options.length * w - (options.length - 1) * 16) / 2;
-      this.choices = options.map((label, i) => button(this.m, left + i * (w + 16), TALK.y + TALK.h + 10, w, 50, { label, onPress: () => pick(i) }));
+      this.choices = options.map((label, i) => button(this.m, left + i * (w + 16), this.low ? this.y - 60 : TALK.y + TALK.h + 10, w, 50, { label, onPress: () => pick(i) }));
       const pick = this.pick = (i: number) => {
         this.choices.forEach((b) => b.destroy());
         this.choices = [];

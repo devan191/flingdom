@@ -50,7 +50,7 @@ function face(p: Px, x: number, y: number, pose: FoePose, eye: string = C.ink): 
 
 interface Look { top: readonly string[]; legs?: string | null; belt?: string; robe?: boolean; hair?: string; wide?: number; bare?: boolean }
 /** A stout person on a 34x42 canvas. The face starts at (11, 14), feet stand on row 40. */
-function person(look: Look, pose: FoePose): Px {
+export function person(look: Look, pose: FoePose): Px {
   const p = new Px(34, 42);
   const [hi, mid, lo] = look.top;
   const k = look.wide ?? 0;
@@ -72,7 +72,7 @@ function person(look: Look, pose: FoePose): Px {
   if (look.hair) p.rect(10, 11, 14, 4, look.hair).rect(10, 14, 2, 5, look.hair).rect(22, 14, 2, 5, look.hair);
   return look.bare ? p : face(p, 11, 14, pose);
 }
-const finish = (p: Px) => p.outline(C.ink);
+export const finish = (p: Px) => p.outline(C.ink);
 /** Rows that widen from a point: hats, mostly. */
 const cone = (p: Px, cx: number, y: number, rows: number, from: number, to: number, [hi, mid, lo]: readonly string[], lean = 0) => {
   for (let j = 0; j < rows; j++) {

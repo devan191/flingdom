@@ -20,6 +20,7 @@ import { CAST, PARTY, SCENES, type SceneId, type Speaker, type StoryScene } from
 import { feelings } from '../story/when';
 import { BAND, floorY, setRoom, sizeOf, type Room, type Thing } from '../world/rooms';
 import { DUSK, flashOn, reducedMotion } from './fx';
+import { Coach } from './coach';
 import { TalkBox, type Voice } from './talk';
 import { backwallTexture, BLEED, blockTexture, ensureFloor, ensureRegion, ensureScenery, ensureWall, INSET, LAYERS, MATERIAL_LIST, stepTexture, glow } from './textures';
 import { button, centred, enter, go, label, modal, pic, RARITY_COLOR, tile, toastAchievements, TopBar, unitTip, type Button, type Menu } from './ui';
@@ -115,11 +116,13 @@ export class World extends Phaser.Scene {
     this.ui = [];
     this.keepsake = [];
     this.bars = [];
+    this.staged = !!data.scene;
     this.busy = this.hurry = this.leaving = this.held = this.rain = false;
     this.walkTo = this.camTo = this.near = this.skip = null;
     this.keys = {};
     this.clock = 0;
     this.chatted.clear();
+    this.coach = null;
     this.build();
     this.m = enter(this, scene?.song as SongName ?? this.room.song);
     this.m.keys = false;
@@ -129,7 +132,7 @@ export class World extends Phaser.Scene {
     this.listen();
     this.muster();
     this.look(true);
-    this.m.onBack = () => { if (this.busy) { if (this.data_.scene) this.hurryUp(); else this.box.press(); } else if (!this.leaving) this.leave('title'); };
+    this.m.onBack = () => { if (this.busy) { if (this.staged) this.hurryUp(); else this.box.press(); } else if (!this.leaving) this.leave('title'); };
     if (r) toastAchievements(this, checkAchievements(r), false);
     if (scene) void this.play(data.scene!, scene);
     else this.free(true);
@@ -310,6 +313,8 @@ export class World extends Phaser.Scene {
   }
   /** How far back you stand to look at something. */
   protected lookFrom(_t: Thing): number { return 2; }
+  /** A scene is being acted out, so the camera belongs to the stage. While you only chat, it stays with you. */
+  protected staged = false;
   protected look(now = false): void {
     const l = this.lord;
     const max = Math.max(0, this.room.width - VIEW_W);
@@ -319,7 +324,7 @@ export class World extends Phaser.Scene {
       const t = 1 - Math.max(0, c.left) / c.time;
       this.cam = c.from + (c.x - c.from) * (t * t * (3 - 2 * t));
     } else {
-      const want = Phaser.Math.Clamp((this.busy && this.data_.scene ? this.room.anchor : l.x + (l.left ? -40 : 60)) - VIEW_W / 2, 0, max);
+      const want = Phaser.Math.Clamp((this.staged ? this.room.anchor : l.x + (l.left ? -40 : 60)) - VIEW_W / 2, 0, max);
       this.cam = now ? want : this.cam + (want - this.cam) * Math.min(1, this.game.loop.delta / 190);
     }
     this.cam = Phaser.Math.Clamp(this.cam, 0, max);
@@ -333,12 +338,15 @@ export class World extends Phaser.Scene {
   /** Hands the controls over. */
   protected free(entering = false): void {
     this.busy = false;
+    this.staged = false;
     this.hurry = false;
     this.cameras.main.setAlpha(1);
     this.box.hide();
     this.letterbox(false);
     void entering;
   }
+  /** How to play, in its own place and its own voice: never in the box people talk in. */
+  protected coach: Coach | null = null;
   protected barTitle(r: RunState): string { return `${proper(REGIONS[r.region].name)}${r.loop ? ` (lease ${r.loop + 1})` : ''}  ${r.path.length}/8`; }
   protected top: TopBar | null = null;
   protected furniture(r: RunState): void {
@@ -427,7 +435,7 @@ export class World extends Phaser.Scene {
     this.leaving = false;
     if (this.data_.codex) { this.leaving = true; return go(this, 'codex', { tab: 4 }); }
     if (id === 'home') this.actors.get('grudge')!.talk = HALL.grudge;
-    if (id === 'home' || id === 'gate') { this.regroup(); return this.free(); }
+    if (id === 'home' || id === 'gate') { this.regroup(); this.free(); this.coach = new Coach(this, id === 'home' ? ['walk', 'talk'] : ['walk']); return; }
     if (id === 'prologue') return this.leave('gate');
     if (id.startsWith('before') && this.r) return this.battle();
     this.leaving = true;
@@ -448,6 +456,7 @@ export class World extends Phaser.Scene {
   /** A short exchange out on the road. */
   protected async act(steps: Step[], them: string): Promise<void> {
     this.busy = true;
+    this.coach?.done('talk');
     this.walkTo = null;
     await this.perform(steps, them);
     this.box.hide();
@@ -548,9 +557,16 @@ export class World extends Phaser.Scene {
       case 'feel': if (!this.hurry) { this.feel(args[0]); return this.pause(1300); } break;
       case 'pan': this.camTo = { x: mid + n(0) - VIEW_W / 2, from: this.cam, left: n(1, 900), time: n(1, 900) }; return this.pause(n(1, 900));
       case 'rain': this.rain = args[0] === 'on'; break;
+      case 'set': case 'keep': this.note(args[0], verb === 'keep'); break;
       case 'title': break;
     }
     return undefined;
+  }
+  /** Remembers something you did: until the end of this run, or for good. */
+  protected note(flag: string, always: boolean): void {
+    if (this.data_.codex) return;
+    if (this.r) this.r.dealt[`q/${flag}`] = '1';
+    if (always && !save.story.includes(`q/${flag}`)) { save.story.push(`q/${flag}`); if (this.r) this.r.dealt[`new/${flag}`] = '1'; persist(); }
   }
   protected sound_(name: string): void {
     const s: Record<string, () => void> = {
@@ -637,7 +653,9 @@ export class World extends Phaser.Scene {
     const dt = Math.min(ms, 60) / 1000;
     this.clock += dt;
     this.box.update(dt);
+    const was = { x: this.lord.x, y: this.lord.y };
     if (!this.busy && !this.leaving && !this.m.layer) this.steer(dt);
+    this.coach?.update(this.busy ? 0 : Math.hypot(this.lord.x - was.x, (this.lord.y - was.y) * DEEP), this.busy || this.leaving);
     for (const a of this.actors.values()) this.animate(a, dt);
     this.stage.sort('depth');
     this.look();
@@ -699,7 +717,7 @@ export class World extends Phaser.Scene {
   }
   /** Development only: strides on without stopping to look at anything. */
   march(): void {
-    if (this.data_.scene && this.busy && !this.hurry) return this.hurryUp();
+    if (this.staged && this.busy && !this.hurry) return this.hurryUp();
     if (this.box.asking) return this.box.choose(Math.floor(Math.random() * 2));
     if (this.busy) { this.box.press(); return; }
     if (!this.leaving && !this.walkTo) this.walkTo = { x: this.room.width + 60, y: Math.random() * 100, then: null };

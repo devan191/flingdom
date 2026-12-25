@@ -31,7 +31,8 @@ export function makeMap(seed: number): MapNode[] {
   const edges = new Set<string>();
   const starts = [0, 1, 2, 3].sort(() => r() - 0.5);
   for (let p = 0; p < 5; p++) {
-    let col = p < 3 ? starts[p] : Math.floor(r() * LANES);
+    // Three ways to set out, and never a fourth.
+    let col = starts[p < 3 ? p : Math.floor(r() * 3)];
     at(0, col);
     for (let row = 0; row < REST_ROW; row++) {
       const options = [col - 1, col, col, col + 1].filter((c) => {

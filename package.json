@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Unwept: a story about a demon lord who hid his heart, told by walking, talking and knocking down castles.",
+  "description": "Grame: a story about a demon lord who hid his heart, told by walking, talking and knocking down castles.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

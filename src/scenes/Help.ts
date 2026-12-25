@@ -104,7 +104,7 @@ const PAGES: Page[] = [
     p.say(L, TOP, 'Heroes act after every throw. Point at anybody in a building to see what they do. Watch their faces, too: they know when you are about to get it right.', { max: 820 });
     const kinds: FoeKind[] = ['knight', 'priest', 'engineer', 'archer', 'bombardier', 'paladin', 'taxman', 'goose'];
     kinds.forEach((k, i) => {
-      const [x, y] = [L + 20 + (i % 2) * 420, 186 + Math.floor(i / 2) * 60];
+      const [x, y] = [L + 20 + (i % 2) * 420, 172 + Math.floor(i / 2) * 72];
       p.pic(x, y + 16, `${k}-idle`, 48);
       p.say(x + 38, y, FOES[k].name, { color: C.blue0 });
       p.say(x + 38, y + 20, FOES[k].hint, { color: C.cream1, max: 356 });
@@ -129,7 +129,7 @@ const PAGES: Page[] = [
     p.say(L, 414, 'CHAINS: keep things breaking without a pause and each piece pays more.', { color: C.gold1, max: 800 });
   } },
   { title: 'THE ROAD HOME', draw: (p) => {
-    p.say(L, TOP, 'WALK with the arrow keys or WASD, or press where you want to go. Hold Shift to run. TALK and look at things with Z, or press on them. Where the road splits, a sign on each branch shows what is at the end of it. Pick one, and the others close behind you:', { max: 820 });
+    p.say(L, TOP, 'WALK with the arrow keys or WASD, or press where you want to go. Hold Shift to run. TALK and look at things with Z, or press on them. Walk into a door to go in, and off the edge to go on. Signs show what comes next:', { max: 820 });
     const stops: [string, string, string][] = [
       ['node-battle', 'BATTLE', 'Evict everyone, choose a reward.'], ['node-elite', 'ELITE', 'Harder. Always pays a relic.'],
       ['node-shop', 'SHOP', 'Buy monsters, relics and hearts.'], ['node-event', 'STRANGER', 'Something odd, and a choice.'],

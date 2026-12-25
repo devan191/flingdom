@@ -1,8 +1,8 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { FoeKind } from '../sim/defs';
 import { FOES, REGIONS } from '../sim/defs';
+import { TILE } from '../art/ground';
 import { C, num } from '../art/palette';
-import type { Scenery } from '../art/world';
 import { audio } from '../audio/audio';
 import { VIEW_H, VIEW_W } from '../config';
 import { preview, route, visit } from '../run/flow';
@@ -12,484 +12,520 @@ import { proper } from '../run/wrap';
 import { save } from '../store';
 import { deal, hear, metOn } from '../story/deal';
 import { CAMPSITE, ELITES, EVICTED, FOLK, GUARDS, PEDDLER, REMATCH, STRANGER, TREASURE, type Folk } from '../story/folk';
-import { parse } from '../story/parse';
+import { parse, type Step } from '../story/parse';
+import { ARRIVE, SEE, type Quest } from '../story/row';
 import { CAST } from '../story/script';
 import { feelings, pendingScene, ruinScene } from '../story/when';
-import { asideAt, FORT, fortAt, inYard, isFort, layField, offRoad, ROAD as WIDE, START, type Field as Land, type P, type Road, type Spot } from '../world/field';
-import { sizeOf, type Room, type Thing } from '../world/rooms';
+import { arrival, beyond, Ground, makePlace, ROW_ENDS, type Exit, type P, type Place, type Prop, type Side, type Soul, type Stop, type Way } from '../world/places';
+import { sizeOf, type Room } from '../world/rooms';
+import { Coach } from './coach';
 import { DUSK, reducedMotion } from './fx';
-import { ensureScenery, ensureVoid, glow, groundTexture } from './textures';
-import { box, button, centred, go, label, pic } from './ui';
+import { ensureScenery, faceTexture, glow, groundTexture, portalTexture } from './textures';
+import { box, centred, go, label, pic } from './ui';
 import { DEEP, GAP, ROAD, ROAD_NOTE, TRAIL, World, type Actor, type Target } from './World';
 
-/** What the locals pull across a road that is closed. */
-const BARRIER: Scenery[] = ['fence', 'icicle', 'crates', 'hedge'];
 const CLOSED = [
   '> The road behind you has been closed. A notice says that regret is two gold.',
   '> The snow has already filled in the way that you came.',
   '> Somebody has stacked crates across the way back. "NO RETURNS," they say.',
   '> The hedge has been grown across the path. It must have taken years, or a wizard.',
 ];
+const isFort = (k: string): boolean => k === 'battle' || k === 'elite' || k === 'boss';
+const keyOf = (r: RunState): string => `${r.loop}/${r.region}/${r.path.length}`;
 
-/** The country from above. Every road there is can be seen, and you walk the one you want. */
+/** One small map at a time. You walk about in it, and leave by an edge or a door. */
 export class Field extends World {
-  private land!: Land;
-  private spot!: Spot;
-  /** The roads you may take from here. */
-  private ways: Road[] = [];
-  private back: P[] = [];
-  private live: { destroy: () => void }[] = [];
-  private cards: { road: Road; at: P; show: (on: boolean) => void }[] = [];
-  private eye = { x: 0, y: 0, z: 1 };
-  private tour: { pts: P[]; t: number; ms: number; done: () => void } | null = null;
-  private deep!: Phaser.GameObjects.TileSprite;
-  private lantern!: Phaser.GameObjects.Image;
+  private place_!: Place;
+  private ground!: Ground;
+  /** The stop on the road that this map belongs to, whether or not you have settled on it. */
+  private node: number | null = null;
+  private ways = new Map<Way, number>();
+  private eye = { x: 0, y: 0 };
   private route: P[] = [];
+  private cards: { at: P; show: (on: boolean) => void }[] = [];
+  private lantern!: Phaser.GameObjects.Image;
+  private sails: Phaser.GameObjects.Graphics | null = null;
   private goalOpen = false;
   private glintAt: { p: P; id: string } | null = null;
+  private came!: P & { dx: number; dy: number };
 
   constructor() {
     super('field');
   }
 
+  // --- which map ----------------------------------------------------------------
+
+  /** Where you are, or where you ought to be if nobody has written it down. */
+  private spot(r: RunState): NonNullable<RunState['at']> {
+    const key = keyOf(r);
+    if (r.at?.key === key) return r.at;
+    const n = here(r);
+    const room = !n ? (r.region === 0 ? 'road' : 'way@-1/e') : isFort(n.kind) ? (r.phase === 'node' ? `gate@${n.id}/e` : `yard@${n.id}`) : `way@${n.id}/e`;
+    return (r.at = { key, room, by: 'in', home: room });
+  }
   protected override makeRoom(): Room {
     const r = this.r!;
-    this.land = layField(r.map, r.region, hash(r.seed, 'field', r.loop, r.region));
-    this.spot = this.land.spots.get(here(r)?.id ?? START)!;
-    this.live = [];
-    this.cards = [];
+    const at = this.spot(r);
+    const m = /^(\w+)@(-?\d+)(?:\/(\w))?$/.exec(at.room);
+    this.node = m && Number(m[2]) >= 0 ? Number(m[2]) : null;
+    this.ways = this.waysOn(r);
+    const kind = this.node === null ? 'start' : r.map[this.node].kind;
+    const stop: Stop = { region: r.region, seed: hash(r.seed, 'place', r.loop, r.region, this.node ?? -1), by: (m?.[3] ?? 'e') as Way, ways: [...this.ways.keys()], kind };
+    this.place_ = makePlace(at.room, stop);
+    this.ground = new Ground(this.place_);
     this.route = [];
-    this.ways = [];
-    this.tour = this.glintAt = this.shut = null;
+    this.cards = [];
     this.goalOpen = false;
-    const from = r.path[r.path.length - 2] ?? START;
-    this.back = this.spot.id === START ? this.land.entry : this.land.roads.find((q) => q.from === from && q.to === this.spot.id)?.pts ?? this.land.entry;
-    this.eye = { x: this.spot.x, y: this.spot.y, z: 1 };
-    return { region: r.region, floor: r.region as 0, indoors: false, width: this.land.w, things: [], people: [], anchor: this.spot.x, start: this.spot.x, song: (['region0', 'region1', 'region2', 'region3'] as const)[r.region] };
+    this.glintAt = this.sails = null;
+    const from = arrival(this.place_, at.by);
+    this.came = at.x !== undefined && at.y !== undefined && this.ground.open(at.x, at.y) ? { x: at.x, y: at.y, dx: 0, dy: 1 } : from;
+    at.x = at.y = undefined;
+    this.eye = { x: this.came.x, y: this.came.y };
+    const indoors = !!this.place_.paper;
+    return { region: r.region, floor: r.region as 0, indoors, width: this.ground.w, things: [], people: [], anchor: this.came.x, start: this.came.x, song: (['region0', 'region1', 'region2', 'region3'] as const)[r.region] };
+  }
+  /** The roads on from the stop where you last settled something. */
+  private waysOn(r: RunState): Map<Way, number> {
+    const n = here(r);
+    const ids = (n && r.phase === 'node' ? n.next : choices(r)).slice(0, 3);
+    const sides: Way[] = ids.length > 2 ? ['n', 'e', 's'] : ids.length === 2 ? (n && n.id % 2 ? ['e', 's'] : ['n', 'e']) : ['e'];
+    return new Map(ids.map((id, i) => [sides[i], id]));
   }
   protected override fy(y: number): number { return y * DEEP; }
   protected override mark(y: number): number { return this.lord.y + (y - 50) * 0.55; }
   protected override depthOf(py: number): number { return py / DEEP; }
-  protected override onScreen(x: number, y: number): P { const { eye } = this; return { x: (x - eye.x) * eye.z + VIEW_W / 2, y: (y - eye.y) * eye.z + VIEW_H / 2 }; }
-  protected override pointed(p: Phaser.Input.Pointer): P { const { eye } = this; return { x: (p.x - VIEW_W / 2) / eye.z + eye.x, y: (p.y - VIEW_H / 2) / eye.z + eye.y }; }
+  protected override onScreen(x: number, y: number): P { return { x: x - this.eye.x + VIEW_W / 2, y: y - this.eye.y + VIEW_H / 2 }; }
+  protected override pointed(p: Phaser.Input.Pointer): P { return { x: p.x - VIEW_W / 2 + this.eye.x, y: p.y - VIEW_H / 2 + this.eye.y }; }
   private at(p: P): P { return { x: p.x, y: p.y / DEEP }; }
   private get feet(): P { return { x: this.lord.x, y: this.fy(this.lord.y) }; }
+  protected override barTitle(r: RunState): string { return r.path.length || r.region ? super.barTitle(r) : this.place_.name; }
 
-  // --- the land ---------------------------------------------------------------
+  // --- building it ----------------------------------------------------------------
 
   protected override build(): void {
-    const { land } = this;
+    const { place_: p } = this;
     const r = this.r!;
-    this.deep = this.add.tileSprite(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, ensureVoid(this, land.region)).setDepth(0).setTileScale(2);
+    const dim = p.paper ? 0xd9cbe6 : DUSK.near;
     this.under = this.add.container(0, 0).setDepth(2);
-    const key = groundTexture(this, { w: Math.ceil(land.w / 2), h: Math.ceil(land.h / 2), region: land.region, dots: land.dots, seed: r.seed }, `${r.seed}-${r.loop}-${r.region}`);
-    this.under.add(this.add.image(0, 0, key).setOrigin(0).setScale(2).setTint(DUSK.near));
+    const key = groundTexture(this, { cells: p.cells, region: p.region, seed: hash(r.seed, p.id), paper: p.paper }, `${r.seed}-${r.loop}-${r.region}-${this.spot(r).room}-${[...this.ways.keys()].join('')}`);
+    this.under.add(this.add.image(0, 0, key).setOrigin(0).setScale(2).setTint(dim));
+    if (p.sails && !reducedMotion()) this.under.add((this.sails = this.add.graphics({ x: p.sails.x, y: p.sails.y })));
     this.stage = this.add.container(0, 0).setDepth(5);
-    for (const t of land.things) { const s = this.place({ ...t, y: t.y / DEEP }); s.setDepth(t.y); }
-    this.lantern = this.put(glow(this, 0, 0, 560, 420, num(C.gold1), 0.22), -1e4);
-    // Everything that stays put whichever way you go.
-    for (const s of land.spots.values()) {
-      const past = r.path.includes(s.id);
-      if (isFort(s.kind)) {
-        if (past && !(s.id === this.spot.id && r.phase === 'node')) this.ruins(s);
-        else if (s.kind === 'boss' && s.id !== this.spot.id) this.building(s);
-        else if (!past && !choices(r).includes(s.id)) this.far(s);
-      } else this.furnish(s, past);
+    this.lantern = this.put(glow(this, 0, 0, 480, 360, num(C.gold1), p.paper ? 0.14 : 0.2), -1e4);
+    for (const h of p.houses) {
+      this.put(this.add.image(h.x, h.y, faceTexture(this, h.face)).setOrigin(0, 1).setScale(2).setTint(dim), h.y - 1);
+      if (!h.face.lamp) continue;
+      // Light from the window, on the wall and on the grass under it.
+      const x = h.x + (h.face.panes[0] * TILE + 12) * 2;
+      this.shine(x, h.y - 44, 150, 130, 0.5, h.y);
+      this.shine(x, h.y + 26, 210, 90, 0.3, -1e4);
+
+    }
+    if (p.portal) {
+      const { x, y, broken } = p.portal;
+      this.put(this.add.image(x, y + 2, portalTexture(this, p.region, broken)).setOrigin(0.5, 1).setScale(2).setTint(dim), y);
+
+    }
+    for (const q of p.props) this.prop(q, dim);
+  }
+  private shine(x: number, y: number, w: number, h: number, a: number, depth: number): void {
+    const light = this.put(glow(this, x, y, w, h, num(C.gold1), a), depth);
+    if (!reducedMotion()) this.tweens.add({ targets: light, alpha: a * 0.78, duration: 900 + Math.random() * 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+  }
+  private prop(q: Prop, dim: number = DUSK.near): Phaser.GameObjects.Sprite {
+    const s = this.place({ k: q.k, x: q.x, y: q.y / DEEP, scale: q.scale, flip: q.flip }).setDepth(q.flat ? -9.5e3 : q.y).setTint(dim);
+    if (q.glow) {
+      const top = q.y - sizeOf(q.k).h * q.scale * (q.k === 'booth' ? 0.42 : 0.72);
+      this.shine(q.x + (q.k === 'lantern' ? 14 : 0), top, 130, 120, 0.5, q.y + 1);
+      this.shine(q.x, q.y, 260, 130, 0.26, -1e4);
+    }
+    return s;
+  }
+
+  // --- who is here --------------------------------------------------------------------
+
+  private quest(): Quest {
+    const r = this.r!;
+    return { now: (k) => `q/${k}` in r.dealt, ever: (k) => save.story.includes(`q/${k}`) && !(`new/${k}` in r.dealt) };
+  }
+  protected override muster(): void {
+    super.muster();
+    this.lord.x = this.came.x;
+    this.lord.y = this.came.y / DEEP;
+    if (this.came.dx) this.lord.left = this.came.dx < 0;
+    this.gather(this.lord.x, this.lord.y);
+    this.souls();
+  }
+  private souls(): void {
+    if (this.r!.mode === 'daily') return;
+    const q = this.quest();
+    for (const s of this.place_.souls) {
+      const id = `soul-${s.id}`;
+      const on = !s.when || s.when(q);
+      if (on && !this.actors.has(id)) this.join({ id, key: s.who.key, name: s.who.name, pitch: s.who.pitch, talk: '...', ...this.at(s), left: s.left });
     }
   }
-  private prop(k: Scenery, x: number, y: number, scale = 2): Phaser.GameObjects.Sprite {
-    return this.place({ k, x, y: y / DEEP, scale }).setDepth(y);
-  }
-  private furnish(s: Spot, past: boolean): void {
-    const { x, y } = asideAt(this.land, s);
-    if (s.kind === 'shop') this.prop('wagon', x + 40, y);
-    if (s.kind === 'rest') { this.prop('tent', x - 40, y - 8); this.fire(x + 86, (y + 22) / DEEP); }
-    if (s.kind === 'treasure' && !past) this.put(this.add.sprite(x, y + 10, 'keep-chest').setOrigin(0.5, 1).setScale(2), y + 10);
-    if (s.kind === 'event' && s.id !== this.spot.id && !past) this.prop('mailbox', x + 40, y);
-  }
-  /** What a fortress looks like when it is nobody's business yet. */
-  private far(s: Spot): void {
-    const b = fortAt(this.land, s);
-    this.prop('gate', b.x, b.y, 1.4).setTint(DUSK.far);
-  }
-  /** The very building you would be fighting, in the very place where it stands. */
-  private building(s: Spot): Phaser.GameObjects.Container {
-    const r = this.r!;
-    const b = fortAt(this.land, s);
-    const then: RunState = here(r)?.id === s.id ? r : { ...r, path: [...r.path, s.id], phase: 'node' };
-    const c = this.fortress(preview(then).blueprint, b.x, b.y, FORT, b.y);
-    return c;
-  }
-  private ruins(s: Spot): void {
-    const b = fortAt(this.land, s);
-    const spots = this.land.dir === 'east' ? [[-120, -80], [40, -82], [150, -79], [-90, 40], [120, 42]] : [[-150, -10], [150, -16], [-140, -92], [146, -96]];
-    spots.forEach(([dx, dy], i) => this.prop('rubble', b.x + dx, b.y + dy, this.land.dir === 'east' && i > 2 ? 1 : i % 2 ? 1.5 : 2).setFlipX(i % 2 > 0));
-    if (reducedMotion() || s.id !== this.spot.id) return;
-    this.time.addEvent({ delay: 420, loop: true, callback: () => {
-      const p = this.add.sprite(b.x - 140 + Math.random() * 290, b.y - 60 - Math.random() * 30, 'puff-0').setScale(2).setAlpha(0.6);
-      this.put(p, b.y + 200);
-      p.play('puff');
-      this.tweens.add({ targets: p, y: p.y - 80, alpha: 0, duration: 1100, onComplete: () => p.destroy() });
-    } });
-  }
-
-  // --- what is here now -------------------------------------------------------
-
-  /** Sets out everything that depends on where you are and what you have done. */
-  private refresh(): void {
-    const r = this.r!;
-    const { land, spot } = this;
-    this.live.forEach((o) => o.destroy());
-    this.live = [];
-    this.cards = [];
-    this.glintAt = null;
-    for (const [id, a] of this.actors) if (id.startsWith('folk') || id.startsWith('out') || id === 'goal') { a.img.destroy(); a.shadow.destroy(); a.emote?.img.destroy(); this.actors.delete(id); }
-    const node = here(r);
-    this.goalOpen = !!node && r.phase === 'node';
-    const locked = this.goalOpen && isFort(spot.kind);
-    const next = r.phase === 'node' ? node!.next : choices(r);
-    this.ways = locked ? [] : land.roads.filter((q) => q.from === spot.id && next.includes(q.to));
-
-    if (node && this.goalOpen) this.goal();
-    if (node && !this.goalOpen && isFort(spot.kind)) this.evicted();
-    // Every road that is not for you has something across it.
-    for (const q of land.roads) if (q.to === spot.id && q.pts !== this.back) {
-      // Where it joins the road you came by it is not a separate road any more.
-      const apart = q.pts.filter((p, i) => i < q.pts.length * 0.74 && offRoad(this.back, p).d > 130);
-      if (apart.length > 4) this.close(apart[apart.length - 1]);
+  protected override gather(x: number, y: number): void {
+    // They come in behind him, by the way that he came in.
+    const n = (this.party.length + 2) * GAP;
+    const { dx, dy } = this.came;
+    this.trail = Array.from({ length: n + 1 }, (_, i) => ({ x: x - dx * (n - i) * TRAIL, y: y - (dy * (n - i) * TRAIL) / DEEP }));
+    const p = this.place_;
+    // Out of a door they come one at a time, and in the middle of a map they stand close.
+    const mid = !p.exits.some((e) => { const q = beyond(p, e); return Math.hypot(q.x - this.came.x, q.y - this.came.y) < 90; });
+    if (mid) {
+      const long = n * TRAIL;
+      const far = ([ux, uy]: readonly [number, number]) => { let k = 0; while (k < long && this.ground.open(this.came.x + ux * k, this.came.y + uy * k)) k += 12; return k; };
+      const sides: (readonly [number, number])[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      const [ux, uy] = sides.reduce((a, b) => (far(b) > far(a) ? b : a));
+      const k = far([ux, uy]) / long;
+      this.trail = this.trail.map((_, i) => ({ x: x + ux * (n - i) * TRAIL * k, y: y + (uy * (n - i) * TRAIL * k) / DEEP }));
     }
-    if (node) this.close(this.back[Math.round(this.back.length * 0.45)], CLOSED[r.region]);
+    if (p.doors.some((d) => Math.hypot(d.x - this.came.x, d.y + 24 - this.came.y) < 4)) this.trail = this.trail.map(() => ({ x, y: y - 2 }));
+    this.party.forEach((a, k) => { const q = this.behind(k); a.x = q.x; a.y = q.y; a.left = this.lord.left; });
+  }
+
+  // --- the business of the place ----------------------------------------------------------
+
+  private business(): void {
+    const r = this.r!;
+    const { place_: p } = this;
+    const n = this.node === null ? null : r.map[this.node];
+    const settled = !!n && here(r)?.id === n.id;
+    if (n && p.goal) {
+      if (p.id === 'gate') {
+        this.goalOpen = true;
+        this.setup = preview(settled ? r : { ...r, path: [...r.path, n.id], phase: 'node' });
+        this.guard(n.kind, p.goal);
+      } else if (p.id === 'way' && settled && r.phase === 'node') {
+        this.goalOpen = true;
+        if (n.kind === 'shop') this.join({ id: 'goal', key: 'peddler', name: 'Moss Tuppence', pitch: 200, ...this.at({ x: p.goal.x - 6, y: p.goal.y - 8 }), left: false });
+        if (n.kind === 'event') {
+          const e = openEvent(r);
+          const key = e.art.replace(/-idle$/, '');
+          this.join({ id: 'goal', key: key === 'lord' || e.art === key ? '' : key, name: proper(e.title), pitch: 240, ...this.at(p.goal), left: true, art: e.art });
+        }
+        if (n.kind === 'treasure') this.put(this.add.sprite(p.goal.x, p.goal.y, 'keep-chest').setOrigin(0.5, 1).setScale(2), p.goal.y);
+      }
+      if (p.id === 'way' && n.kind === 'rest') this.fire(p.goal.x + 70, (p.goal.y + 6) / DEEP);
+      if (p.id === 'yard') this.evicted();
+    }
     this.signs();
-    for (const q of this.ways) {
-      const to = land.spots.get(q.to)!;
-      if (isFort(to.kind) && to.kind !== 'boss') this.live.push(this.building(to));
-      this.wayfarer(q);
-    }
-    // Whoever you passed on the way here is still standing there.
-    if (node) { const came = land.roads.find((q) => q.pts === this.back); if (came) this.wayfarer(came, true); }
-  }
-  private close(p: P | undefined, look?: string): void {
-    if (!p) return;
-    const k = BARRIER[this.land.region];
-    const s = this.prop(k, p.x, p.y + 20, 1.5);
-    this.live.push(s);
-    if (look) this.shut = { k, x: p.x, y: p.y, scale: 1.5, look };
-  }
-  private shut: Thing | null = null;
-  private goal(): void {
-    const { spot, land } = this;
-    const r = this.r!;
-    const b = asideAt(land, spot);
-    if (isFort(spot.kind)) { this.setup = preview(r); this.live.push(this.building(spot)); return; }
-    if (spot.kind === 'shop') this.join({ id: 'goal', key: 'peddler', name: 'Moss Tuppence', pitch: 200, ...this.at({ x: b.x - 74, y: b.y + 26 }), left: false });
-    if (spot.kind === 'event') {
-      const e = openEvent(r);
-      const key = e.art.replace(/-idle$/, '');
-      this.join({ id: 'goal', key: key === 'lord' || e.art === key ? '' : key, name: proper(e.title), pitch: 240, ...this.at({ x: b.x, y: b.y + 18 }), left: true, art: e.art });
-    }
+    if (p.id === 'way' || p.id === 'gate') this.wayfarer(p.seats[0]);
   }
   /** Those who used to live here, with their bags. */
   private evicted(): void {
     const r = this.r!;
-    const b = fortAt(this.land, this.spot);
     const lines = [...EVICTED.any, ...EVICTED[r.region as 0 | 1 | 2 | 3]];
-    const foes = [...new Set((preview({ ...r, phase: 'node' }).blueprint.foes).map((f) => f.kind))].filter((k) => !FOES[k].boss).slice(0, 2);
-    const seats: P[] = this.land.dir === 'east' ? [{ x: this.spot.x + 60, y: this.spot.y - 62 }, { x: b.x + 10, y: b.y + 36 }] : [{ x: this.spot.x + 96, y: this.spot.y - 24 }, { x: this.spot.x - 104, y: this.spot.y - 44 }];
+    const foes = [...new Set(preview({ ...r, phase: 'node' }).blueprint.foes.map((f) => f.kind))].filter((k) => !FOES[k].boss).slice(0, 2);
     foes.forEach((key, i) => {
-      const text = deal(r, 'evicted', `${this.spot.id}/${i}`, lines, (t) => t)!;
-      this.join({ id: `out${i}`, key, name: 'Somebody with no roof', pitch: 260 + i * 90, talk: text, ...this.at(seats[i]), left: true });
-      this.live.push(this.prop('luggage', seats[i].x + 46, seats[i].y + 2, 1));
+      const seat = this.place_.seats[i];
+      const text = deal(r, 'evicted', `${this.node}/${i}`, lines, (t) => t)!;
+      this.join({ id: `out${i}`, key, name: 'Somebody with no roof', pitch: 260 + i * 90, talk: text, ...this.at(seat), left: i > 0 });
+      this.prop({ k: 'luggage', x: seat.x + (i ? 48 : -48), y: seat.y + 2, scale: 1 });
     });
-    const ruin = ruinScene(r, save.story);
-    if (!ruin) return;
-    const p = this.land.dir === 'east' ? { x: this.spot.x + 210, y: this.spot.y + 6 } : { x: this.spot.x, y: this.spot.y - 130 };
-    this.glintAt = { p, id: ruin };
+    const id = ruinScene(r, save.story);
+    if (!id || !this.place_.goal) return;
+    const p = this.place_.goal;
+    this.glintAt = { p, id };
     const s = this.put(this.add.sprite(p.x, p.y, 'star').setOrigin(0.5, 1).setScale(2), p.y);
+    this.shine(p.x, p.y - 14, 120, 90, 0.4, p.y - 1);
     if (!reducedMotion()) this.tweens.add({ targets: s, scale: 2.8, alpha: 0.6, duration: 380, yoyo: true, repeat: -1 });
-    this.live.push(s);
   }
-  /** Somebody on the road, if there is anybody left you have not met. */
-  private wayfarer(q: Road, only = false): void {
+  /** Somebody by the road, if there is anybody left you have not met. */
+  private wayfarer(p: P | undefined): void {
     const r = this.r!;
-    if (r.mode === 'daily') return;
+    if (r.mode === 'daily' || !p) return;
     const n = feelings(save.story);
     const list = FOLK[r.region].filter((f) => (f.needs ?? 0) <= n && n <= (f.until ?? 9));
-    const spot = `${q.from}-${q.to}`;
-    if (only && !(`folk@${r.loop}/${r.region}/${spot}` in r.dealt)) return;
-    const f = deal<Folk>(r, 'folk', spot, list, (t) => t.name + t.text, false);
-    if (!f) return;
-    const p = q.pts[Math.round(q.pts.length * (isFort(this.land.spots.get(q.from)!.kind) ? 0.8 : 0.62))];
-    const at = this.land.dir === 'east' ? { x: p.x, y: p.y - 34 } : { x: p.x + 40, y: p.y };
-    this.join({ id: `folk${spot}`, key: f.key, name: f.name, pitch: f.pitch, talk: f.text, ...this.at(at), left: true }).again = f.again;
+    const f = deal<Folk>(r, 'folk', `${this.node ?? 'start'}`, list, (t) => t.name + t.text, false);
+    if (f) this.join({ id: 'folk', key: f.key, name: f.name, pitch: f.pitch, talk: f.text, ...this.at(p), left: true }).again = f.again;
   }
-  /** One signpost where each road sets off, saying where it goes. */
-  private signs(): void {
-    const { land } = this;
+  private guard(kind: string, p: P): void {
     const r = this.r!;
-    for (const q of this.ways) {
-      const { kind } = r.map[q.to];
-      const split = this.ways.length > 1;
-      const p = q.pts[Math.round(q.pts.length * (split ? 0.46 : 0.34))];
-      const at = land.dir === 'east' ? { x: p.x, y: p.y - 42 } : { x: p.x + 66, y: p.y + 14 };
+    const kinds = this.setup!.blueprint.foes.map((f) => f.kind);
+    const key: FoeKind = kind === 'boss' ? REGIONS[r.region].boss : kinds.find((k) => !FOES[k].boss && k !== 'goose') ?? kinds[0];
+    // The landlords do not stand at their own gates.
+    if (kind === 'boss') return;
+    this.join({ id: 'goal', key, name: `A ${FOES[key].name.toLowerCase()} on guard`.replace(/^A (?=[aeio])/, 'An '), pitch: 200 + (hash(r.seed, this.node ?? 0) % 220), ...this.at(p), left: true });
+  }
+  /** One signpost beside each road out, saying where it goes. */
+  private signs(): void {
+    const r = this.r!;
+    for (const e of this.place_.exits) {
+      const way = /^way:(\w)$/.exec(e.to)?.[1] as Way | undefined;
+      const id = way && this.ways.get(way);
+      if (id === undefined) continue;
+      const { kind } = r.map[id];
+      const b = beyond(this.place_, e);
+      const at = e.side === 'e' ? { x: b.x - 126, y: b.y - 78 } : e.side === 'n' ? { x: b.x + 100, y: b.y + 140 } : { x: b.x + 100, y: b.y - 92 };
       const { key } = ensureScenery(this, 'sign');
-      const sign = this.put(this.add.sprite(at.x, at.y, key).setOrigin(0.5, 1).setScale(2), at.y);
+      this.put(this.add.sprite(at.x, at.y, key).setOrigin(0.5, 1).setScale(2).setTint(DUSK.near), at.y);
       const icon = this.put(pic(this, at.x - 4, at.y - 68, `node-${kind}`, 42), at.y + 1);
       const board = this.add.graphics();
       const t = label(this, 0, 0, `${ROAD[kind]}\n${ROAD_NOTE[kind]}`, 2, C.gold0);
       const w = t.width + 24;
       box(board, 0, 0, w, 58, { edge: C.gold1 });
       t.setPosition(12, 9);
-      const card = this.put(this.add.container(at.x - w / 2, at.y - 156, [board, t]).setVisible(false), 2e5);
+      const x = Math.max(8, Math.min(this.ground.w - w - 8, at.x - w / 2));
+      const card = this.put(this.add.container(x, at.y - 156, [board, t]).setVisible(false), 2e5);
       const rest = icon.scale;
       if (!reducedMotion()) this.tweens.add({ targets: icon, y: icon.y - 6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-      this.live.push(sign, icon, card);
-      this.cards.push({ road: q, at: p, show: (on) => { card.setVisible(on); icon.setScale(on ? rest * 1.25 : rest); } });
+      this.cards.push({ at, show: (on) => { card.setVisible(on); icon.setScale(on ? rest * 1.25 : rest); } });
     }
   }
 
-  // --- arriving, and looking round ----------------------------------------------
+  // --- coming in -----------------------------------------------------------------------------
 
   protected override free(entering = false): void {
     super.free(entering);
     if (!entering) return;
-    this.refresh();
     const r = this.r!;
     this.furniture(r);
+    this.business();
     this.greet();
-    if (!r.path.length) void this.arrival();
+    if (this.place_.id === 'road' && !save.story.includes('q/walked')) { this.note('walked', true); this.coach = new Coach(this, ['walk', 'talk', 'door']); }
+    autosave();
+    if (this.place_.first && r.mode !== 'daily' && !save.story.includes(`q/first-${this.place_.first}`)) void this.first();
   }
-  private greet(): void {
-    const { spot } = this;
-    const r = this.r!;
-    if (spot.kind !== 'start' && !this.goalOpen) return;
-    const t = centred(this, VIEW_W / 2, 74, spot.kind === 'start' ? proper(REGIONS[r.region].name) : ROAD[spot.kind], spot.kind === 'start' ? 5 : 3, C.gold1).setAlpha(0);
-    this.tweens.add({ targets: t, alpha: 1, duration: 350, yoyo: true, hold: spot.kind === 'start' ? 3000 : 1300, onComplete: () => t.destroy() });
-  }
-  /** The first look at a new country runs from its far end, along the roads, back to you. */
-  private async arrival(): Promise<void> {
-    if (reducedMotion()) return;
-    const { land } = this;
-    const pts: P[] = [];
-    let at = [...land.spots.values()].find((s) => s.kind === 'boss')!;
-    pts.push(fortAt(land, at));
-    while (at.id !== START) {
-      const roads = land.roads.filter((q) => q.to === at.id);
-      const q = roads[Math.floor(roads.length / 2)];
-      pts.push(...[...q.pts].reverse().filter((_, i) => i % 7 === 0));
-      at = land.spots.get(q.from)!;
-    }
+  private async first(): Promise<void> {
+    this.note(`first-${this.place_.first}`, true);
+    // A few steps in, before anybody says anything.
     this.busy = true;
-    this.letterbox(true);
-    this.lordHidden(true);
-    const skip = button(this.m, 846, 4, 106, 40, { label: 'SKIP', tone: 'quiet', onPress: () => this.endTour() });
-    await new Promise<void>((done) => { this.tour = { pts, t: 0, ms: 6200, done }; });
-    skip.destroy();
-    this.letterbox(false);
-    this.lordHidden(false);
-    // And then everybody walks in.
-    const s = this.spot;
-    const from = land.entry[Math.round(land.entry.length * 0.45)];
-    this.lord.x = from.x;
-    this.lord.y = from.y / DEEP;
-    this.gather(this.lord.x, this.lord.y);
-    this.busy = false;
-    this.walkTo = { ...this.at(s), then: null };
+    const { dx, dy } = this.came;
+    const on = this.at({ x: this.came.x + dx * 230, y: this.came.y + dy * 160 });
+    for (const [i, a] of this.party.entries()) void this.stroll(a, on.x - dx * (70 + i * 48), on.y + ((i % 2) * 40 - 20) / DEEP, 150);
+    await this.stroll(this.lord, on.x, on.y, 150);
+    await this.act(parse(ARRIVE), 'gloam');
+    this.trail = Array.from({ length: (this.party.length + 2) * GAP }, () => ({ x: this.lord.x, y: this.lord.y }));
+    this.free();
   }
-  private lordHidden(on: boolean): void { for (const a of [this.lord, ...this.party]) { a.img.setVisible(!on); a.shadow.setVisible(!on); } }
-  private endTour(): void { const t = this.tour; this.tour = null; t?.done(); }
-  protected override action(): void {
-    if (this.tour) return this.endTour();
-    super.action();
-  }
-  protected override gather(x: number, y: number): void {
-    // They come up the road behind him, the way he came.
-    const n = (this.party.length + 2) * GAP;
-    const pts = [...this.back.slice(0, -1), { x, y: y * DEEP }];
-    if (inYard(this.spot, { x, y: y * DEEP }) === false) { const near = offRoad(this.back, { x, y: y * DEEP }).i; pts.length = 0; pts.push(...this.back.slice(0, near + 1), { x, y: y * DEEP }); }
-    const out: P[] = [{ x, y }];
-    let i = pts.length - 1;
-    let p = pts[i];
-    while (out.length < n) {
-      const to = pts[i - 1];
-      if (!to) { out.unshift({ x: out[0].x - (this.land.dir === 'east' ? TRAIL : 0), y: out[0].y + (this.land.dir === 'east' ? 0 : TRAIL / DEEP) }); continue; }
-      const d = Math.hypot(to.x - p.x, to.y - p.y);
-      if (d <= TRAIL) { i--; p = to; continue; }
-      p = { x: p.x + ((to.x - p.x) / d) * TRAIL, y: p.y + ((to.y - p.y) / d) * TRAIL };
-      out.unshift({ x: p.x, y: p.y / DEEP });
-    }
-    this.trail = out;
-    this.party.forEach((a, k) => { const q = this.behind(k); a.x = q.x; a.y = q.y; a.left = false; });
-  }
-  protected override muster(): void {
-    super.muster();
-    this.lord.y = this.spot.y / DEEP;
-    this.gather(this.lord.x, this.lord.y);
+  /** The name of the place, the first time you come to it on this journey. */
+  private greet(): void {
+    const r = this.r!;
+    const { name, id } = this.place_;
+    const seen = `seen/${r.loop}/${r.region}/${id}`;
+    if (seen in r.dealt || id === 'gate' || id === 'yard') return;
+    r.dealt[seen] = '1';
+    const t = centred(this, VIEW_W / 2, 74, name, 4, C.gold1).setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, duration: 500, yoyo: true, hold: 1900, onComplete: () => t.destroy() });
   }
 
   protected override look(now = false): void {
-    const { eye, land } = this;
+    const { eye, ground } = this;
+    const f = this.feet;
     const ms = this.game.loop.delta;
-    let want: { x: number; y: number; z: number };
-    if (this.tour) {
-      const t = this.tour;
-      t.t = Math.min(1, t.t + Math.min(ms, 50) / t.ms);
-      const u = t.t * t.t * (3 - 2 * t.t) * (t.pts.length - 1);
-      const i = Math.min(t.pts.length - 2, Math.floor(u));
-      const [a, b] = [t.pts[i], t.pts[i + 1]];
-      want = { x: a.x + (b.x - a.x) * (u - i), y: a.y + (b.y - a.y) * (u - i) - 40, z: 0.75 };
-      now = t.t < 0.02;
-      if (t.t >= 1) this.endTour();
-    } else {
-      const f = this.feet;
-      // Standing at a fork, he takes a step back to see all of it.
-      const fork = this.ways.length > 1 && !this.busy && this.cards.some((c) => land.dir === 'east' ? c.at.x + 60 > f.x : c.at.y - 60 < f.y);
-      const wide = this.ways.length > 3 ? 0.64 : 0.75;
-      const lead = fork ? 200 : 90;
-      want = land.dir === 'east' ? { x: f.x + lead, y: f.y - 30, z: fork ? wide : 1 } : { x: f.x, y: f.y - lead * 0.75, z: fork ? wide : 1 };
-      if (this.busy) want.y -= 90;
+    // The bar at the top covers a little of every map, so there is a little more above it.
+    const fit = (v: number, size: number, view: number, over = 0) => (size + over <= view ? (size - over) / 2 : Math.max(view / 2 - over, Math.min(size - view / 2, v)));
+    const to = { x: fit(f.x, ground.w, VIEW_W), y: fit(f.y - 34, ground.h, VIEW_H, 50) };
+    const k = now ? 1 : Math.min(1, ms / 170);
+    eye.x += (to.x - eye.x) * k;
+    eye.y += (to.y - eye.y) * k;
+    const [x, y] = [Math.round(VIEW_W / 2 - eye.x), Math.round(VIEW_H / 2 - eye.y)];
+    this.stage.setPosition(x, y);
+    this.under.setPosition(x, y);
+    this.lantern.setPosition(this.lord.x, f.y - 10);
+    if (this.sails) this.turn(this.sails);
+  }
+  protected override async act(steps: Step[], them: string): Promise<void> {
+    // Nobody wants to talk with a box over their face.
+    this.box.low = this.onScreen(0, this.feet.y).y < 335;
+    await super.act(steps, them);
+  }
+  /** You never see the mill itself. Only what its sails do to the ground. */
+  private turn(g: Phaser.GameObjects.Graphics): void {
+    g.clear().fillStyle(num(C.night0), 0.3);
+    const a = this.clock * 0.32;
+    for (let i = 0; i < 4; i++) {
+      const t = a + (i * Math.PI) / 2;
+      const [c, s] = [Math.cos(t), Math.sin(t)];
+      const at = (u: number, v: number) => new Phaser.Math.Vector2(c * u - s * v, (s * u + c * v) * 0.62);
+      g.fillPoints([at(20, -5), at(230, -5), at(230, 40), at(60, 40), at(60, 5), at(20, 5)], true);
     }
-    const k = now ? 1 : Math.min(1, ms / (this.tour ? 120 : 260));
-    eye.z += (want.z - eye.z) * (now ? 1 : Math.min(1, ms / 420));
-    if (Math.abs(eye.z - want.z) < 0.004) eye.z = want.z;
-    const [hw, hh] = [VIEW_W / 2 / eye.z, VIEW_H / 2 / eye.z];
-    eye.x += (Math.max(hw, Math.min(land.w - hw, want.x)) - eye.x) * k;
-    eye.y += (Math.max(hh - 46 / eye.z, Math.min(land.h - hh, want.y)) - eye.y) * k;
-    const [x, y] = [Math.round(VIEW_W / 2 - eye.x * eye.z), Math.round(VIEW_H / 2 - eye.y * eye.z)];
-    this.stage.setPosition(x, y).setScale(eye.z);
-    this.under.setPosition(x, y).setScale(eye.z);
-    this.deep.setTilePosition(Math.round(eye.x * 0.3) + (land.region === 2 ? Math.round(this.clock * 7) : 0), Math.round(eye.y * 0.3) + (land.region === 2 ? Math.round(Math.sin(this.clock) * 3) : 0));
-    this.lantern.setPosition(this.lord.x, this.fy(this.lord.y) - 10).setVisible(!this.tour);
   }
 
-  // --- walking ----------------------------------------------------------------
+  // --- walking about ----------------------------------------------------------------------------
 
-  private open(p: P): boolean {
-    if (inYard(this.spot, p, 0.94)) return true;
-    if (this.ways.some((q) => offRoad(q.pts, p).d < WIDE - 6)) return true;
-    // A little of the road you came by, as far as the barrier.
-    const b = offRoad(this.back, p);
-    return b.d < WIDE - 6 && b.i > this.back.length * (this.spot.id === START ? 0.3 : 0.5);
-  }
   protected override confine(l: Actor, from: P): void {
-    const was = { x: from.x, y: this.fy(from.y) };
-    const to = { x: l.x, y: this.fy(l.y) };
-    if (this.open(to) || !this.open(was)) return;
-    // Slides along the edge instead of stopping dead.
-    const step = Math.hypot(to.x - was.x, to.y - was.y);
-    const a = Math.atan2(to.y - was.y, to.x - was.x);
-    for (const turn of [0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.35, -1.35]) {
-      const p = { x: was.x + Math.cos(a + turn) * step, y: was.y + Math.sin(a + turn) * step };
-      if (this.open(p)) { l.x = p.x; l.y = p.y / DEEP; return; }
+    const { ground } = this;
+    const [ax, ay] = [from.x, this.fy(from.y)];
+    const [bx, by] = [l.x, this.fy(l.y)];
+    if (ground.open(bx, by) || !ground.open(ax, ay)) return;
+    const [dx, dy] = [bx - ax, by - ay];
+    const step = Math.hypot(dx, dy);
+    // Slides along whatever is in the way, and round its corners.
+    const tries: P[] = [];
+    if (dx && Math.abs(dx) > 0.01) tries.push({ x: bx, y: ay });
+    if (dy && Math.abs(dy) > 0.01) tries.push({ x: ax, y: by });
+    for (const p of tries) if (Math.hypot(p.x - ax, p.y - ay) > step * 0.3 && ground.open(p.x, p.y)) { l.x = p.x; l.y = p.y / DEEP; return; }
+    for (const side of [1, -1]) for (const reach of [8, 16, 24]) {
+      const [px, py] = [(-dy / step) * side, (dx / step) * side];
+      if (ground.open(bx + px * reach, by + py * reach) && ground.open(ax + px * step, ay + py * step)) { l.x = ax + px * step; l.y = (ay + py * step) / DEEP; return; }
     }
     l.x = from.x;
     l.y = from.y;
-    if (this.walkTo && !this.walkTo.then) this.walkTo = null;
+    // Stopped short by somebody's fence. Near enough is near enough.
+    if (this.walkTo) { const { x, y, then } = this.walkTo; const near = !this.route.length && Math.hypot(x - l.x, this.fy(y - l.y)) < 90; this.walkTo = null; this.route = []; if (near) then?.(); }
   }
   protected override edges(): void {
     const f = this.feet;
-    // Only the nearest sign speaks up.
     const far = this.cards.map((c) => Math.hypot(c.at.x - f.x, c.at.y - f.y));
-    this.cards.forEach((c, i) => c.show(!(this.near && this.near.rank > 2) && far[i] < 150 && far[i] === Math.min(...far)));
-    if (this.glintAt && Math.hypot(f.x - this.glintAt.p.x, f.y - this.glintAt.p.y) < 52) {
-      const { id } = this.glintAt;
+    this.cards.forEach((c, i) => c.show(!(this.near && this.near.rank > 2) && far[i] < 190 && far[i] === Math.min(...far)));
+    if (this.leaving || this.busy) return;
+    const p = this.place_;
+    if (this.glintAt && Math.hypot(f.x - this.glintAt.p.x, f.y - this.glintAt.p.y) < 46) {
       this.leaving = true;
+      this.keepPlace();
       audio.reveal(1);
-      return go(this, 'world', { scene: id });
+      return go(this, 'world', { scene: this.glintAt.id });
     }
-    if (this.goalOpen && isFort(this.spot.kind)) {
-      const past = this.land.dir === 'east' ? f.x > this.spot.x + 20 : f.y < this.spot.y - 8;
-      if (past) return void this.arriveAt();
-    }
-    for (const q of this.ways) { const s = this.land.spots.get(q.to)!; if (inYard(s, f, 0.8)) return this.enter(q); }
+    if (p.id === 'gate' && this.goalOpen && p.portal && Math.abs(f.x - p.portal.x) < 50 && f.y < p.portal.y + 22) return void this.arriveAt();
+    const up = this.keys.u || (this.walkTo && this.walkTo.y < this.lord.y);
+    if (up) for (const d of p.doors) if (Math.abs(d.x - f.x) < 24 && f.y < d.y + 4) return this.through(d.to, true);
+    const { w, h } = this.ground;
+    const side: Side | null = f.x < 14 ? 'w' : f.x > w - 14 ? 'e' : f.y < 26 ? 'n' : f.y > h - 8 ? 's' : null;
+    if (!side) return;
+    const e = p.exits.filter((q) => q.side === side).sort((a, b) => Math.abs(a.at - (side === 'w' || side === 'e' ? f.y : f.x)) - Math.abs(b.at - (side === 'w' || side === 'e' ? f.y : f.x)))[0];
+    if (e) this.out(e);
   }
-  /** One foot in the next clearing, and there is no going back. */
-  private enter(q: Road): void {
+  private keepPlace(): void { const { at } = this.r!; const f = this.feet; if (at) { at.x = f.x; at.y = f.y; } }
+  /** Off the edge of the map. */
+  private out(e: Exit): void {
     const r = this.r!;
+    if (e.to.startsWith('way:')) return this.onward(e.to.slice(4) as Way, e);
+    if (e.to === 'shut' || (e.to === 'back' && (this.node === null || here(r)?.id === this.node))) return void this.turnBack(e, e.id === 'castle' ? SEE.castle : CLOSED[r.region]);
+    if (e.to === 'back') {
+      // You have only looked at this gate, so you can still go and look at another.
+      const by = this.spot(r).room.slice(-1) as Way;
+      if (!here(r) && r.region === 0) return this.through(ROW_ENDS[by]);
+      return this.through(`${this.spot(r).home}#${by}`);
+    }
+    this.through(e.to);
+  }
+  private async turnBack(e: Exit, text: string): Promise<void> {
+    if (this.busy) return;
+    await this.act(parse(text), 'gloam');
+    const back = arrival(this.place_, e.id);
+    this.free();
+    this.lord.x = Math.max(18, Math.min(this.ground.w - 18, this.lord.x));
+    this.walkTo = { ...this.at({ x: back.x + back.dx * 40, y: back.y + back.dy * 40 }), then: null };
+  }
+  private onward(way: Way, e: Exit): void {
+    const r = this.r!;
+    const id = this.ways.get(way);
+    if (id === undefined) return void this.turnBack(e, '> Not this way. Not tonight.');
+    if (isFort(r.map[id].kind)) return this.through(`gate@${id}/${way}#in`);
+    if (!this.settle(id)) return;
+    r.at = undefined;
+    if (pendingScene(r, save.story)) { this.leaving = true; return route(this); }
+    r.at = { key: keyOf(r), room: `way@${id}/${way}`, by: 'in', home: `way@${id}/${way}` };
+    this.change();
+  }
+  /** Makes up your mind about where you are going. */
+  private settle(id: number): boolean {
+    const r = this.r!;
+    if (here(r)?.id === id) return true;
     // Walking straight past a shop or a stranger is allowed.
     if (r.phase === 'node') leaveNode(r);
-    if (!enterNode(r, q.to)) return;
-    this.spot = this.land.spots.get(q.to)!;
-    this.back = q.pts;
-    if (pendingScene(r, save.story)) { this.leaving = true; return route(this); }
-    autosave();
-    audio.knock();
-    this.refresh();
-    this.top?.retitle(this.barTitle(r));
-    this.greet();
-    this.route = [];
-    // He finishes his step into the clearing.
-    if (!Object.values(this.keys).some(Boolean) && !this.held) this.walkTo = { ...this.at(this.land.dir === 'east' ? { x: this.spot.x - 34, y: this.spot.y } : { x: this.spot.x, y: this.spot.y + 30 }), then: null };
+    return enterNode(r, id);
   }
-  /** A press on the ground becomes a walk along the roads, bends and all. */
+  /** Into another map, by its own door. */
+  private through(to: string, door = false): void {
+    if (this.leaving) return;
+    const r = this.r!;
+    const [room, by] = to.split('#');
+    const at = this.spot(r);
+    r.at = { key: keyOf(r), room, by, home: room.startsWith('gate') ? at.home : room };
+    if (door) { audio.creak(0.7); this.coach?.done('door'); }
+    this.change();
+  }
+  private change(): void {
+    this.leaving = true;
+    autosave();
+    go(this, 'field', {});
+  }
+
+  /** A press on the ground becomes a walk, round whatever is in between. */
   protected override aim(p: Phaser.Input.Pointer, fresh: boolean): void {
+    if (this.busy || this.leaving) return;
     this.route = [];
     super.aim(p, fresh);
-    if (!this.walkTo || !fresh) return;
-    const goal = { x: this.walkTo.x, y: this.fy(this.walkTo.y) };
+    if (!this.walkTo) return;
     const { then } = this.walkTo;
-    const me = this.feet;
-    const near = (q: P) => this.ways.map((w) => ({ w, ...offRoad(w.pts, q) })).sort((a, b) => a.d - b.d)[0];
-    const to = inYard(this.spot, goal) ? null : near(goal);
-    const from = inYard(this.spot, me) ? null : near(me);
-    const path: P[] = [];
-    if (from && from.w !== to?.w) for (let i = from.i; i > 3; i -= 2) path.push(from.w.pts[i]);
-    if (to) {
-      const start = from?.w === to.w ? from.i : 3;
-      const dir = Math.sign(to.i - start);
-      for (let i = start + dir * 2; dir && (to.i - i) * dir > 0; i += dir * 2) path.push(to.w.pts[i]);
-    }
-    if (!path.length) return;
-    this.route = [...path, goal];
+    this.travel({ x: this.walkTo.x, y: this.fy(this.walkTo.y) }, then);
+  }
+  private travel(to: P, then: (() => void) | null): void {
+    // The edge of the picture is the edge of the map, so a press there means "that way".
+    this.route = this.ground.path(this.feet, to);
+    for (const e of this.place_.exits) { const b = beyond(this.place_, e); if (!then && Math.hypot(b.x - to.x, b.y - to.y) < 96) this.route = [...this.ground.path(this.feet, arrival(this.place_, e.id)), { x: b.x + (e.side === 'e' ? 20 : e.side === 'w' ? -20 : 0), y: b.y + (e.side === 's' ? 20 : e.side === 'n' ? -20 : 0) }]; }
     this.step(then);
   }
   private step(then: (() => void) | null): void {
     const p = this.route.shift();
-    if (!p) { then?.(); return; }
+    if (!p) { this.walkTo = null; then?.(); return; }
     this.walkTo = { ...this.at(p), then: this.route.length ? () => this.step(then) : then };
   }
 
-  // --- things to do -----------------------------------------------------------
+  // --- things to do -------------------------------------------------------------------------------
 
   protected override targets(): Target[] {
     const out: Target[] = [];
-    const f = this.feet;
+    const { place_: p } = this;
     for (const a of this.actors.values()) {
       if (a.id === 'gloam' || a.id === 'goal') continue;
       const mate = this.party.includes(a);
       if (!mate && !a.talk) continue;
       out.push({ x: a.x, y: a.y, reach: mate ? 40 : 78, rank: mate ? 0 : 3, top: this.fy(a.y) - a.img.displayHeight, act: () => void (mate ? this.chat(a) : this.converse(a)) });
     }
-    if (this.goalOpen && !isFort(this.spot.kind)) { const b = asideAt(this.land, this.spot); out.push({ x: b.x, y: (b.y + 30) / DEEP, reach: 130, rank: 4, top: b.y - 150, act: () => void this.arriveAt() }); }
-    for (const t of [...this.land.things, ...(this.shut ? [this.shut] : [])]) {
-      if (!t.look || Math.abs(t.x - f.x) > 520 || Math.abs(t.y - f.y) > 460) continue;
-      const s = sizeOf(t.k);
-      // You look at things from the road, wherever that is nearest.
-      const y = Math.abs(t.y - f.y) < 118 || (t.y > f.y && t.y - s.h * t.scale < f.y + 70) ? f.y : t.y;
-      out.push({ x: t.x, y: y / DEEP, reach: s.w * t.scale * 0.5 + (this.land.dir === 'north' ? 74 : 26), rank: 1, top: Math.max(t.y - s.h * t.scale, this.eye.y - 170), act: () => void this.inspect(t) });
-    }
+    if (this.goalOpen && p.goal) out.push({ x: p.goal.x, y: (p.goal.y + 10) / DEEP, reach: 100, rank: 4, top: p.goal.y - 100, act: () => void this.arriveAt() });
+    for (const d of p.doors) out.push({ x: d.x, y: d.y / DEEP, reach: 46, rank: 2, top: d.y - 104, act: () => this.through(d.to, true) });
+    for (const l of p.looks) out.push({ x: l.x, y: l.y / DEEP, reach: l.reach, rank: 1, top: l.top, act: () => void this.read(l.x, l.text) });
+    for (const q of p.props) if (q.look) { const s = sizeOf(q.k); out.push({ x: q.x, y: (q.y + 6) / DEEP, reach: s.w * q.scale * 0.5 + 24, rank: 1, top: q.y - s.h * q.scale, act: () => void this.read(q.x, q.look!) }); }
     return out;
+  }
+  private async read(x: number, text: string): Promise<void> {
+    if (this.busy || this.leaving) return;
+    this.lord.left = x < this.lord.x;
+    await this.act(parse(text), 'gloam');
+    this.free();
   }
   protected override async converse(a: Actor): Promise<void> {
     if (this.busy || this.leaving) return;
     const r = this.r!;
+    a.left = a.x > this.lord.x;
+    const soul: Soul | undefined = this.place_.souls.find((s) => `soul-${s.id}` === a.id);
+    if (soul) {
+      const text = soul.who.says(this.quest()).find((t) => !metOn(r, t));
+      if (text) hear(r, text);
+      await this.act(parse(text ?? soul.who.rest), a.id);
+      this.free();
+      this.souls();
+      return autosave();
+    }
     const text = a.talk!;
     // Nobody says the same thing twice in one day.
-    if (metOn(r, text)) { a.left = a.x > this.lord.x; await this.act(parse(a.again ?? '> They have said all that they wanted to say.'), a.id); return this.free(); }
+    const old = metOn(r, text);
     hear(r, text);
-    await super.converse(a);
+    await this.act(parse(old ? a.again ?? '> They have said all that they wanted to say.' : text), a.id);
+    this.free();
     autosave();
   }
-  /** You have reached the thing this place is about. */
+  /** You have reached the thing that this place is about. */
   private async arriveAt(): Promise<void> {
     const r = this.r!;
-    const { kind } = this.spot;
-    if (!this.goalOpen || this.busy || this.leaving) return;
-    const say = async (pack: string, list: readonly string[]) => { const t = deal(r, pack, String(this.spot.id), list, (x) => x)!; hear(r, t); await this.act(parse(t), 'goal'); };
+    if (!this.goalOpen || this.busy || this.leaving || this.node === null) return;
+    const { kind } = r.map[this.node];
+    const say = async (pack: string, list: readonly string[]) => { const t = deal(r, pack, String(this.node), list, (x) => x)!; hear(r, t); await this.act(parse(t), 'goal'); };
     if (isFort(kind)) {
-      if (!this.actors.get('goal')) this.guard();
-      if (kind === 'boss') await this.act(parse(REMATCH[r.region]), 'goal');
-      else if (kind === 'elite') await say('elite', ELITES);
+      this.keepPlace();
+      if (!this.settle(this.node)) return;
+      r.at = { key: keyOf(r), room: `gate@${this.node}/${this.spotBy()}`, by: 'in', home: `gate@${this.node}/e` };
+      if (pendingScene(r, save.story)) { this.leaving = true; r.at = undefined; return route(this); }
+      const g = this.actors.get('goal');
+      if (g) { this.showEmote(g, 'alarm'); audio.hero('gasp', g.pitch); }
+      if (kind === 'boss') { this.landlord(); await this.act(parse(REMATCH[r.region]), 'goal'); } else if (kind === 'elite') await say('elite', ELITES);
       else await say('guard', GUARDS[r.region]);
+      r.at = undefined;
       return this.battle();
     }
     if (r.mode !== 'daily' && !r.shop && !(kind === 'event' && r.phase !== 'node')) {
@@ -498,33 +534,31 @@ export class Field extends World {
       if (kind === 'treasure') await say('case', TREASURE);
       if (kind === 'event') await say('odd', STRANGER);
     }
+    this.keepPlace();
     this.leaving = true;
     visit(this);
   }
-  /** Somebody comes out to see what you want. */
-  private guard(): void {
+  private spotBy(): string { return /\/(\w)$/.exec(this.r!.at?.room ?? '')?.[1] ?? 'e'; }
+  private landlord(): void {
     const r = this.r!;
-    const { kind } = this.spot;
-    const kinds = this.setup!.blueprint.foes.map((f) => f.kind);
-    const key: FoeKind = kind === 'boss' ? REGIONS[r.region].boss : kinds.find((k) => !FOES[k].boss && k !== 'goose') ?? kinds[0];
-    const at = this.land.dir === 'east' ? { x: this.spot.x + 104, y: this.spot.y + 4 } : { x: this.spot.x + 92, y: this.spot.y - 34 };
-    const a = this.join({ id: 'goal', key, name: kind === 'boss' ? CAST[(['reginald', 'appraiser', 'escrow', 'aldous'] as const)[r.region]].name : `A ${FOES[key].name.toLowerCase()} on guard`.replace('A a', 'An a').replace('A e', 'An e'), pitch: 200 + (hash(r.seed, r.path.length) % 220), ...this.at(at), left: true });
-    this.showEmote(a, 'alarm');
-    audio.hero('gasp', a.pitch);
+    const p = this.place_.goal!;
+    this.join({ id: 'goal', key: REGIONS[r.region].boss, name: CAST[(['reginald', 'appraiser', 'escrow', 'aldous'] as const)[r.region]].name, pitch: 200, ...this.at(p), left: true });
   }
-  /** Development only: strides on without stopping to look at anything. */
+
+  /** Development only: strides on, stopping now and then to look at something. */
   override march(): void {
-    if (this.tour) return this.endTour();
     if (this.box.asking) return this.box.choose(Math.floor(Math.random() * 2));
     if (this.busy) { this.box.press(); return; }
     if (this.leaving || this.walkTo) return;
-    if (this.goalOpen) { if (isFort(this.spot.kind) || Math.random() < 0.7) return void this.arriveAt(); }
-    if (this.glintAt && Math.random() < 0.6) { this.walkTo = { ...this.at(this.glintAt.p), then: null }; return; }
-    const q = this.ways[Math.floor(Math.random() * this.ways.length)];
-    if (!q) return;
-    const me = this.feet;
-    const i = inYard(this.spot, me) ? 2 : offRoad(q.pts, me).i;
-    this.route = [...q.pts.slice(i).filter((_, k) => k % 2 === 1), this.land.spots.get(q.to)!];
-    this.step(null);
+    const { place_: p } = this;
+    if (this.goalOpen && p.goal && Math.random() < 0.7) return this.travel({ x: p.goal.x, y: p.goal.y + 40 }, () => void this.arriveAt());
+    if (this.glintAt && Math.random() < 0.6) return this.travel(this.glintAt.p, null);
+    const all = this.targets().filter((t) => t.rank > 0);
+    if (all.length && Math.random() < 0.3) { const t = all[Math.floor(Math.random() * all.length)]; return this.travel({ x: t.x, y: this.fy(t.y) + 20 }, t.act); }
+    const ways = p.exits.filter((e) => e.to.startsWith('way:'));
+    const from = ways.length && Math.random() < 0.8 ? ways : p.exits;
+    this.travel(beyond(p, from[Math.floor(Math.random() * from.length)]), null);
   }
 }
+
+

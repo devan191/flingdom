@@ -3,14 +3,13 @@ import { framesOf, drawFloor, drawScenery, drawWall, FLOOR_W, SCENERY, type Scen
 import { drawFont } from '../src/art/font';
 import { drawPicture, PICTURE_NAMES } from '../src/art/legend';
 import { paintGround } from '../src/art/ground';
-import { makeMap } from '../src/run/map';
 import { newRun } from '../src/run/state';
 import { wrap } from '../src/run/wrap';
 import { save } from '../src/store';
 import { deal, hear, metOn } from '../src/story/deal';
 import { FOLK } from '../src/story/folk';
 import { LEGEND } from '../src/story/legend';
-import { inYard, layField, START } from '../src/world/field';
+import { arrival, beyond, Ground, HAND_MADE, makePlace, ROW_ENDS, type Place, type Way } from '../src/world/places';
 import { catalogue } from '../src/scenes/textures';
 import type { SetName } from '../src/story/script';
 import { setRoom, sizeOf, type Room } from '../src/world/rooms';
@@ -41,41 +40,75 @@ describe('the road', () => {
     for (const k of PICTURE_NAMES) expect(drawPicture(k).data.some(Boolean), k).toBe(true);
     for (const { line } of LEGEND) { expect([...line].filter((c) => !known.has(c)), line).toEqual([]); expect(wrap(line, 760, 2).split('\n').length, line).toBeLessThanOrEqual(2); }
   });
-  it.each([0, 1, 2, 3])('lays out country %i so that every road can be walked and seen', (region) => {
-    const size = new Map<Scenery, { w: number; h: number }>();
-    for (const seed of [1, 2, 3, 4]) {
-      const map = makeMap(seed * 31 + region);
-      const f = layField(map, region, seed);
-      expect(layField(map, region, seed)).toEqual(f);
-      expect(f.spots.size).toBe(map.length + 1);
-      // One road for every choice there is, from clearing to clearing.
-      for (const n of map) for (const id of n.next) expect(f.roads.some((q) => q.from === n.id && q.to === id)).toBe(true);
-      for (const n of map) if (n.row === 0) expect(f.roads.some((q) => q.from === START && q.to === n.id)).toBe(true);
-      for (const q of f.roads) {
-        const [a, b] = [f.spots.get(q.from)!, f.spots.get(q.to)!];
-        expect(inYard(a, q.pts[0])).toBe(true);
-        expect(inYard(b, q.pts[q.pts.length - 1])).toBe(true);
-        expect(q.pts.every((p) => p.x > 0 && p.y > 0 && p.x < f.w && p.y < f.h)).toBe(true);
-        expect(q.pts.every((p, i) => !i || Math.hypot(p.x - q.pts[i - 1].x, p.y - q.pts[i - 1].y) < 75)).toBe(true);
-        // Nothing growing stands in front of it.
-        const inWay = f.things.filter((t) => { const s = size.get(t.k) ?? size.set(t.k, sizeOf(t.k)).get(t.k)!; return q.pts.some((p) => Math.abs(p.x - t.x) < s.w - 20 && p.y > t.y - s.h * 2 && p.y < t.y); });
-        expect(inWay).toEqual([]);
-      }
-      // Clearings keep out of each other's way, and every remark is made once.
-      const all = [...f.spots.values()];
-      expect(all.some((a) => all.some((b) => a.id < b.id && inYard(a, b, 1.6)))).toBe(false);
-      const looks = f.things.flatMap((t) => t.look ?? []);
-      expect(new Set(looks).size).toBe(looks.length);
-      expect(f.things.length).toBeGreaterThan(50);
+  /** Every map there can be: the ones made by hand, and the patterns for everywhere else. */
+  const WAYS: Way[][] = [[], ['e'], ['n', 'e'], ['e', 's'], ['n', 'e', 's']];
+  const places: [string, Place][] = HAND_MADE.map((id) => [id, makePlace(id, { region: 0, seed: 1, by: 'e', ways: ['n', 'e', 's'], kind: 'start' })]);
+  for (let region = 0; region < 4; region++) for (const seed of [1, 2, 3, 71, 905, 40312]) for (const by of ['n', 'e', 's'] as const) {
+    for (const kind of ['battle', 'elite', 'boss'] as const) places.push([`gate ${region} ${seed} ${by} ${kind}`, makePlace('gate@1', { region, seed, by, ways: [], kind })]);
+    for (const ways of WAYS) {
+      if (by === 'e') places.push([`yard ${region} ${seed} ${ways}`, makePlace('yard@1', { region, seed, by, ways, kind: 'battle' })]);
+      for (const kind of ['shop', 'rest', 'event', 'treasure', 'start'] as const) places.push([`way ${region} ${seed} ${by} ${ways} ${kind}`, makePlace('way@1', { region, seed, by, ways, kind })]);
     }
+  }
+  it('lets you walk from any way in to everything on every map', () => {
+    const wrong: string[] = [];
+    places.forEach(([name, p], n) => {
+      const g = new Ground(p);
+      const ins = [...p.exits, ...p.doors].map((q) => ({ id: q.id, ...arrival(p, q.id) }));
+      if (new Set(p.cells.map((l) => l.length)).size !== 1) wrong.push(`${name}: ragged`);
+      for (const q of ins) if (!g.open(q.x, q.y)) wrong.push(`${name}: in by ${q.id}`);
+      // Everywhere that can be walked to from the first way in, in small steps.
+      const STEP = 12;
+      const [cols, from] = [Math.ceil(g.w / STEP), ins[0]];
+      const at = (k: number) => ({ x: from.x % STEP + (k % cols) * STEP, y: from.y % STEP + Math.floor(k / cols) * STEP });
+      const queue = [Math.floor(from.y / STEP) * cols + Math.floor(from.x / STEP)];
+      const seen = new Set(queue);
+      for (const k of queue) for (const d of [1, -1, cols, -cols]) {
+        const q = at(k + d);
+        if (k + d < 0 || seen.has(k + d) || q.x > g.w || q.y > g.h || (Math.abs(d) === 1 && Math.floor((k + d) / cols) !== Math.floor(k / cols)) || !g.open(q.x, q.y)) continue;
+        seen.add(k + d);
+        queue.push(k + d);
+      }
+      const spots = queue.map(at);
+      const want: [string, { x: number; y: number }, number][] = [
+        ...ins.map((q) => [q.id, q, 14] as [string, typeof q, number]), ...p.souls.map((s) => [s.id, s, 60] as [string, typeof s, number]), ...p.seats.map((s, i) => [`seat ${i}`, s, 60] as [string, typeof s, number]),
+        ...p.looks.map((l) => [l.text.slice(0, 30), l, l.reach] as [string, typeof l, number]),
+        ...p.props.filter((q) => q.look).map((q) => [q.k, { x: q.x, y: q.y + 6 }, sizeOf(q.k).w * q.scale * 0.5 + 24] as [string, { x: number; y: number }, number]),
+      ];
+      if (p.goal) want.push(['goal', p.goal, 60]);
+      for (const [what, to, near] of want) if (!spots.some((q) => Math.hypot(q.x - to.x, q.y - to.y) <= near)) wrong.push(`${name}: to ${what}`);
+      // And off the edge again, through the gap that is there for it.
+      for (const e of p.exits) { const [a, b] = [arrival(p, e.id), beyond(p, e)]; for (let k = 0; k <= 10; k++) if (!g.open(a.x + ((b.x - a.x) * k) / 10, a.y + ((b.y - a.y) * k) / 10)) { wrong.push(`${name}: out by ${e.id}`); break; } }
+      // A press of the mouse finds the same way.
+      if (n < HAND_MADE.length || n % 40 === 0) for (const q of ins) { const way = g.path(from, q); const end = way[way.length - 1] ?? from; if (Math.hypot(end.x - q.x, end.y - q.y) > 6) wrong.push(`${name}: press on ${q.id}`); }
+    });
+    expect(wrong.slice(0, 20)).toEqual([]);
   });
-  it('paints ground under every step of every road', () => {
-    const map = makeMap(5);
-    const f = layField(map, 1, 5);
-    const [w, h] = [Math.ceil(f.w / 2), Math.ceil(f.h / 2)];
-    const g = paintGround({ w, h, region: 1, dots: f.dots, seed: 1 });
-    for (const q of f.roads) for (const p of q.pts) expect(g[Math.round(p.y / 2) * w + Math.round(p.x / 2)]).not.toBe(0);
-    expect(g[0]).toBe(0);
+  it('joins the rooms of Lantern Row both ways', () => {
+    const rooms = new Map(places.slice(0, HAND_MADE.length));
+    const links = new Map<string, string>();
+    for (const [id, p] of rooms) for (const q of [...p.exits, ...p.doors]) if (q.to.includes('#')) links.set(`${id}#${q.id}`, q.to);
+    for (const [a, b] of links) expect(links.get(b), `${a} -> ${b}`).toBe(a);
+    for (const [way, end] of Object.entries(ROW_ENDS)) { const [id, exit] = end.split('#'); expect(rooms.get(id)!.exits.find((e) => e.id === exit)!.to).toBe(`way:${way}`); }
+    // Every room can be got to from the first.
+    const seen = new Set(['road']);
+    for (const id of seen) for (const [a, b] of links) if (a.startsWith(`${id}#`)) seen.add(b.split('#')[0]);
+    expect([...seen].sort()).toEqual([...HAND_MADE].sort());
+  });
+  it('lights exactly eleven lanterns, as everybody says', () => {
+    const lit = places.slice(0, HAND_MADE.length).filter(([, p]) => !p.paper).map(([, p]) => p.houses.filter((h) => h.face.lamp).length + p.props.filter((q) => q.glow && (q.k === 'lantern' || q.k === 'booth')).length);
+    expect(lit.reduce((a, b) => a + b, 0)).toBe(11);
+  });
+  it('paints ground wherever you can stand', () => {
+    for (const [name, p] of places.filter((_, i) => i < HAND_MADE.length || i % 97 === 0)) {
+      const plan = { cells: p.cells, region: p.region, seed: 1, paper: p.paper };
+      const img = paintGround(plan);
+      const g = new Ground(p);
+      expect([img.w, img.h]).toEqual([g.w / 2, g.h / 2]);
+      let bare = 0;
+      for (let y = 20; y < g.h - 4; y += 24) for (let x = 20; x < g.w - 4; x += 24) if (g.open(x, y) && !img.data[(y >> 1) * img.w + (x >> 1)]) bare++;
+      expect(bare, name).toBe(0);
+    }
   });
   it('never lets the same person turn up twice in one run', () => {
     save.heard = [];
