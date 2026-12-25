@@ -1,0 +1,263 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { drawFont } from '../src/art/font';
+import { EVENTS, chooseOption, openEvent } from '../src/run/events';
+import { ELITE_FROM, REST_ROW, ROWS, TREASURE_ROW, makeMap, type MapNode } from '../src/run/map';
+import { ASCENSIONS, UPGRADES, buyUpgrade, rank } from '../src/run/meta';
+import { ACHIEVEMENTS, applyBattle, checkAchievements, endRun, nextStage, openPending } from '../src/run/progress';
+import { buyHeal, choiceCount, describe as blurb, openShop, rerollShop, takeReward } from '../src/run/rewards';
+import { battleSetup, type FortressRequest } from '../src/run/setup';
+import {
+  ROSTER_MAX, addUnit, choices, difficulty, enterNode, gainRelic, hash, here, leaveNode, levelUp, newRun, renewLease, validRun, type RunState,
+} from '../src/run/state';
+import type { BattleResult } from '../src/run/types';
+import { MONSTERS, MONSTER_KINDS } from '../src/sim/defs';
+import { RELICS } from '../src/sim/relics';
+import { makeRng } from '../src/sim/rng';
+import { blankSave, parseSave, save } from '../src/store';
+
+beforeEach(() => void Object.assign(save, blankSave()));
+
+const result = (o: Partial<BattleResult> = {}): BattleResult => ({ won: true, hearts: 5, gold: 400, waves: 1, throws: 5, bestChain: 12, blocks: 60, kills: 7, handFlings: 2, ...o });
+const make = (q: FortressRequest) => ({ id: `fake-${q.seed % 20}`, name: 'FAKE', pieces: [], joints: [], foes: [], width: 100, height: 100 });
+
+describe('map', () => {
+  const maps = Array.from({ length: 1500 }, (_, i) => makeMap(hash(i, 'm')));
+  const each = (f: (n: MapNode, map: MapNode[]) => void) => maps.forEach((m) => m.forEach((n) => f(n, m)));
+
+  it('is always walkable from any start to the boss', () => {
+    for (const map of maps) {
+      expect(map.filter((n) => n.row === 0).length).toBeGreaterThanOrEqual(3);
+      expect(map.filter((n) => n.kind === 'boss')).toHaveLength(1);
+      const seen = new Set<number>();
+      const walk = (n: MapNode) => { if (seen.has(n.id)) return; seen.add(n.id); n.next.forEach((i) => walk(map[i])); };
+      map.filter((n) => n.row === 0).forEach(walk);
+      expect(seen.size).toBe(map.length);
+    }
+    each((n, map) => {
+      expect(n.next.length > 0).toBe(n.kind !== 'boss');
+      for (const i of n.next) expect(map[i].row).toBe(n.row + 1);
+      expect(map[n.id]).toBe(n);
+    });
+  });
+  it('never crosses paths', () => each((a, map) => {
+    if (a.row >= REST_ROW) return;
+    for (const b of map) if (b.row === a.row && b.col > a.col) for (const i of a.next) for (const j of b.next) expect(map[i].col).toBeLessThanOrEqual(map[j].col);
+  }));
+  it('puts the right things in the right rows', () => {
+    each((n) => {
+      if (n.row === 0) expect(n.kind).toBe('battle');
+      if (n.row === TREASURE_ROW) expect(n.kind).toBe('treasure');
+      if (n.row === REST_ROW) expect(n.kind).toBe('rest');
+      if (n.kind === 'elite') expect(n.row).toBeGreaterThanOrEqual(ELITE_FROM);
+      expect(n.row).toBeLessThan(ROWS);
+    });
+    for (const m of maps) for (const k of ['shop', 'elite', 'event'] as const) expect(m.some((n) => n.kind === k), k).toBe(true);
+  });
+});
+
+describe('monsters', () => {
+  it('merge in pairs, in cascades, and stop at level 3', () => {
+    const r = newRun({ seed: 1 });
+    r.roster = [{ kind: 'slime', level: 1 }, { kind: 'slime', level: 2 }, { kind: 'imp', level: 1 }];
+    expect(addUnit(r, { kind: 'slime', level: 1 })).toMatchObject({ merged: true });
+    expect(r.roster.map((u) => [u.kind, u.level])).toEqual(expect.arrayContaining([['slime', 3], ['imp', 1]]));
+    expect(r.roster).toHaveLength(2);
+    expect(r.stats.evolved).toBe(1);
+    addUnit(r, { kind: 'slime', level: 3 });
+    expect(r.roster).toHaveLength(3);
+    expect(levelUp(r, r.roster.findIndex((u) => u.level === 3))).toBe(false);
+  });
+  it('need a swap when the roster is full', () => {
+    const r = newRun({ seed: 1 });
+    r.roster = MONSTER_KINDS.slice(0, ROSTER_MAX).map((kind) => ({ kind, level: 1 }));
+    const extra = MONSTER_KINDS[ROSTER_MAX];
+    expect(takeReward(r, { type: 'monster', unit: { kind: extra, level: 1 } })).toEqual({ ok: false, full: true });
+    expect(takeReward(r, { type: 'monster', unit: { kind: extra, level: 1 } }, 2).ok).toBe(true);
+    expect(r.roster).toHaveLength(ROSTER_MAX);
+    expect(takeReward(r, { type: 'monster', unit: { kind: extra, level: 1 } }).ok).toBe(true); // merges
+  });
+});
+
+/** Plays a whole run with random choices and checks the state after every step. */
+function campaign(seed: number, o: { winRate?: number; loops?: number; mode?: 'normal' | 'daily'; ascension?: number } = {}): RunState {
+  const g = makeRng(seed * 31 + 5);
+  const r = newRun({ seed, mode: o.mode, date: '2026-01-02', ascension: o.ascension });
+  const ok = () => {
+    expect(validRun(JSON.parse(JSON.stringify(r)))).toBe(true);
+    expect(r.gold).toBeGreaterThanOrEqual(0);
+    expect(Number.isInteger(r.gold)).toBe(true);
+    expect(r.roster.length).toBeLessThanOrEqual(ROSTER_MAX);
+    expect(r.hearts).toBeLessThanOrEqual(r.maxHearts);
+    expect(new Set(r.relics).size).toBe(r.relics.length);
+  };
+  const fight = () => {
+    const s = battleSetup(r, make);
+    expect(s.roster).toEqual(r.roster);
+    expect(battleSetup(r, make)).toEqual(s);
+    r.seenPlaces.push(s.blueprint.id);
+    return applyBattle(r, result({ won: g() < (o.winRate ?? 1), hearts: Math.max(1, r.hearts - (g() < 0.3 ? 1 : 0)), gold: 200 + Math.floor(g() * 500) }));
+  };
+  for (let guard = 0; guard < 400; guard++) {
+    ok();
+    if (r.phase === 'lost') return r;
+    if (r.phase === 'won') {
+      if (r.loop >= (o.loops ?? 0)) return r;
+      renewLease(r);
+      continue;
+    }
+    if (r.phase === 'map') {
+      const c = choices(r);
+      expect(c.length).toBeGreaterThan(0);
+      expect(enterNode(r, c[Math.floor(g() * c.length)])).toBe(true);
+      continue;
+    }
+    if (r.phase === 'reward') {
+      const stage = r.pending!.stages[0];
+      expect(stage.length).toBeGreaterThanOrEqual(1);
+      for (const w of stage) expect(blurb(r, w).title.length).toBeGreaterThan(0);
+      const w = stage[Math.floor(g() * stage.length)];
+      if (g() < 0.9) { const t = takeReward(r, w); if (!t.ok) takeReward(r, w, Math.floor(g() * r.roster.length)); }
+      nextStage(r);
+      continue;
+    }
+    const kind = here(r)!.kind;
+    if (kind === 'battle' || kind === 'elite' || kind === 'boss') fight();
+    else if (kind === 'treasure') openPending(r, null);
+    else if (kind === 'event') {
+      const e = openEvent(r);
+      expect(openEvent(r)).toBe(e);
+      const can = e.options.map((x, i) => (!x.can || x.can(r) ? i : -1)).filter((i) => i >= 0);
+      expect(can.length, e.id).toBeGreaterThan(0);
+      const out = chooseOption(r, can[Math.floor(g() * can.length)])!;
+      expect(out.text.length).toBeGreaterThan(0);
+      if (out.fight) fight(); else leaveNode(r);
+    } else {
+      if (kind === 'shop') {
+        const s = openShop(r);
+        expect(s.relics.every((x) => x.price > 0 && x.price % 5 === 0)).toBe(true);
+        rerollShop(r); buyHeal(r); ok();
+      }
+      leaveNode(r);
+    }
+  }
+  throw new Error('run never ended');
+}
+
+describe('runs', () => {
+  it('can be played from the first toll house to the throne', () => {
+    for (let s = 0; s < 120; s++) {
+      const r = campaign(s);
+      expect(r.phase).toBe('won');
+      expect(r.stats.bosses).toBe(4);
+      expect(r.stats.floors).toBe(ROWS * 4);
+      expect(r.relics.length).toBeGreaterThan(5);
+    }
+  });
+  it('survive losing, dailies, rent increases and endless loops', () => {
+    for (let s = 0; s < 40; s++) {
+      expect(['won', 'lost']).toContain(campaign(s, { winRate: 0.8 }).phase);
+      campaign(s, { mode: 'daily' });
+      campaign(s, { ascension: 8 });
+      expect(campaign(s, { loops: 2 }).stats.bosses).toBe(12);
+    }
+  });
+  it('replay the same from the same seed', () => {
+    expect(campaign(77)).toEqual(campaign(77));
+    expect(newRun({ mode: 'daily', date: '2026-05-05' })).toEqual(newRun({ mode: 'daily', date: '2026-05-05' }));
+  });
+  it('get steadily harder', () => {
+    const r = newRun({ seed: 3 });
+    const first = difficulty(r);
+    expect(first).toBe(1);
+    // Gentle early on, then steeper, to keep up with evolved monsters and stacked relics.
+    r.stats.floors = 10;
+    const middle = difficulty(r);
+    r.stats.floors = 20;
+    expect(middle).toBeCloseTo(2.1);
+    expect(difficulty(r) - middle).toBeGreaterThan(middle - first);
+  });
+  it('offer enough rare rewards after bosses', () => {
+    for (let s = 0; s < 60; s++) {
+      const r = newRun({ seed: s });
+      r.path = [r.map.length - 1];
+      r.phase = 'node';
+      applyBattle(r, result());
+      expect(r.pending!.stages[0]).toHaveLength(choiceCount(r));
+      expect(blurb(r, r.pending!.stages[0][0]).rarity).toBe('rare');
+    }
+  });
+});
+
+describe('events', () => {
+  it('every option of every event works for rich and poor alike', () => {
+    expect(EVENTS.length).toBeGreaterThanOrEqual(14);
+    for (const e of EVENTS) for (const gold of [0, 1000]) for (const hearts of [1, 5]) for (let s = 0; s < 6; s++) {
+      e.options.forEach((opt, i) => {
+        const r = newRun({ seed: s });
+        Object.assign(r, { gold, hearts, event: e.id, path: [0] });
+        if (s % 2) gainRelic(r, 'boots');
+        if (opt.can && !opt.can(r)) { expect(chooseOption(r, i)).toBeNull(); return; }
+        expect(chooseOption(r, i)!.text).toBeTruthy();
+        expect(r.hearts).toBeGreaterThan(0);
+        expect(r.gold).toBeGreaterThanOrEqual(0);
+      });
+      const poor = Object.assign(newRun({ seed: s }), { gold: 0, hearts: 1 });
+      expect(e.options.some((o) => !o.can || o.can(poor)), e.id).toBe(true);
+    }
+  });
+});
+
+describe('progress', () => {
+  it('pays deeds, unlocks rent increases once, and records dailies', () => {
+    const r = campaign(5);
+    const end = endRun(r);
+    expect(end).toMatchObject({ won: true, best: true, unlockedAscension: 1 });
+    expect(end.total).toBeGreaterThan(40);
+    expect(save.deeds).toBe(end.total);
+    const again = endRun(campaign(6));
+    expect(again.total).toBeLessThan(end.total);
+    expect(again.unlockedAscension).toBeNull();
+    const d = campaign(1, { mode: 'daily' });
+    endRun(d);
+    expect(save.daily['2026-01-02']).toBeGreaterThan(0);
+  });
+  it('a short first run already affords something at home', () => {
+    const r = newRun({ seed: 1 });
+    Object.assign(r.stats, { floors: 6, elites: 0, bosses: 0 });
+    endRun(r);
+    expect(UPGRADES.some((u) => u.costs[0] <= save.deeds)).toBe(false); // 5 deeds: nearly there...
+    checkAchievements(r, result());
+    expect(buyUpgrade('sofa')).toBe(true); // ...and the first achievement tips it over
+    expect(rank('sofa')).toBe(1);
+  });
+  it('awards each achievement only once', () => {
+    const r = campaign(9);
+    const n = checkAchievements(r, result({ throws: 2, bestChain: 70 })).length;
+    expect(n).toBeGreaterThan(4);
+    expect(checkAchievements(r, result({ throws: 2, bestChain: 70 }))).toHaveLength(0);
+    expect(ACHIEVEMENTS).toHaveLength(20);
+  });
+  it('shrugs off broken save files', () => {
+    for (const bad of [null, '', '{', '[]', '7', 'null', '{"deeds":"lots","settings":{"speed":99,"music":-4},"run":{"v":1},"seen":5,"upgrades":{"sofa":"x","hearth":1}}']) {
+      const s = parseSave(bad);
+      expect(typeof s.deeds).toBe('number');
+      expect(s.settings.speed).toBe(1);
+      expect(s.settings.music).toBeGreaterThanOrEqual(0);
+      expect(Array.isArray(s.seen.monsters)).toBe(true);
+      expect(validRun(s.run)).toBe(false);
+    }
+    const real = campaign(4, { winRate: 0.9 });
+    expect(validRun(parseSave(JSON.stringify({ ...blankSave(), run: real })).run)).toBe(true);
+    expect(parseSave('{"upgrades":{"sofa":"x","hearth":1}}').upgrades).toEqual({ hearth: 1 });
+  });
+});
+
+it('only uses letters the pixel font can draw', () => {
+  const known = new Set(drawFont().chars.map((c) => String.fromCharCode(c.code)));
+  const all = [
+    ...EVENTS.flatMap((e) => [e.title, e.text, ...e.options.flatMap((o) => [o.label, o.hint])]),
+    ...UPGRADES.flatMap((u) => [u.name, u.room, ...u.ranks]), ...ASCENSIONS, ...ACHIEVEMENTS.flatMap((a) => [a.name, a.text]),
+    ...RELICS.flatMap((x) => [x.name, x.text]), ...Object.values(MONSTERS).flatMap((m) => [m.name, m.evolved, m.hint, m.evolvedHint, m.ability]),
+  ];
+  for (const s of all) for (const ch of s) expect(known.has(ch), `"${ch}" in ${s}`).toBe(true);
+});

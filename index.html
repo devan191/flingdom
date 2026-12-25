@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>Flingdom</title>
+    <meta name="description" content="A retro physics roguelite. The heroes repossessed your castle: fling monsters at enormous fortresses until they give it back." />
+    <meta name="theme-color" content="#1a1026" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #1a1026; overflow: hidden; overscroll-behavior: none; }
+      #game { width: 100vw; height: 100dvh; touch-action: none; user-select: none; -webkit-user-select: none; }
+      canvas { image-rendering: pixelated; }
+      #loading { position: fixed; inset: 45% 0 auto; text-align: center; color: #ffdc8c; font: 16px ui-monospace, Consolas, monospace; }
+      #game:has(canvas) ~ #loading { display: none; }
+      #turn { display: none; }
+      @media (orientation: portrait) and (max-width: 700px) {
+        #turn { display: block; position: fixed; inset: auto 0 12%; text-align: center; color: #ffdc8c; font: 16px/1.4 ui-monospace, Consolas, monospace; pointer-events: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <p id="loading">Waking the monsters...</p>
+    <p id="turn">Turn your phone sideways for a bigger kingdom.</p>
+    <noscript>Flingdom needs JavaScript to run.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

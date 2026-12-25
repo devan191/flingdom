@@ -1,0 +1,27 @@
+{
+  "name": "flingdom",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A retro physics roguelite about an evicted demon lord, enormous fortresses and some very throwable monsters.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "balance": "vite build --config tools/vite.tools.ts --logLevel error && node tools/.out/balance/balance.js",
+    "sheet": "vite build --config tools/vite.sheet.ts --logLevel error && node tools/.out/sheet/sheet.js",
+    "campaigns": "sh tools/campaigns.sh"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0",
+    "planck": "^1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
