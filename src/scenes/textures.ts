@@ -65,7 +65,7 @@ export function catalogue(): Art {
   for (const k of VILLAGERS) for (const q of S.FOE_POSES) art[`${k}-${q}`] = () => drawVillager(k, q);
   Object.assign(art, { 'wren-old': () => S.drawWren(true), 'wren-old-talk': () => S.drawWren(true, true), 'wren-young': () => S.drawWren(false), 'wren-young-talk': () => S.drawWren(false, true) });
   for (const q of ['idle', 'talk', 'blink'] as const) art[`peddler-${q}`] = () => drawPeddler(q);
-  for (const k of ['chest', 'letter', 'cup', 'lantern', 'bell', 'egg'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
+  for (const k of ['chest', 'letter', 'cup', 'lantern', 'bell', 'egg', 'mirror', 'ticket'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
   for (const q of ['idle', 'blink', 'talk', 'point', 'cheer', 'sulk', 'cast', 'calm', 'speak', 'kneel'] as const) { art[`lord-${q}`] = () => S.drawLord(q); art[`lord-face-${q}`] = () => S.drawLordFace(q); }
   for (const k of Object.keys(ENGINES) as EngineKind[]) { art[`eng-${k}-base`] = () => S.drawEngine(k, 'base'); art[`eng-${k}-arm`] = () => S.drawEngine(k, 'arm'); }
   for (const r of RELICS) art[`relic-${r.id}`] = () => S.drawRelic(r.id);

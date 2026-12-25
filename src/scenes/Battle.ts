@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import { C, num } from '../art/palette';
 import { audio } from '../audio/audio';
-import { ARENA_H, ARENA_W, GRASS, GRAVITY, GROUND_Y, MAX_DRAG, PIVOT, PPM, RELEASE, STEP, VIEW_H, VIEW_W } from '../config';
+import { ARENA_H, ARENA_W, FORT_W, FORT_X, GRASS, GRAVITY, GROUND_Y, MAX_DRAG, PIVOT, PPM, RELEASE, STEP, VIEW_H, VIEW_W } from '../config';
 import type { BattleSetup } from '../run/types';
 import { finishBattle } from '../run/flow';
 import { Battle as Sim, damageStage, launchSpeed, type Ball, type Block, type Entity, type Foe, type Shot, type SimEvent } from '../sim/battle';
-import { ENGINES, FOES, REGIONS, type MonsterKind, type Unit } from '../sim/defs';
+import { ENGINES, FOES, REGIONS, type FoeKind, type MonsterKind, type Unit } from '../sim/defs';
 import { save } from '../store';
-import { Chatter } from './chatter';
+import { Chatter, type Runner } from './chatter';
 import { DEPTH, Fx, text } from './fx';
 import { Life } from './life';
 import { panels, type Panel } from '../levels/interior';
@@ -19,6 +19,11 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = Phaser.Math.Clamp;
 /** Seconds it takes to roll up to the next stronghold. */
 const TRAVEL = 1.5;
+/** And that it takes a fortress to come all the way back on foot. */
+const STAGGER = 2.8;
+/** Pull on people who have been thrown out, in pixels a second a second. */
+const FALL = 900;
+interface Fled { s: Phaser.GameObjects.Image; who: Runner; sure: boolean; stays: boolean; state: 'air' | 'down' | 'run' | 'sits'; vx: number; vy: number; turn: number; t: number; pace: number }
 
 interface Back { img: Phaser.GameObjects.Image; panel: Panel; from: { x: number; y: number }[] }
 export interface Aim { angle: number; power: number }
@@ -72,6 +77,12 @@ export class Battle extends Phaser.Scene {
   private killsThisThrow = 0;
   private breaksThisThrow = 0;
   private grabbedOnce = false;
+  /** Everybody who has been thrown out and has not run off the edge of the picture yet. */
+  private fled: Fled[] = [];
+  /** He has gone to fetch the other half. */
+  private encore = false;
+  /** How far above its place the next castle still is, when it comes down out of the sky. */
+  private high = 0;
 
   constructor() {
     super('battle');
@@ -93,6 +104,9 @@ export class Battle extends Phaser.Scene {
     this.missing = '';
     this.selected = this.acc = this.freeze = this.slowFor = this.clock = this.travel = this.slide = this.glee = 0;
     this.leaving = [];
+    this.fled = [];
+    this.encore = false;
+    this.high = 0;
     this.killsThisThrow = this.breaksThisThrow = 0;
     this.drag = this.queued = this.aim = this.hover = null;
     this.keyAim = this.over = this.grabbedOnce = false;
@@ -103,7 +117,7 @@ export class Battle extends Phaser.Scene {
     this.stage = new Stage(this, setup.region, setup.engine);
     this.fx = new Fx(this);
     this.life = new Life(this, setup.region, setup.seed);
-    this.chatter = new Chatter(this, this.sim, this.stage, setup.seed);
+    this.chatter = new Chatter(this, this.sim, this.stage, setup.seed, setup.region);
     this.chatter.arrived();
     this.lines = this.add.graphics().setDepth(DEPTH.world - 2);
     this.guide = this.add.graphics().setDepth(DEPTH.trail);
@@ -268,6 +282,7 @@ export class Battle extends Phaser.Scene {
     for (const e of this.sim.drainEvents()) this.react(e);
 
     this.returning();
+    this.flee(real);
     if (this.queued && this.sim.canThrow && !this.stage.busy && !this.out(this.selected)) this.fire(this.queued);
     this.aim = this.over ? null : this.drag ? this.lastAim : this.queued ?? (this.keyAim ? this.lastAim : null);
     this.stage.wind(this.aim ? this.aim.power : null, this.aim?.angle);
@@ -356,11 +371,15 @@ export class Battle extends Phaser.Scene {
     for (const b of this.backs) this.leaving.push({ o: b.img, x: b.img.x });
     this.backs = [];
     this.chatter.clear();
-    this.travel = TRAVEL;
-    this.slide = ARENA_W;
+    this.travel = this.encore ? STAGGER : TRAVEL;
+    // One walks back on. The other turns the weight of everything over, and lets it down from above.
+    const sky = this.encore && this.setup.region === 1;
+    this.high = sky ? ARENA_H : 0;
+    this.slide = sky ? 0 : this.encore ? ARENA_W * 0.7 : ARENA_W;
+    if (sky) audio.gravity('low');
     this.syncSprites(1);
     this.panelling();
-    this.life.next();
+    if (!this.encore) this.life.next();
     this.selected = 0;
     this.hud.refreshCards();
     this.reload();
@@ -368,15 +387,33 @@ export class Battle extends Phaser.Scene {
   }
   private roll(dt: number): void {
     this.travel = Math.max(0, this.travel - dt);
-    const t = 1 - this.travel / TRAVEL;
+    const span = this.encore ? STAGGER : TRAVEL;
+    const t = 1 - this.travel / span;
     const before = this.slide;
+    if (this.encore) {
+      // It comes back by itself, one heavy step at a time, over what is left of the first one.
+      const steps = 7;
+      const k = t * steps;
+      const sky = this.setup.region === 1;
+      if (sky) this.high = Math.round(ARENA_H * (1 - Math.min(1, t * 1.02) ** 1.6));
+      else this.slide = Math.round(ARENA_W * 0.7 * (1 - Math.min(1, (Math.floor(k) + Math.min(1, (k % 1) * 1.7)) / steps)));
+      if (!sky && Math.floor(k) !== Math.floor((1 - (this.travel + dt) / span) * steps)) { audio.stomp(); this.fx.shake(6, 220); }
+      for (const { o } of this.leaving) (o as unknown as { alpha: number }).alpha = Math.max(0, 1 - t * 2);
+      if (this.travel > 0) return;
+      this.encore = false;
+      if (sky) { this.high = 0; audio.slam(); this.fx.shake(9, 420); for (let x = FORT_X + 90; x < FORT_X + FORT_W - 60; x += 70) this.fx.puff(x, GROUND_Y - 3, 1.4); }
+      return this.come();
+    }
     this.slide = Math.round(ARENA_W * (1 - (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2)));
     for (const { o, x } of this.leaving) o.setX(x + this.slide - ARENA_W);
     this.stage.roll(before - this.slide);
     this.life.roll(this.slide - before);
     this.fx.drift(this.slide - before);
+    for (const f of this.fled) f.s.x += this.slide - before;
     if (Math.random() < 0.4) this.fx.puff(PIVOT.x - 40 + Math.random() * 80, GROUND_Y - 3, 0.7);
-    if (this.travel > 0) return;
+    if (this.travel <= 0) this.come();
+  }
+  private come(): void {
     this.leaving.forEach(({ o }) => o.destroy());
     this.leaving = [];
     this.hud.arrive();
@@ -395,7 +432,7 @@ export class Battle extends Phaser.Scene {
       const q = e.body.getPosition();
       const x = lerp(e.px, q.x, alpha) * PPM;
       const y = lerp(e.py, q.y, alpha) * PPM;
-      s.setPosition(x + this.slide, y).setRotation(lerp(e.pa, e.body.getAngle(), alpha));
+      s.setPosition(x + this.slide, y - this.high).setRotation(lerp(e.pa, e.body.getAngle(), alpha));
       if (e.type === 'block') this.dressBlock(e, s);
       else if (e.type === 'foe') this.dressFoe(e, s);
       else if (e.type === 'shot') this.dressShot(e, s);
@@ -420,8 +457,8 @@ export class Battle extends Phaser.Scene {
       if (j.getType() !== 'rope-joint') continue;
       const [a, b] = [j.getAnchorA(), j.getAnchorB()];
       const [ax, bx] = [a.x * PPM + this.slide, b.x * PPM + this.slide];
-      g.lineStyle(3, num(C.ink)).lineBetween(ax, a.y * PPM, bx, b.y * PPM);
-      g.lineStyle(1, num(C.wood0)).lineBetween(ax, a.y * PPM, bx, b.y * PPM);
+      g.lineStyle(3, num(C.ink)).lineBetween(ax, a.y * PPM - this.high, bx, b.y * PPM - this.high);
+      g.lineStyle(1, num(C.wood0)).lineBetween(ax, a.y * PPM - this.high, bx, b.y * PPM - this.high);
     }
     const { vortexes, tunnels } = this.sim;
     while (this.voids.length < vortexes.length) this.voids.push(this.add.sprite(0, 0, 'void-0').setDepth(DEPTH.world - 1).play('void'));
@@ -452,9 +489,9 @@ export class Battle extends Phaser.Scene {
       const held = [b.panel.beam, b.panel.left, b.panel.right].map((id) => this.sprites.get(id));
       const [beam] = held;
       const x = beam ? beam.x - this.slide - b.from[0].x : 0;
-      const y = beam ? beam.y - b.from[0].y : 0;
-      const up = beam && Math.abs(beam.rotation) < 0.14 && held.every((s, i) => s && Math.abs(s.x - this.slide - b.from[i].x - x) < 9 && Math.abs(s.y - b.from[i].y - y) < 9);
-      if (up) { b.img.setPosition(b.panel.x + b.panel.w / 2 + x + this.slide, -b.panel.y - b.panel.h / 2 + y).setRotation(beam.rotation); return true; }
+      const y = beam ? beam.y + this.high - b.from[0].y : 0;
+      const up = beam && Math.abs(beam.rotation) < 0.14 && held.every((s, i) => s && Math.abs(s.x - this.slide - b.from[i].x - x) < 9 && Math.abs(s.y + this.high - b.from[i].y - y) < 9);
+      if (up) { b.img.setPosition(b.panel.x + b.panel.w / 2 + x + this.slide, -b.panel.y - b.panel.h / 2 + y - this.high).setRotation(beam.rotation); return true; }
       const { x: bx, y: by } = b.img;
       this.fx.puff(bx, by, clamp(Math.sqrt(b.panel.w * b.panel.h) / 34, 0.7, 1.6));
       this.fx.rubble(b.panel.mat, bx, by, b.panel.w, b.panel.h, 0, 0, 0, true);
@@ -808,7 +845,7 @@ export class Battle extends Phaser.Scene {
         this.keyAim = false;
         audio.crown(2);
         this.stage.pose('cheer', 2400);
-        this.hud.shout(e.left > 1 ? `IT IS DOWN! ${e.left} MORE BEHIND IT` : 'It is down! One more behind it', C.gold1);
+        if (!this.encore) this.hud.shout(e.left > 1 ? `IT IS DOWN! ${e.left} MORE BEHIND IT` : 'It is down! One more behind it', C.gold1);
         break;
       case 'advance':
         this.setOff();
@@ -862,6 +899,13 @@ export class Battle extends Phaser.Scene {
         audio.gravity(e.factor < 1 ? 'low' : e.factor > 1 ? 'high' : 'normal');
         this.hud.shout(e.factor < 1 ? 'GRAVITY HALVED!' : e.factor > 1 ? 'GRAVITY RAISED!' : 'GRAVITY RESTORED', C.lord0);
         break;
+      case 'getup':
+        this.encore = true;
+        audio.boss();
+        fx.puff(e.x, e.y, 2.4);
+        fx.shake(7, 500);
+        this.throwOut(e.kind, e.x, e.y, 14);
+        break;
       case 'march':
         audio.stomp();
         fx.shake(6, 900);
@@ -909,16 +953,53 @@ export class Battle extends Phaser.Scene {
     this.freeze = Math.max(this.freeze, boss ? 0.25 : e.last ? 0.12 : 0.04);
     this.fx.puff(e.x, e.y, boss ? 3 : 1.6);
     this.fx.ring(e.x, e.y, boss ? 140 : 32, C.cream0);
-    // The hero is not harmed, merely launched out of the building.
-    const s = this.add.image(e.x, e.y, `${e.kind}-panic`).setDepth(DEPTH.fx + 2);
-    this.tweens.add({ targets: s, x: e.x + 60 + e.vx * 8, angle: 720, duration: 1400 });
-    this.tweens.chain({ targets: s, onComplete: () => s.destroy(), tweens: [
-      { y: e.y - 110, duration: 520, ease: 'Quad.Out' },
-      { y: 160, duration: 880, ease: 'Quad.In' },
-    ] });
+    this.throwOut(e.kind, e.x, e.y, e.vx, e.last || this.sim.kills === 1, boss);
     if (e.last) this.slowFor = boss ? 1.8 : 1.1;
     else if (!boss) this.stage.pose('cheer', 1100);
     this.chatter.out(e);
+  }
+  /** Nobody is harmed. They come out of the building, land in the grass, get up, and go home. */
+  private throwOut(kind: FoeKind, x: number, y: number, vx: number, sure = false, stays = false): void {
+    const { h } = FOES[kind];
+    const s = this.add.image(x, y, `${kind}-panic`).setDepth(DEPTH.fx + 2);
+    const at = clamp(x + 50 + vx * 7, PIVOT.x + 150, ARENA_W - 90);
+    const up = 340 + Math.random() * 90;
+    const drop = Math.max(0, GROUND_Y - h / 2 - y);
+    const time = (up + Math.sqrt(up * up + 2 * FALL * drop)) / FALL;
+    this.fled.push({ s, sure, stays, vx: (at - x) / time, vy: -up, turn: (Math.random() < 0.5 ? -1 : 1) * (2 * Math.PI * (drop > 160 ? 2 : 1) + Math.PI / 2) / time, state: 'air', t: 0, pace: 250 + Math.random() * 110, who: { runner: true, kind, x, y, h, gone: false } });
+  }
+  private flee(dt: number): void {
+    for (const f of this.fled) {
+      const { s, who } = f;
+      const floor = GROUND_Y - who.h / 2 - 2;
+      f.t += dt;
+      if (f.state === 'air') {
+        f.vy += FALL * dt;
+        s.x += f.vx * dt;
+        s.y += f.vy * dt;
+        s.rotation += f.turn * dt;
+        if (s.y >= floor && f.vy > 0) {
+          f.state = 'down';
+          f.t = 0;
+          s.setTexture(`${who.kind}-dizzy`).setRotation(Math.sign(f.turn) * Math.PI / 2).setY(GROUND_Y - FOES[who.kind].w / 2);
+          this.fx.puff(s.x, GROUND_Y - 4, 1.1);
+          audio.stomp();
+        }
+      } else if (f.state === 'down') {
+        if (f.t > (f.stays ? 1.1 : 0.55)) { f.state = f.stays ? 'sits' : 'run'; f.t = 0; s.setRotation(0).setY(floor); if (!f.stays) { s.setTexture(`${who.kind}-panic`).setFlipX(true); this.chatter.running(who, f.sure); } }
+      } else if (f.state === 'run') {
+        // A hop to get going, and then as fast as their legs will go.
+        s.x += f.pace * Math.min(1, f.t * 2.5) * dt;
+        s.y = floor - Math.abs(Math.sin(f.t * 15)) * 6 - (f.t < 0.3 ? Math.sin((f.t / 0.3) * Math.PI) * 16 : 0);
+        s.rotation = 0.12 + Math.sin(f.t * 15) * 0.06;
+        if (Math.random() < 0.12) this.fx.puff(s.x - 10, GROUND_Y - 3, 0.4);
+      }
+      who.x = s.x;
+      who.y = s.y;
+      who.gone = s.x > ARENA_W + 40;
+      if (who.gone) s.destroy();
+    }
+    this.fled = this.fled.filter((f) => !f.who.gone);
   }
   private onThrowDone(): void {
     if (this.over || this.moving) return;
@@ -955,7 +1036,7 @@ export class Battle extends Phaser.Scene {
       bestChain: sim.bestChain, blocks: sim.broken, kills: sim.kills, handFlings: sim.handFlings,
     });
     // The story simply goes on, once the dust has had a moment to settle.
-    if (this.setup.story) this.time.delayedCall(won ? 2400 : 1500, () => { this.hud.leave(won ? 900 : 1500); this.cameras.main.fadeOut(won ? 900 : 1500, 26, 16, 38).once('camerafadeoutcomplete', done); });
+    if (this.setup.story) this.time.delayedCall(won ? 4000 : 1500, () => { this.hud.leave(won ? 900 : 1500); this.cameras.main.fadeOut(won ? 900 : 1500, 26, 16, 38).once('camerafadeoutcomplete', done); });
     else this.time.delayedCall(won ? 1600 : 1000, () => this.hud.results(won, done));
   }
   get title(): string {

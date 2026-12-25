@@ -8,6 +8,7 @@ import { buyHeal, choiceCount, describe as blurb, openShop, rerollShop, takeRewa
 import { battleSetup, type FortressRequest } from '../src/run/setup';
 import {
   ROSTER_MAX, addUnit, choices, difficulty, enterNode, dropRun, gainRelic, hasRun, hash, here, leaveNode, levelUp, newRun, parkRun, renewLease, resumeRun, run, savedRun, setRun, validRun, type RunState,
+  goOn, moreToCome,
 } from '../src/run/state';
 import type { BattleResult } from '../src/run/types';
 import { MONSTERS, MONSTER_KINDS } from '../src/sim/defs';
@@ -363,6 +364,29 @@ describe('the story', () => {
       expect(r.phase).toBe('won');
       expect(r.roster.map((u) => [u.kind, u.level])).toEqual([['golem', 2], ['imp', 2]]);
       expect(relics[relics.length - 1]).toBeGreaterThan(0);
+    }
+  });
+  it('goes on through the snow with everybody who has come this far', () => {
+    for (const path of [[0, 2, 4, 6, 7, 8], [1, 3, 5, 6, 7, 8]]) {
+      const r = start();
+      const walk = (ids: number[], who: 'fizz' | 'murmur') => {
+        for (const id of ids) {
+          go(r, id);
+          const { kind } = here(r)!;
+          if (kind === 'treasure') opened(r); else if (kind === 'shop' || kind === 'rest') leaveNode(r); else win(r);
+          if (id === ids[0]) joins(r, who);
+          expect(validRun(JSON.parse(JSON.stringify(r)))).toBe(true);
+        }
+      };
+      walk([0, 3, 5, 7, 8, 9], 'fizz');
+      expect(moreToCome(r)).toBe(true);
+      goOn(r);
+      expect([r.region, r.phase, r.path, r.map.length]).toEqual([1, 'map', [], 9]);
+      expect(choices(r)).toEqual([0, 1]);
+      walk(path, 'murmur');
+      expect([r.phase, moreToCome(r)]).toEqual(['won', false]);
+      // Murmur turns up as strong as the others were, and everybody has grown again by the end.
+      expect(r.roster.map((u) => [u.kind, u.level])).toEqual([['golem', 3], ['imp', 3], ['ghost', 2]]);
     }
   });
   it('puts you back in front of the same walls when you lose', () => {

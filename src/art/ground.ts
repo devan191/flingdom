@@ -9,10 +9,10 @@ export const TILE = 24;
  * What the letters mean:
  *   #  thick wood (or sea, or hedge), which nobody gets through
  *   .  open ground    =  a road    +  paving    ~  water    w  standing crops
- *   M  a stone rampart
+ *   M  a stone rampart    i  ice that will hold you
  *   H  the back wall of a room    _  floorboards    :  straw    (space)  nothing at all
  */
-export type Cell = '#' | '.' | '=' | '+' | '~' | 'w' | 'M' | 'H' | '_' | ':' | ' ';
+export type Cell = '#' | '.' | '=' | '+' | '~' | 'w' | 'M' | 'i' | 'H' | '_' | ':' | ' ';
 export const SOLID = new Set<string>(['#', '~', 'w', 'M', 'H', ' ']);
 export type Paper = 'cosy' | 'bare' | 'barn';
 export interface GroundPlan { cells: readonly string[]; region: number; seed: number; paper?: Paper }
@@ -58,7 +58,7 @@ export function paintGround({ cells, region, seed, paper }: GroundPlan): { w: nu
     }
   };
   for (let y = 0; y < h; y++) sift(y);
-  const [WOOD, TURF, ROAD, PAVE, POND, CROP, RAMP, WALL, BOARD, STRAW] = [...'#.=+~wMH_:'].map((c) => c.charCodeAt(0));
+  const [WOOD, TURF, ROAD, PAVE, POND, CROP, RAMP, WALL, BOARD, STRAW, ICE] = [...'#.=+~wMH_:i'].map((c) => c.charCodeAt(0));
   const p = paper ? PAPERS[paper] : null;
   const soft = (x: number, y: number) => Math.sin(x * 0.043 + Math.sin(y * 0.031) * 2.1) + Math.sin(y * 0.052 - x * 0.017 + seed);
   const row = (y: number): void => {
@@ -84,6 +84,10 @@ export function paintGround({ cells, region, seed, paper }: GroundPlan): { w: nu
       } else if (c === POND) {
         const [a, q, z] = LANDS[2].leaf[0];
         out[k] = up !== POND ? z : (Math.sin(x * 0.12 + y * 0.9) + Math.sin(x * 0.05 - y * 0.4)) > 1.45 ? a : b > 0.8 ? z : q;
+      } else if (c === ICE) {
+        const [a, q, z, d] = land.stone;
+        const v = Math.sin(x * 0.03 + y * 0.09) + Math.sin(x * 0.011 - y * 0.05);
+        out[k] = up !== ICE ? d : (x + y * 3 + Math.round(Math.sin(y * 0.2) * 3)) % 97 < 2 && v > 0 ? WHITE : v > 1.1 ? a : v < -0.9 || b > 0.9 ? z : q;
       } else if (c === CROP) out[k] = land.turf[3];
       else if (c === RAMP) {
         const { wall } = land;
@@ -189,7 +193,7 @@ function grow(cells: readonly string[], region: number, land: Land, { w, h, out,
 // --- the fronts of houses ---------------------------------------------------
 
 /** Nobody ever sees more of a house than this: a wall, a bit of roof, and the way in. */
-export interface Face { w: number; door: number; paint: 'red' | 'blue' | 'green' | 'plain' | 'barn'; roof: 'thatch' | 'tile' | 'slate'; wall: 'cream' | 'stone' | 'board'; lamp?: boolean; boarded?: boolean; panes: number[] }
+export interface Face { w: number; door: number; paint: 'red' | 'blue' | 'green' | 'plain' | 'barn'; roof: 'thatch' | 'tile' | 'slate'; wall: 'cream' | 'stone' | 'board'; lamp?: boolean; boarded?: boolean; snow?: boolean; panes: number[] }
 export const FACE_H = 84;
 export function drawFace(f: Face): Px {
   const p = new Px(f.w * TILE, FACE_H);
@@ -201,6 +205,8 @@ export function drawFace(f: Face): Px {
   if (f.wall === 'cream') { for (const x of [4, w - 8]) p.rect(x, 24, 4, FACE_H - 24, C.wood3).rect(x, 24, 1, FACE_H - 24, C.wood2); p.rect(4, 48, w - 8, 3, C.wood3).rect(4, 48, w - 8, 1, C.wood2); }
   // The roof goes up into the dark.
   for (let y = 0; y < 27; y++) for (let x = 0; x < w; x++) { const n = Math.floor(y / 6); if (y === 26) { p.set(x, y, roof[2]); continue; } p.set(x, y, y < 7 && bayer(x, y) > y / 7 ? null : y % 6 === 5 || (x + (n % 2) * 5) % 10 === 0 ? roof[2] : f.roof === 'thatch' ? (r() < 0.25 ? roof[0] : roof[1]) : y % 6 === 0 && y > 12 ? roof[0] : roof[1]); }
+  // Snow on the roof, thick at the edge, and hanging over it a little.
+  if (f.snow) for (let x = 0; x < w; x++) { const d = Math.round(9 + Math.sin(x * 0.17 + f.w) * 3 + Math.sin(x * 0.41) * 1.5); for (let y = 4; y < 27; y++) if (y > 27 - d || bayer(x, y) < 0.3 + (y - 4) / 40) if (p.get(x, y)) p.set(x, y, y > 25 ? C.frost2 : y > 23 ? C.frost0 : '#ffffff'); if (x % 9 === 4) for (let j = 0; j < 3 + ((x * 7) % 5); j++) p.set(x, 27 + j, j < 2 ? '#ffffff' : C.frost1); }
   p.rect(4, FACE_H - 5, w - 8, 5, C.cream4).rect(4, FACE_H - 5, w - 8, 1, C.cream3);
   const dx = f.door * TILE + 12;
   const paint = { red: [C.coral, C.imp1, C.imp2], blue: [C.blue0, C.blue1, C.blue2], green: [C.slime1, C.slime2, C.slime3], plain: [C.wood1, C.wood2, C.wood3], barn: [C.wood1, C.wood2, C.wood3] }[f.paint];

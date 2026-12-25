@@ -5,7 +5,7 @@ import { VIEW_W } from '../config';
 import { route, startRun } from '../run/flow';
 import { ASCENSIONS } from '../run/meta';
 import { checkAchievements, endRun, score, type RunEnd } from '../run/progress';
-import { renewLease, run, setRun, type RunState } from '../run/state';
+import { goOn, moreToCome, renewLease, run, setRun, type RunState } from '../run/state';
 import { REGIONS } from '../sim/defs';
 import { save } from '../store';
 import { reducedMotion } from './fx';
@@ -29,20 +29,41 @@ export class Summary extends Phaser.Scene {
     }
   }
 
-  /** As far as the road goes. The journey is kept, so that it can go on from here. */
+  /** The end of a part. The journey is kept, so that it can go on from here. */
   private chapter(): void {
+    const r = run();
+    const names = save.story.includes('ruin-1') ? 'Twelve' : 'Eleven';
+    if (r.region > 0) return this.second(names);
     backdrop(this, 0, 0.78);
     const m = enter(this, 'tea');
     centred(this, VIEW_W / 2, 62, 'THE END OF THE FIRST PART', 4, C.gold1);
     const bell = pic(this, VIEW_W / 2 - 74, 196, 'keep-bell', 104);
     const lamp = pic(this, VIEW_W / 2 + 74, 196, 'keep-lantern', 112);
     for (const [p, ms] of [[bell, 1500], [lamp, 1900]] as const) if (!reducedMotion()) this.tweens.add({ targets: p, y: 189, duration: ms, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    centred(this, VIEW_W / 2, 284, `One piece of his heart, out of a ferryman's bell. ${save.story.includes('ruin-1') ? 'Twelve' : 'Eleven'} names in a lantern.`, 2, C.cream0, 700);
-    centred(this, VIEW_W / 2, 340, 'The road goes on north from here, into the snow. That part of it is still being built.', 2, C.cream2, 620);
-    const home = button(m, VIEW_W / 2 - 280, 420, 270, 56, { label: 'BACK TO THE TITLE', tone: 'main', onPress: () => go(this, 'title') });
-    button(m, VIEW_W / 2 + 10, 420, 270, 56, { label: 'LOOK BACK OVER IT', onPress: () => go(this, 'codex', { tab: 4 }) });
+    centred(this, VIEW_W / 2, 284, `One piece of his heart, out of a ferryman's bell. ${names} names in a lantern.`, 2, C.cream0, 700);
+    centred(this, VIEW_W / 2, 340, 'The road goes on north from here, and it has started to snow.', 2, C.cream2, 620);
+    this.doors(m, r);
+  }
+  private second(names: string): void {
+    backdrop(this, 1, 0.8);
+    const m = enter(this, 'edie');
+    centred(this, VIEW_W / 2, 62, 'THE END OF THE SECOND PART', 4, C.gold1);
+    const kept = [pic(this, VIEW_W / 2 - 130, 196, 'keep-bell', 92), pic(this, VIEW_W / 2, 196, 'keep-mirror', 104), pic(this, VIEW_W / 2 + 130, 196, 'keep-lantern', 100)];
+    if (!reducedMotion()) kept.forEach((p, i) => this.tweens.add({ targets: p, y: 189, duration: 1500 + i * 230, yoyo: true, repeat: -1, ease: 'Sine.InOut' }));
+    centred(this, VIEW_W / 2, 284, `Two pieces of his heart. ${names} names in a lantern. Three friends, and he has counted them.`, 2, C.cream0, 700);
+    centred(this, VIEW_W / 2, 340, 'The road goes down from here, to the sea. That part of it is still being built.', 2, C.cream2, 620);
+    this.doors(m, run());
+  }
+  private doors(m: Menu, r: RunState): void {
+    const more = moreToCome(r);
+    const w = more ? 236 : 270;
+    const at = (i: number, n: number) => VIEW_W / 2 - (w * n + 16 * (n - 1)) / 2 + i * (w + 16);
+    const n = more ? 3 : 2;
+    const on = more ? button(m, at(0, n), 420, w, 56, { label: 'GO ON, NORTH', tone: 'main', onPress: () => { goOn(r); route(this); } }) : null;
+    const back = button(m, at(more ? 1 : 0, n), 420, w, 56, { label: more ? 'LOOK BACK' : 'BACK TO THE TITLE', tone: more ? undefined : 'main', onPress: () => (more ? go(this, 'codex', { tab: 4 }) : go(this, 'title')) });
+    button(m, at(n - 1, n), 420, w, 56, { label: more ? 'REST A WHILE' : 'LOOK BACK OVER IT', onPress: () => (more ? go(this, 'title') : go(this, 'codex', { tab: 4 })) });
     m.onBack = () => go(this, 'title');
-    m.setFocus(home.item);
+    m.setFocus((on ?? back).item);
   }
 
   private ending(m: Menu, r: RunState): void {

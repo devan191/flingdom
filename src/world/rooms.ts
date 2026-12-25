@@ -116,7 +116,7 @@ function arrive(region: number): Room {
   const room = empty(region, 1500, { anchor: 480 });
   const own: Thing[][] = [
     [thing('oak', 110), thing('windmill', 330), thing('fence', 520, -4), thing('scarecrow', 650, -4), thing('waterfall', 860, -10), thing('booth', 1090), thing('maple', 1260), thing('bush', 420, 113, { look: undefined })],
-    [thing('pine', 100), thing('snowman', 250, -2), thing('frozenfall', 460, -10), thing('pine', 640), thing('cabinet', 780), thing('cabinet', 880, -8, { look: LOOKS.cabinet![1] }), thing('igloo', 1060), thing('penguin', 1190, 2), thing('pine', 1290), thing('icicle', 300, 113, { look: undefined })],
+    [thing('pine', 100), thing('snowman', 250, -2), thing('frozenfall', 460, -10), thing('pine', 640), thing('cabinet', 780), thing('cabinet', 880, -8, { look: LOOKS.cabinet![1] }), thing('igloo', 1060), thing('penguin', 1190, 2), thing('pine', 1290), thing('icicle', 60, 113, { look: undefined })],
     [thing('crates', 110), thing('boat', 330, -8, { behind: true }), thing('lamp', 480), thing('stall', 640), thing('barrel', 760, -4), thing('lighthouse', 920), thing('boat', 1130, -8, { behind: true, look: LOOKS.boat![1] }), thing('anchor', 1270, -4), thing('barrel', 240, 113, { look: undefined })],
     [thing('topiary', 90), thing('hedge', 230), thing('statue', 380), thing('fountain', 620, -4), thing('banner', 790), thing('gate', 980, -10, { look: '> Your own front gate. They have oiled the hinges. It used to squeak, and you used to know who was coming in.' }), thing('banner', 1170, -10, { look: undefined }), thing('grave', 1270, -2), thing('hedge', 420, 113, { look: undefined })],
   ];

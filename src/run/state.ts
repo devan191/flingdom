@@ -3,7 +3,7 @@ import { MONSTERS, MONSTER_KINDS, type EngineKind, type Level, type MonsterKind,
 import { RELICS, RELIC_BY_ID } from '../sim/relics';
 import { makeRng } from '../sim/rng';
 import { makeMap, type MapNode } from './map';
-import { friends, storyMap } from './story';
+import { friends, LAST_LAND, storyMap } from './story';
 import { lockedMonsters, lockedRelics, rank } from './meta';
 
 export type Reward =
@@ -204,15 +204,21 @@ export function leaveNode(r: RunState): void {
   r.stats.floors++;
   r.phase = 'map';
   if (n?.kind !== 'boss') return;
-  // That is as far as the story has been told.
+  // The story stops for breath here, and goes on from the next page.
   if (r.region === 3 || r.mode === 'story') { r.phase = 'won'; return; }
   openRegion(r, r.region + 1);
 }
 function openRegion(r: RunState, region: number): void {
   r.region = region;
   r.path = [];
-  r.map = makeMap(hash(r.seed, 'map', r.loop, region));
+  r.map = r.mode === 'story' ? storyMap(region) : makeMap(hash(r.seed, 'map', r.loop, region));
   r.phase = 'map';
+}
+/** Whether there is another land after this one yet. */
+export const moreToCome = (r: RunState): boolean => r.mode === 'story' && r.phase === 'won' && r.region < LAST_LAND;
+/** On into the next land, with everybody who has come this far. */
+export function goOn(r: RunState): void {
+  if (moreToCome(r)) openRegion(r, r.region + 1);
 }
 /** Endless: the king appeals, everything starts over, and nothing gets easier. */
 export function renewLease(r: RunState): void {

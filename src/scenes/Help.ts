@@ -77,7 +77,7 @@ const PAGES: Page[] = [
       p.say(x + 40, y, MONSTERS[k].name, { color: C.slime0 });
       p.say(x + 40, y + 20, MONSTERS[k].hint, { color: C.cream1, max: 350 });
     });
-    p.say(L, 408, 'They get stronger as they go. In the daily challenge, everybody can be thrown once, and two of the same kind become one stronger one.', { color: C.gold1, max: 820 });
+    p.say(L, 408, 'They get stronger as they go, and you will find more of them along the road.', { color: C.gold1, max: 820 });
   } },
   { title: 'THE DEMON HAND', draw: (p) => {
     p.say(L, TOP, 'Breaking things fills the purple DREAD bar. When it glows, you can reach out and grab things yourself.', { max: 800 });

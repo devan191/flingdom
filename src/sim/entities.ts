@@ -102,6 +102,7 @@ export type SimEvent =
   | ({ t: 'dong'; r: number; ids: number[] } & At) | ({ t: 'free' } & At)
   | ({ t: 'honk'; id: number } & At) | ({ t: 'tax'; id: number; amount: number } & At)
   | { t: 'gravity'; factor: number }
+  | ({ t: 'getup'; id: number; kind: FoeKind } & At)
   | { t: 'march' } | { t: 'phase'; kind: FoeKind }
   /** A throw is over and the dust is down. */
   | { t: 'settled' }

@@ -3,7 +3,7 @@ import { finish, person, type FoePose } from './heroes';
 import { C } from './palette';
 import { Px } from './px';
 
-export const VILLAGERS = ['hob', 'nan', 'ivy', 'pip', 'crisp', 'bram'] as const;
+export const VILLAGERS = ['hob', 'nan', 'ivy', 'pip', 'crisp', 'bram', 'wilf', 'bea', 'dorcas', 'amos', 'lamb'] as const;
 export type Villager = (typeof VILLAGERS)[number];
 
 /** Two sisters, one pattern, different wool. */
@@ -42,6 +42,49 @@ const PEOPLE: Record<Villager, (pose: FoePose) => Px> = {
     p.rect(12, 25, 3, 9, C.steel3).rect(19, 25, 3, 9, C.steel3).rect(15, 26, 4, 5, C.imp2).rect(16, 26, 2, 7, C.imp1);
     p.rect(6, 28, 4, 2, C.steel3).rect(24, 28, 4, 2, C.steel3).rect(9, 11, 16, 2, C.slime3).rect(8, 13, 18, 2, C.slime2).rect(8, 13, 18, 1, C.slime1);
     p.rect(24, 12, 5, 1, C.gold1).rect(28, 12, 2, 1, C.ink);
+    return finish(p);
+  },
+  // The bell ringer: a sheepskin coat, a cap with the ears down, and a moustache with frost in it.
+  wilf(pose) {
+    const p = person({ top: ['#a8764a', '#865636', '#5e3a2a'], robe: true, wide: 1, hair: C.steel1 }, pose);
+    p.rect(9, 7, 16, 5, C.wood2).rect(9, 7, 16, 1, C.wood1).rect(8, 11, 18, 2, C.cream1).rect(6, 11, 4, 11, C.cream1).rect(6, 20, 4, 2, C.cream3).rect(24, 11, 4, 11, C.cream2).rect(24, 20, 4, 2, C.cream3);
+    p.rect(9, 25, 16, 3, C.cream0).rect(9, 27, 16, 1, C.cream2).rect(15, 28, 4, 12, C.cream1).rect(18, 28, 1, 12, C.cream3);
+    p.rect(12, 21, 10, 2, C.steel0).rect(11, 22, 3, 2, C.steel1).rect(20, 22, 3, 2, C.steel1);
+    return finish(p);
+  },
+  // Eight years old, most of it scarf.
+  bea(pose) {
+    const p = person({ top: [C.blue0, C.blue1, C.blue2], legs: C.blue3, hair: C.wood2 }, pose);
+    p.ball(17, 9, 9, 6, [C.butter, C.gold1, C.gold2]).rect(8, 11, 18, 3, C.gold2).ball(17, 2, 3.4, 3, ['#ffffff', C.cream0, C.cream2]);
+    for (let x = 9; x < 25; x += 3) p.rect(x, 11, 1, 3, C.gold3);
+    p.rect(8, 23, 18, 5, C.slime2).rect(8, 23, 18, 1, C.slime1).rect(8, 27, 18, 1, C.slime3).rect(21, 27, 5, 9, C.slime2).rect(25, 27, 1, 9, C.slime3);
+    for (const x of [11, 15, 19, 23]) p.rect(x, 24, 1, 3, C.slime1);
+    p.rect(12, 30, 9, 10, C.glass2).rect(12, 30, 2, 10, C.glass0).rect(19, 30, 2, 10, C.glass3).rect(12, 28, 9, 2, C.imp1);
+    return finish(p);
+  },
+  // Keeps the inn. Sleeves rolled up in a snowstorm.
+  dorcas(pose) {
+    const p = person({ top: [C.coral, C.imp2, C.imp3], robe: true, wide: 2, hair: C.gold3 }, pose);
+    p.ball(17, 6, 5, 4, [C.gold2, C.gold3, C.wood3]).rect(10, 10, 14, 2, C.gold3).rect(20, 4, 6, 1, C.cream1);
+    p.rect(12, 26, 10, 14, '#ffffff').rect(12, 26, 1, 14, C.cream1).rect(21, 26, 1, 14, C.cream2).rect(12, 33, 10, 1, C.cream2).rect(14, 35, 6, 3, C.cream0).rect(14, 35, 6, 1, C.cream2);
+    p.rect(6, 25, 5, 3, C.blue0).rect(5, 28, 3, 6, C.blue0).rect(5, 30, 3, 1, C.blue1).rect(5, 33, 3, 1, C.blue1);
+    return finish(p);
+  },
+  // Bald on top, a cardigan done up on the wrong buttons, and somebody else's slippers.
+  amos(pose) {
+    const p = person({ top: [C.slime2, C.slime3, C.grass3], legs: C.wood3, hair: C.steel1 }, pose);
+    p.rect(11, 8, 12, 4, C.skin0).rect(13, 7, 8, 1, C.skin0).rect(20, 8, 3, 4, C.skin1).rect(8, 13, 3, 5, C.steel0).rect(23, 13, 3, 5, C.steel1);
+    p.rect(16, 25, 2, 10, C.cream1).rect(16, 28, 2, 1, C.wood2).rect(16, 32, 2, 1, C.wood2).rect(12, 30, 3, 3, C.wood1);
+    p.rect(9, 38, 7, 3, C.pink).rect(17, 38, 7, 3, C.pink).rect(9, 38, 7, 1, '#ffffff').rect(17, 38, 7, 1, '#ffffff');
+    return finish(p);
+  },
+  // The assistant keeper. Round spectacles, mittens, and more keys than anybody could want.
+  lamb(pose) {
+    const p = person({ top: [C.royal0, C.royal1, C.royal2], robe: true, belt: C.gold3, hair: C.wood3 }, pose);
+    p.ball(17, 7, 6, 4, [C.wood2, C.wood3]).rect(9, 10, 3, 9, C.wood3).rect(22, 10, 3, 9, C.wood3);
+    for (const x of [11, 18]) p.rect(x, 14, 5, 1, C.gold2).rect(x, 18, 5, 1, C.gold2).rect(x, 14, 1, 5, C.gold2).rect(x + 4, 14, 1, 5, C.gold2);
+    p.rect(16, 15, 2, 1, C.gold2).rect(12, 25, 10, 2, '#ffffff').rect(16, 27, 2, 2, C.imp1);
+    p.ball(23, 35, 3, 3, [C.steel1, C.steel2]).rect(22, 34, 2, 2, C.royal2); for (const x of [20, 23, 26]) p.rect(x, 37, 1, 4, C.steel1);
     return finish(p);
   },
   // The ferryman. One horn, a blanket for a coat, and nothing on his feet.

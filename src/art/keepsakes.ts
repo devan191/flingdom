@@ -3,7 +3,26 @@ import { Px } from './px';
 
 const W = '#ffffff';
 /** Things worth holding up to look at. */
-export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'egg'): Px {
+export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'egg' | 'mirror' | 'ticket'): Px {
+  if (kind === 'mirror') {
+    // A small hand mirror. The glass is a good deal deeper than the mirror is.
+    const p = new Px(30, 44);
+    p.ellipse(14.5, 14, 13, 13.6, C.steel2).ellipse(14, 13.4, 12.4, 13, C.steel1).ellipse(14.5, 14, 10, 10.6, C.night0);
+    p.ball(14.5, 14.6, 9, 9.6, [C.glass1, C.blue1, C.blue2, C.blue3, C.deep1]);
+    for (const [x, y] of [[1, 8], [27, 9], [5, 2], [23, 2], [14, 0], [1, 20], [27, 20]]) p.rect(x, y, 2, 2, C.steel0);
+    p.line(8, 14, 14, 7, W).line(9, 15, 15, 8, C.glass0).line(16, 19, 19, 16, C.glass0);
+    // Something in there, a long way back.
+    p.rect(14, 16, 3, 5, C.deep1).rect(15, 14, 1, 2, C.deep1);
+    p.rect(12, 27, 5, 15, C.steel2).rect(12, 27, 2, 15, C.steel1).rect(16, 27, 1, 15, C.steel3).rect(11, 30, 7, 2, C.steel0).rect(11, 40, 7, 3, C.steel1).rect(13, 34, 2, 3, C.slime2).rect(12, 37, 2, 2, C.slime3);
+    return p.outline(C.ink);
+  }
+  if (kind === 'ticket') {
+    const p = new Px(44, 28);
+    p.rect(6, 3, 36, 21, C.butter).rect(6, 3, 36, 1, W).rect(6, 22, 36, 2, C.gold2).rect(4, 6, 2, 15, C.butter).rect(2, 9, 2, 9, C.gold1).ellipse(8, 13, 2, 2, C.ink).line(0, 6, 8, 13, C.cream2);
+    for (const [y, n] of [[7, 22], [11, 15]] as const) for (let x = 0; x < n; x++) if ((x * 5 + y) % 6) p.set(14 + x, y + (x % 3 ? 0 : 1), C.lord3);
+    p.rect(14, 17, 21, 2, C.night0).rect(24, 16, 5, 4, C.ink).rect(25, 17, 2, 2, C.butter);
+    return p.outline(C.ink);
+  }
   if (kind === 'bell') {
     // Green with weather, a nick out of the lip, and nothing inside it to ring.
     const p = new Px(34, 38);

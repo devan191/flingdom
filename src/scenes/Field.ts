@@ -12,12 +12,13 @@ import { autosave, choices, enterNode, hash, here, leaveNode, type RunState } fr
 import { proper } from '../run/wrap';
 import { save } from '../store';
 import { deal, hear, metOn } from '../story/deal';
-import { CAMPSITE, ELITES, FIZZ, FOLK, FREED, GUARDS, PEDDLER, REMATCH, TREASURE, WAKE, type Folk } from '../story/folk';
+import { COUNTED, FIZZ, ROADS, type Folk, type Road } from '../story/folk';
+import { ARRIVE_HUSH, MURMUR } from '../story/hush';
 import { parse, type Step } from '../story/parse';
 import { ARRIVE, SEE, type Quest } from '../story/row';
-import { CAST } from '../story/script';
+import { CAST, PARTY, type Speaker } from '../story/script';
 import { pendingScene, ruinScene } from '../story/when';
-import { arrival, beyond, Ground, makePlace, ROW_ENDS, type Exit, type P, type Place, type Prop, type Side, type Soul, type Stop, type Way } from '../world/places';
+import { arrival, beyond, ENDS, Ground, HAND_MADE, makePlace, type Exit, type P, type Place, type Prop, type Side, type Soul, type Stop, type Way } from '../world/places';
 import { sizeOf, type Room } from '../world/rooms';
 import { Coach } from './coach';
 import { DUSK, reducedMotion } from './fx';
@@ -31,6 +32,17 @@ const CLOSED = [
   '> Somebody has stacked crates across the way back. "NO RETURNS," they say.',
   '> The hedge has been grown across the path. It must have taken years, or a wizard.',
 ];
+/** Who is hiding in each land, what they are hiding in, and what is said when you find them, or when you do not. */
+/** Whether everybody who speaks in this has been found yet. */
+const allHere = (r: RunState, text: string): boolean => PARTY.every((p) => !new RegExp(`^\\s*${p}( \\(\\w+\\))?:`, 'm').test(text) || r.roster.some((u) => u.kind === CAST[p].key));
+interface Hider { who: (typeof PARTY)[number]; look: string; empty: 'outlantern' | 'outfiling'; found: string; late: string; after: string }
+const HIDERS: Hider[] = [
+  { who: 'fizz', look: SEE.orchard, empty: 'outlantern', found: FIZZ.found, late: FIZZ.late, after: FIZZ.after },
+  { who: 'murmur', look: MURMUR.after, empty: 'outfiling', found: MURMUR.found, late: MURMUR.late, after: MURMUR.after },
+];
+const FIRST: Record<string, string> = { row: ARRIVE, hush: ARRIVE_HUSH };
+/** Whoever waits at the end of each road. */
+const LORDS: Speaker[] = ['reginald', 'appraiser'];
 const isFort = (k: string): boolean => k === 'battle' || k === 'elite' || k === 'boss';
 const keyOf = (r: RunState): string => `${r.loop}/${r.region}/${r.path.length}`;
 
@@ -61,7 +73,7 @@ export class Field extends World {
     const key = keyOf(r);
     if (r.at?.key === key) return r.at;
     const n = here(r);
-    const room = !n ? (r.region === 0 ? 'road' : 'way@-1/e') : isFort(n.kind) ? (r.phase === 'node' ? `gate@${n.id}/e` : `yard@${n.id}`) : `way@${n.id}/e`;
+    const room = !n ? (HAND_MADE[r.region]?.[0] ?? 'way@-1/e') : isFort(n.kind) ? (r.phase === 'node' ? `gate@${n.id}/e` : `yard@${n.id}`) : `way@${n.id}/e`;
     return (r.at = { key, room, by: 'in', home: room });
   }
   protected override makeRoom(): Room {
@@ -77,7 +89,7 @@ export class Field extends World {
     this.route = [];
     this.cards = [];
     this.goalOpen = false;
-    this.glintAt = this.sails = null;
+    this.glintAt = this.sails = this.tray = null;
     const from = arrival(this.place_, at.by);
     this.came = at.x !== undefined && at.y !== undefined && this.ground.open(at.x, at.y) ? { x: at.x, y: at.y, dx: 0, dy: 1 } : from;
     at.x = at.y = undefined;
@@ -101,7 +113,7 @@ export class Field extends World {
   private get feet(): P { return { x: this.lord.x, y: this.fy(this.lord.y) }; }
   protected override barTitle(r: RunState): string { return r.mode === 'story' ? this.called : r.path.length || r.region ? super.barTitle(r) : this.place_.name; }
   /** What this place is called, by the people who live near it. */
-  private get called(): string { return this.node !== null && this.r!.mode === 'story' ? signOf(this.node) : this.place_.name; }
+  private get called(): string { return this.node !== null && this.r!.mode === 'story' ? signOf(this.r!.region, this.node) : this.place_.name; }
 
   // --- building it ----------------------------------------------------------------
 
@@ -138,19 +150,23 @@ export class Field extends World {
   }
   /** Puts out the last lantern. */
   private douse = (): void => {};
+  /** The filing cabinet with somebody in it. */
+  private tray: Phaser.GameObjects.Sprite | null = null;
   protected override direct(verb: string, args: string[], find: (id: string) => Actor | undefined): Promise<void> | undefined {
-    if (verb === 'clear' && args[0] === 'lamp') return void this.douse();
+    if (verb === 'clear' && (args[0] === 'lamp' || args[0] === 'drawer')) return void this.douse();
+    if (verb === 'prop' && (args[0] === 'shutfiling' || args[0] === 'filing') && this.tray) return void this.tray.setTexture(ensureScenery(this, args[0]).key);
     return super.direct(verb, args, find);
   }
   private prop(q: Prop, dim: number = DUSK.near): Phaser.GameObjects.Sprite {
-    const his = q.look === SEE.orchard;
-    const s = this.place({ k: his && this.found ? 'outlantern' : q.k, x: q.x, y: q.y / DEEP, scale: q.scale, flip: q.flip }).setDepth(q.flat ? -9.5e3 : q.y).setTint(dim);
+    const { hider } = this;
+    const his = !!hider && q.look === hider.look;
+    const s = this.place({ k: his && this.found ? hider.empty : q.k, x: q.x, y: q.y / DEEP, scale: q.scale, flip: q.flip }).setDepth(q.flat ? -9.5e3 : q.y).setTint(dim);
     if (q.glow && !(his && this.found)) {
       const top = q.y - sizeOf(q.k).h * q.scale * (q.k === 'booth' ? 0.42 : 0.72);
       const near = this.shine(q.x + (q.k === 'lantern' ? 14 : 0), top, 130, 120, 0.5, q.y + 1);
       const far = this.shine(q.x, q.y, 260, 130, 0.26, -1e4);
-      if (his) this.douse = () => { near.setVisible(false); far.setVisible(false); s.setTexture(ensureScenery(this, 'outlantern').key); };
-    }
+      if (his) this.douse = () => { near.setVisible(false); far.setVisible(false); s.setTexture(ensureScenery(this, hider.empty).key); };
+    } else if (his) (this.tray = s, this.douse = () => void s.setTexture(ensureScenery(this, hider.empty).key));
     return s;
   }
 
@@ -232,7 +248,7 @@ export class Field extends World {
     const foes = [...new Set(preview({ ...r, phase: 'node' }).blueprint.foes.map((f) => f.kind))].filter((k) => !FOES[k].boss).slice(0, 2);
     foes.forEach((key, i) => {
       const seat = this.place_.seats[i];
-      const text = deal(r, 'freed', `${this.node}/${i}`, FREED, (t) => t, false);
+      const text = i === 0 && r.stats.battles === 1 ? COUNTED : deal(r, 'freed', `${this.node}/${i}`, this.words.freed, (t) => t, false);
       if (!text) return;
       this.join({ id: `out${i}`, key, name: 'Somebody from inside', pitch: 260 + i * 90, talk: text, ...this.at(seat), left: i > 0 });
       this.prop({ k: 'luggage', x: seat.x + (i ? 48 : -48), y: seat.y + 2, scale: 1 });
@@ -249,7 +265,7 @@ export class Field extends World {
   private wayfarer(p: P | undefined): void {
     const r = this.r!;
     if (r.mode !== 'story' || !p) return;
-    const f = deal<Folk>(r, 'folk', `${this.node ?? 'start'}`, FOLK, (t) => t.name + t.text, false);
+    const f = deal<Folk>(r, 'folk', `${this.node ?? 'start'}`, this.words.folk, (t) => t.name + t.text, false);
     if (f) this.join({ id: 'folk', key: f.key, name: f.name, pitch: f.pitch, talk: f.text, ...this.at(p), left: true }).again = f.again;
   }
   private guard(kind: string, p: P): void {
@@ -273,7 +289,7 @@ export class Field extends World {
       const { key } = ensureScenery(this, 'sign');
       this.put(this.add.sprite(at.x, at.y, key).setOrigin(0.5, 1).setScale(2).setTint(DUSK.near), at.y);
       const board = this.add.graphics();
-      const t = label(this, 0, 0, r.mode === 'story' ? signOf(id) : ROAD[kind], 2, C.gold0);
+      const t = label(this, 0, 0, r.mode === 'story' ? signOf(r.region, id) : ROAD[kind], 2, C.gold0);
       const w = t.width + 24;
       box(board, 0, 0, w, 36, { edge: C.wood1 });
       t.setPosition(12, 9);
@@ -298,12 +314,14 @@ export class Field extends World {
     if (this.place_.id === 'yard' && r.mode === 'story' && !this.found) return void this.latecomer();
     if (this.place_.first && r.mode === 'story' && !save.story.includes(`q/first-${this.place_.first}`)) void this.first();
   }
-  // --- somebody small, in the last lantern --------------------------------------------------
+  // --- somebody small, in a lantern or a drawer --------------------------------------------------
 
-  private get found(): boolean { return save.story.includes('q/with-fizz'); }
+  private get words(): Road { return ROADS[this.r!.region] ?? ROADS[0]; }
+  private get hider(): Hider | undefined { return HIDERS[this.r!.region]; }
+  private get found(): boolean { const h = this.hider; return !h || save.story.includes(`q/with-${h.who}`); }
   private async lantern_(): Promise<void> {
     if (this.busy || this.leaving) return;
-    await this.act(parse(FIZZ.found), 'gloam');
+    await this.act(parse(this.hider!.found), 'gloam');
     this.fetch();
     // The lamp is out now, so the orchard is a different picture.
     this.keepPlace();
@@ -311,22 +329,23 @@ export class Field extends World {
   }
   /** You went right past him, so he had to run. */
   private async latecomer(): Promise<void> {
-    await this.act(parse(FIZZ.late), 'gloam');
+    await this.act(parse(this.hider!.late), 'gloam');
     this.fetch();
-    const a = this.actors.get('fizz');
+    const a = this.actors.get(this.hider!.who);
     if (a && !this.party.includes(a)) this.party.push(a);
     this.free();
   }
   private fetch(): void {
-    this.note('with-fizz', true);
-    joins(this.r!, 'fizz');
+    const { who } = this.hider!;
+    this.note(`with-${who}`, true);
+    joins(this.r!, who);
     autosave();
   }
   /** It did not come down. Nobody makes a fuss about it. */
   private async wake(): Promise<void> {
     const r = this.r!;
     r.fell = false;
-    const text = WAKE.find((t) => !metOn(r, t));
+    const text = this.words.wake.find((t) => !metOn(r, t) && allHere(r, t));
     if (text) {
       hear(r, text);
       await this.act(parse(text), 'gloam');
@@ -342,7 +361,7 @@ export class Field extends World {
     const on = this.at({ x: this.came.x + dx * 230, y: this.came.y + dy * 160 });
     for (const [i, a] of this.party.entries()) void this.stroll(a, on.x - dx * (70 + i * 48), on.y + ((i % 2) * 40 - 20) / DEEP, 150);
     await this.stroll(this.lord, on.x, on.y, 150);
-    await this.act(parse(ARRIVE), 'gloam');
+    await this.act(parse(FIRST[this.place_.first!]), 'gloam');
     this.trail = Array.from({ length: (this.party.length + 2) * GAP }, () => ({ x: this.lord.x, y: this.lord.y }));
     this.free();
   }
@@ -443,7 +462,8 @@ export class Field extends World {
     if (e.to === 'back') {
       // You have only looked at this gate, so you can still go and look at another.
       const by = this.spot(r).room.slice(-1) as Way;
-      if (!here(r) && r.region === 0) return this.through(ROW_ENDS[by]);
+      const end = ENDS[r.region]?.[by];
+      if (!here(r) && end) return this.through(end);
       return this.through(`${this.spot(r).home}#${by}`);
     }
     this.through(e.to);
@@ -528,8 +548,8 @@ export class Field extends World {
     for (const l of p.looks) out.push({ x: l.x, y: l.y / DEEP, reach: l.reach, rank: 1, top: l.top, act: () => void this.read(l.x, l.text) });
     for (const q of p.props) if (q.look) {
       const s = sizeOf(q.k);
-      const lamp = q.look === SEE.orchard && this.r!.mode === 'story';
-      const act = () => void (lamp && !this.found ? this.lantern_() : this.read(q.x, lamp ? FIZZ.after : q.look!));
+      const lamp = q.look === this.hider?.look && this.r!.mode === 'story';
+      const act = () => void (lamp && !this.found ? this.lantern_() : this.read(q.x, lamp ? this.hider!.after : q.look!));
       out.push({ x: q.x, y: (q.y + 6) / DEEP, reach: s.w * q.scale * 0.5 + 24, rank: 1, top: q.y - s.h * q.scale, act });
     }
     return out;
@@ -568,7 +588,7 @@ export class Field extends World {
     const { kind } = r.map[this.node];
     // The next thing they have to say, and nothing at all once it has all been said.
     const say = async (list: readonly string[], shuffle = false) => {
-      const left = list.filter((t) => !metOn(r, t));
+      const left = list.filter((t) => !metOn(r, t) && allHere(r, t));
       const t = left[shuffle ? hash(r.seed, 'say', this.node!, r.stats.battles) % left.length : 0];
       if (!t) return;
       hear(r, t);
@@ -583,16 +603,16 @@ export class Field extends World {
       const g = this.actors.get('goal');
       if (g) { this.showEmote(g, 'alarm'); audio.hero('gasp', g.pitch); }
       if (r.mode === 'story') {
-        if (kind === 'boss') { this.lordOfIt(); await say(REMATCH); } else if (kind === 'elite') await say(ELITES);
-        else await say(GUARDS, true);
+        if (kind === 'boss') { this.lordOfIt(); await say(this.words.rematch); } else if (kind === 'elite') await say(this.words.elites);
+        else await say(this.words.guards, true);
       }
       r.at = undefined;
       return this.battle();
     }
     if (r.mode === 'story' && !r.shop) {
-      if (kind === 'shop') await say(PEDDLER);
-      if (kind === 'rest') await say(CAMPSITE);
-      if (kind === 'treasure') await say(TREASURE);
+      if (kind === 'shop') await say(this.words.peddler);
+      if (kind === 'rest') await say(this.words.campsite);
+      if (kind === 'treasure') await say(this.words.treasure);
     }
     this.keepPlace();
     this.leaving = true;
@@ -602,7 +622,8 @@ export class Field extends World {
   private lordOfIt(): void {
     const r = this.r!;
     const p = this.place_.goal!;
-    this.join({ id: 'goal', key: REGIONS[r.region].boss, name: CAST.reginald.name, pitch: CAST.reginald.pitch, ...this.at(p), left: true });
+    const { name, pitch } = CAST[LORDS[r.region]];
+    this.join({ id: 'goal', key: REGIONS[r.region].boss, name, pitch, ...this.at(p), left: true });
   }
 
   /** Development only: strides on, stopping now and then to look at something. */

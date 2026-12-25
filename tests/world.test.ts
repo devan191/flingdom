@@ -9,7 +9,7 @@ import { save } from '../src/store';
 import { deal, hear, metOn } from '../src/story/deal';
 import { FOLK } from '../src/story/folk';
 import { LEGEND } from '../src/story/legend';
-import { arrival, beyond, Ground, HAND_MADE, makePlace, ROW_ENDS, type Place, type Way } from '../src/world/places';
+import { arrival, beyond, Ground, HAND_MADE, makePlace, ENDS, type Place, type Way } from '../src/world/places';
 import { catalogue } from '../src/scenes/textures';
 import type { SetName } from '../src/story/script';
 import { setRoom, sizeOf, type Room } from '../src/world/rooms';
@@ -42,7 +42,8 @@ describe('the road', () => {
   });
   /** Every map there can be: the ones made by hand, and the patterns for everywhere else. */
   const WAYS: Way[][] = [[], ['e'], ['n', 'e'], ['e', 's'], ['n', 'e', 's']];
-  const places: [string, Place][] = HAND_MADE.map((id) => [id, makePlace(id, { region: 0, seed: 1, by: 'e', ways: ['n', 'e', 's'], kind: 'start' })]);
+  const MADE = HAND_MADE.flat();
+  const places: [string, Place][] = MADE.map((id) => [id, makePlace(id, { region: 0, seed: 1, by: 'e', ways: ['n', 'e', 's'], kind: 'start' })]);
   for (let region = 0; region < 4; region++) for (const seed of [1, 2, 3, 71, 905, 40312]) for (const by of ['n', 'e', 's'] as const) {
     for (const kind of ['battle', 'elite', 'boss'] as const) places.push([`gate ${region} ${seed} ${by} ${kind}`, makePlace('gate@1', { region, seed, by, ways: [], kind })]);
     for (const ways of WAYS) {
@@ -82,27 +83,28 @@ describe('the road', () => {
       // And off the edge again, through the gap that is there for it.
       for (const e of p.exits) { const [a, b] = [arrival(p, e.id), beyond(p, e)]; for (let k = 0; k <= 10; k++) if (!g.open(a.x + ((b.x - a.x) * k) / 10, a.y + ((b.y - a.y) * k) / 10)) { wrong.push(`${name}: out by ${e.id}`); break; } }
       // A press of the mouse finds the same way.
-      if (n < HAND_MADE.length || n % 40 === 0) for (const q of ins) { const way = g.path(from, q); const end = way[way.length - 1] ?? from; if (Math.hypot(end.x - q.x, end.y - q.y) > 6) wrong.push(`${name}: press on ${q.id}`); }
+      if (n < MADE.length || n % 40 === 0) for (const q of ins) { const way = g.path(from, q); const end = way[way.length - 1] ?? from; if (Math.hypot(end.x - q.x, end.y - q.y) > 6) wrong.push(`${name}: press on ${q.id}`); }
     });
     expect(wrong.slice(0, 20)).toEqual([]);
   });
-  it('joins the rooms of Lantern Row both ways', () => {
-    const rooms = new Map(places.slice(0, HAND_MADE.length));
+  it.each([0, 1])('joins the rooms of every village both ways (%i)', (land) => {
+    const rooms = new Map(places.filter(([id]) => HAND_MADE[land].includes(id)));
+    for (const p of rooms.values()) expect(p.region).toBe(land);
     const links = new Map<string, string>();
     for (const [id, p] of rooms) for (const q of [...p.exits, ...p.doors]) if (q.to.includes('#')) links.set(`${id}#${q.id}`, q.to);
     for (const [a, b] of links) expect(links.get(b), `${a} -> ${b}`).toBe(a);
-    for (const [way, end] of Object.entries(ROW_ENDS)) { const [id, exit] = end.split('#'); expect(rooms.get(id)!.exits.find((e) => e.id === exit)!.to).toBe(`way:${way}`); }
+    for (const [way, end] of Object.entries(ENDS[land])) { const [id, exit] = end.split('#'); expect(rooms.get(id)!.exits.find((e) => e.id === exit)!.to).toBe(`way:${way}`); }
     // Every room can be got to from the first.
-    const seen = new Set(['road']);
+    const seen = new Set([HAND_MADE[land][0]]);
     for (const id of seen) for (const [a, b] of links) if (a.startsWith(`${id}#`)) seen.add(b.split('#')[0]);
-    expect([...seen].sort()).toEqual([...HAND_MADE].sort());
+    expect([...seen].sort()).toEqual([...HAND_MADE[land]].sort());
   });
   it('lights exactly eleven lanterns, as everybody says', () => {
-    const lit = places.slice(0, HAND_MADE.length).filter(([, p]) => !p.paper).map(([, p]) => p.houses.filter((h) => h.face.lamp).length + p.props.filter((q) => q.glow && (q.k === 'lantern' || q.k === 'booth')).length);
+    const lit = places.slice(0, HAND_MADE[0].length).filter(([, p]) => !p.paper).map(([, p]) => p.houses.filter((h) => h.face.lamp).length + p.props.filter((q) => q.glow && (q.k === 'lantern' || q.k === 'booth')).length);
     expect(lit.reduce((a, b) => a + b, 0)).toBe(11);
   });
   it('paints ground wherever you can stand', () => {
-    for (const [name, p] of places.filter((_, i) => i < HAND_MADE.length || i % 97 === 0)) {
+    for (const [name, p] of places.filter((_, i) => i < MADE.length || i % 97 === 0)) {
       const plan = { cells: p.cells, region: p.region, seed: 1, paper: p.paper };
       const img = paintGround(plan);
       const g = new Ground(p);

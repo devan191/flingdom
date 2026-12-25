@@ -10,20 +10,22 @@ One night somebody knocks, and tells you what has been done to your people while
 
 ![Lantern Row, where the lamplighter is still lighting lamps for nobody](docs/village.jpg)
 
+![Hush, where the bell wears three blankets and a shout costs five gold](docs/hush.jpg)
+
 | | |
 |---|---|
-| ![A castle in the Toll Marches](docs/marches.jpg) | ![A monastery of ice](docs/audit.jpg) |
+| ![A castle in the Toll Marches](docs/marches.jpg) | ![The Appraiser, and everything he ever kept](docs/audit.jpg) |
 | ![The customs house on the coast](docs/coast.jpg) | ![Lord Gloam at his own gate](docs/story.jpg) |
 
 ## What is in it
 
-- **A story you walk through.** Small places, one after another: a village with doors to go through, people who know each other and remember what you did, and roads that really fork. You set out with one friend, and find the others on the way. The first part, from the front door to the first lord of the road, is finished; the rest follows one land at a time.
+- **A story you walk through.** Small places, one after another: a village with doors to go through, people who know each other and remember what you did, and roads that really fork. You set out with one friend, and find the others on the way. Two parts are finished: the toll roads, and the valley in the snow where noise is against the law. The rest follows one land at a time.
 - **Buildings that come down under their own weight.** Castles, villages, monasteries, palaces and 48 stranger places, built fresh each time. Take out what holds them up and gravity does the rest.
 - **People inside with something to lose.** 15 kinds of hero, each with a name, a voice and a face. They bicker, they jeer when you miss, and they panic when you do not.
 - **Living scenery:** waterfalls, windmills, fountains, boats and whales, and balloons and biplanes that are worth hitting.
 - **The Demon Hand.** Destruction fills your dread. Spend it to grab any block, hero or incoming cannonball and hurl it.
-- **A daily challenge** through all four lands: the same road for everybody, once a day, with **12 monsters** that merge and evolve, **45 relics** that change the rules, and **31 materials** that each break in their own way.
-- **4 bosses:** a fortress that walks, one that bends gravity, one that flies, and a king. The story has reached the first.
+- **Friends who grow.** They get stronger as you travel, and learn new ways of landing on things. **45 relics** turn up along the road and change the rules, and there are **31 materials** that each break in their own way.
+- **4 bosses:** a fortress that walks, one that bends gravity, one that flies, and a king. The story has reached the second.
 - **An original score,** written in code and played live by the browser.
 
 ## Run it yourself

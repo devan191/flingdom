@@ -12,8 +12,9 @@ export const THROWS = 5;
 /** A lord of the road takes about seven good throws, so that nobody ends a chapter by accident. */
 export const STOUT = 3;
 
+interface Stop { kind: NodeKind; row: number; next: number[]; sign: string }
 /** Three ways out of Lantern Row, one road in the end. Each stop knows what its signpost says. */
-const STOPS: { kind: NodeKind; row: number; next: number[]; sign: string }[] = [
+const MARCHES: Stop[] = [
   { kind: 'battle', row: 0, next: [3, 4], sign: 'Orchard toll house' },
   { kind: 'battle', row: 0, next: [3, 4], sign: 'Bridge toll house' },
   { kind: 'battle', row: 0, next: [3, 4], sign: 'Mill toll house' },
@@ -25,16 +26,37 @@ const STOPS: { kind: NodeKind; row: number; next: number[]; sign: string }[] = [
   { kind: 'rest', row: 4, next: [9], sign: 'The hill' },
   { kind: 'boss', row: 5, next: [], sign: 'Sir Reginald' },
 ];
-export const storyMap = (): MapNode[] => STOPS.map(({ kind, row, next }, id) => ({ id, row, col: id % 3, kind, next: [...next], jx: 0, jy: 0 }));
-export const signOf = (id: number): string => STOPS[id].sign;
-/** Buildings that would be out of place on this road. */
-export const NOT_HERE = ['gourds', 'dairy', 'circus', 'greenhouse', 'archive', 'tavern', 'treehouse'];
+/** Two ways out of Hush, round either side of the lake. */
+const AUDIT: Stop[] = [
+  { kind: 'battle', row: 0, next: [2, 3], sign: 'The ice works' },
+  { kind: 'battle', row: 0, next: [2, 3], sign: 'The weigh house' },
+  { kind: 'treasure', row: 1, next: [4, 5], sign: 'The sledge road' },
+  { kind: 'shop', row: 1, next: [4, 5], sign: 'The long drift' },
+  { kind: 'battle', row: 2, next: [6], sign: 'The cold store' },
+  { kind: 'battle', row: 2, next: [6], sign: 'Lost Property' },
+  { kind: 'elite', row: 3, next: [7], sign: 'The Long Gallery' },
+  { kind: 'rest', row: 4, next: [8], sign: 'The far shore' },
+  { kind: 'boss', row: 5, next: [], sign: 'The Appraiser' },
+];
+const LANDS = [MARCHES, AUDIT];
+/** As far as the story has been told. */
+export const LAST_LAND = LANDS.length - 1;
+export const storyMap = (region = 0): MapNode[] => LANDS[region].map(({ kind, row, next }, id) => ({ id, row, col: id % 3, kind, next: [...next], jx: 0, jy: 0 }));
+export const signOf = (region: number, id: number): string => LANDS[region][id].sign;
+/** Buildings that would be out of place on these roads. */
+export const NOT_HERE = [['gourds', 'dairy', 'circus', 'greenhouse', 'archive', 'tavern', 'treehouse'], ['greenhouse', 'gardens', 'museum', 'bathhouse', 'thinktank', 'scaffolding']];
 
 const nameOf = (kind: MonsterKind): string => { const p = PARTY.find((q) => CAST[q].key === kind); return p ? CAST[p].name : MONSTERS[kind].name; };
-/** Somebody comes along. */
+/** Everybody keeps their own place in the line, whoever has grown and whoever is new. */
+const fallIn = (r: RunState): void => { const at = (u: { kind: string }) => PARTY.findIndex((p) => CAST[p].key === u.kind); r.roster.sort((a, b) => at(a) - at(b)); };
+/** Somebody comes along. Whoever turns up late has not been sitting still, and can keep up with the rest. */
 export function joins(r: RunState, who: (typeof PARTY)[number]): void {
   const kind = CAST[who].key as MonsterKind;
-  if (!r.roster.some((u) => u.kind === kind)) addUnit(r, { kind, level: 1 });
+  if (r.roster.some((u) => u.kind === kind)) return;
+  const level = r.region ? 2 : 1;
+  addUnit(r, { kind, level });
+  if (level > 1) (r.grown ??= {})[kind] = GROWS[0];
+  fallIn(r);
 }
 export const friends = (): MonsterKind[] => company(save.story).map((p) => CAST[p].key as MonsterKind);
 
@@ -61,6 +83,7 @@ export function won(r: RunState, b: BattleResult): News[] {
     levelUp(r, r.roster.indexOf(u));
     news.push({ title: `${nameOf(u.kind)} has grown stronger`, body: u.level === 2 ? MONSTERS[u.kind].evolvedHint : 'Hits harder than before.', icon: `${u.kind}-idle` });
   }
+  fallIn(r);
   save.deeds += kind === 'boss' ? 8 : kind === 'elite' ? 3 : 1;
   if (kind === 'elite') news.push(...find(r, 'spoils', 'uncommon'));
   if (kind === 'boss') heal(r, r.maxHearts);

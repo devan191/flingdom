@@ -1,26 +1,69 @@
 import type { Arch } from './index';
 import type { Kit } from './kit';
 
+/** A whole castle, on the backs of nine golems. */
 function walker(k: Kit): void {
-  const W = 420;
-  const base = 22;
+  const W = 540;
+  const base = 26;
   k.add('chassis', 0, 0, W, base);
   const c = W / 2;
-  // The strongroom: double walls around Sir Reginald.
+  // The strongroom: three walls on every side of Sir Reginald.
   const cols: [number, number, 'stone' | 'iron'][] = [
-    [c - 90, 20, 'stone'], [c - 60, 16, 'iron'], [c + 44, 16, 'iron'], [c + 70, 20, 'stone'],
+    [c - 132, 24, 'stone'], [c - 98, 18, 'iron'], [c - 66, 16, 'stone'], [c + 50, 16, 'stone'], [c + 80, 18, 'iron'], [c + 108, 24, 'stone'],
   ];
-  let y = k.level(base, 74, cols, c - 90, c + 90, [], { mat: 'stone', slab: 16 });
+  let y = k.level(base, 76, cols, c - 132, c + 132, [c - 58, c + 58], { mat: 'stone', slab: 18 });
   k.seat('reginald', c, base);
-  y = k.storey(c - 80, y, 160, 44, { bays: 2, wall: 'stone', inner: 'wood', wallW: 16, floor: 'wood', slab: 12 });
-  y = k.storey(c - 66, y, 132, 40, { bays: 2, wall: 'stone', inner: 'wood', wallW: 14, floor: 'wood', over: 12, slab: 12 });
-  k.teeth(c - 78, y, 40, 'stone');
-  k.teeth(c + 38, y, 40, 'stone');
-  const top = k.storey(c - 32, y, 64, 36, { wall: 'wood', wallW: 10 });
-  k.roof(c - 34, top, 68, 56, true);
-  for (const x of [6, W - 106]) {
-    const t = k.tower(x, base, 100, 3, { h: 44, wall: 'stone', vary: 'wood', wallW: 16, floor: 'wood', step: 3 });
-    k.roof(t.x, t.top, t.w, 60, true);
+  y = k.storey(c - 124, y, 248, 48, { bays: 3, wall: 'stone', inner: 'stone', wallW: 20, innerW: 16, floor: 'stone', slab: 14 });
+  y = k.storey(c - 112, y, 224, 44, { bays: 3, wall: 'stone', inner: 'wood', wallW: 18, innerW: 14, floor: 'wood', slab: 12 });
+  k.teeth(c - 110, y, 58, 'stone');
+  k.teeth(c + 52, y, 58, 'stone');
+  y = k.storey(c - 46, y, 92, 44, { wall: 'stone', wallW: 16, floor: 'wood', slab: 12 });
+  const top = k.storey(c - 38, y, 76, 36, { wall: 'wood', wallW: 12 });
+  k.roof(c - 42, top, 84, 58, true);
+  for (const x of [4, W - 124]) {
+    const t = k.tower(x, base, 120, 4, { h: 46, wall: 'stone', vary: 'brick', wallW: 20, floor: 'wood', step: 3, slab: 12 });
+    k.teeth(t.x, t.top, t.w, 'stone', 14, 16, 20);
+  }
+}
+
+/** What is left of it, stood up again on longer legs. */
+function stilts(k: Kit): void {
+  const W = 372;
+  const base = 22;
+  const c = W / 2;
+  k.add('chassis', 0, 0, W, base);
+  let y = base;
+  for (const x of [12, W - 112]) y = k.tower(x, base, 100, 2, { h: 50, wall: 'stone', vary: 'wood', wallW: 18, floor: 'wood', slab: 12 }).top;
+  // The one in the middle was put in last, by somebody in a hurry.
+  k.col('wood', c - 10, base, 20, y - base);
+  k.add('stone', 12, y, c - 12, 16);
+  k.add('stone', c, y, c - 12, 16);
+  y += 16;
+  k.seat('reginald', c, y);
+  const top = k.storey(c - 74, y, 148, 76, { wall: 'iron', wallW: 16, floor: 'wood', slab: 14, over: 8 });
+  k.seat('bombardier', W - 62, y);
+  k.roof(c - 80, top, 160, 62, true);
+  k.teeth(16, y, 74, 'stone');
+  k.add('stone', W - 24, y, 12, 14);
+}
+
+/** Everything he ever kept, stacked up again as high as it will go, with him in the middle of it. */
+function stacks(k: Kit): void {
+  const tw = 96;
+  const gap = 30;
+  const W = tw * 4 + gap * 3;
+  const c = W / 2;
+  const tops = [2, 3, 3, 2].map((n, i) => k.tower(i * (tw + gap), 0, tw, n, { h: 50, wall: i === 1 || i === 2 ? 'stone' : 'ice', vary: 'ice', floor: 'stone', wallW: 19, slab: 12 }).top);
+  // The two in the middle hold up his desk between them.
+  const deck = k.add('stone', tw + gap, tops[1], c - tw - gap, 18) && k.add('stone', c, tops[1], c - tw - gap, 18) ? tops[1] + 18 : 0;
+  k.seat('archmage', c, deck);
+  const top = k.storey(c - 78, deck, 156, 76, { wall: 'stone', wallW: 18, floor: 'ice', slab: 14, over: 8 });
+  k.add('ward', c - 8, top, 16, 24);
+  // A glass case at either end, with nothing left in it but the clerk who dusts it. The one ward is over his head.
+  for (const [i, x] of [[0, 0], [3, W - tw]] as const) {
+    const roof = k.storey(x + 12, tops[i], tw - 24, 44, { wall: 'glass', wallW: 11, floor: 'ice' });
+    k.seat('squire', x + tw / 2, tops[i]);
+    k.roof(x + 10, roof, tw - 20, 48, true);
   }
 }
 
@@ -130,6 +173,12 @@ function throne(k: Kit): void {
   k.roof(c - 90, y, 56, 46, true);
   k.roof(c + 34, y, 56, 46, true);
 }
+
+/** Neither of them knows when to stop. Always the second half of the same battle. */
+export const ENCORES: Arch[] = [
+  { id: 'stilts', name: 'IT GOT UP AGAIN', regions: [0], kinds: ['boss'], build: stilts, special: 'walker', encore: true },
+  { id: 'stacks', name: 'EVERYTHING HE EVER KEPT', regions: [1], kinds: ['boss'], build: stacks, special: 'gravity', encore: true },
+];
 
 export const BOSSES: Arch[] = [
   { id: 'walker', name: 'THE HOSTILE TAKEOVER', regions: [0], kinds: ['boss'], build: walker, special: 'walker' },

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FORT_X, PPM, STEP } from '../src/config';
+import { Vec2 } from 'planck';
+import { ARENA_W, FORT_X, PPM, STEP } from '../src/config';
+import { makeSiege } from '../src/levels';
 import { Battle, crownsFor, type BattleOptions, type SimEvent } from '../src/sim/battle';
 import { Builder, type Blueprint } from '../src/sim/blueprint';
 import { MONSTER_KINDS, type FoeKind, type Level, type MonsterKind, type Unit } from '../src/sim/defs';
@@ -126,6 +128,30 @@ describe('the Demon Hand', () => {
     run(b, 3);
     expect(b.held).toBeNull();
     expect(b.dread).toBe(0);
+  });
+  it('never lets a boss out of the picture, or finishes him with one throw', () => {
+    for (let seed = 1; seed < 4; seed++) {
+      const [gate, blueprint, ...further] = makeSiege({ region: 0, kind: 'boss', depth: 5, difficulty: 1.3, seed });
+      expect(gate.special).toBeUndefined();
+      expect(further).toHaveLength(1);
+      const b = new Battle({ blueprint, further, roster: [{ kind: 'golem', level: 1 }], throws: 5, stout: 3, seed });
+      const boss = b.boss!;
+      boss.body.setPosition(new Vec2(1100 / 16, -200 / 16));
+      for (let i = 0; i < 90; i++) { boss.body.setLinearVelocity(new Vec2(40, 0)); b.step(); expect(boss.body.getPosition().x * 16).toBeLessThan(ARENA_W); }
+      expect(b.boss).toBe(boss);
+      const hurt = (b as unknown as { damage(e: unknown, n: number, crit: boolean): void }).damage.bind(b);
+      const was = boss.hp;
+      hurt(boss, 1e6, false);
+      expect(was - boss.hp).toBeLessThanOrEqual(boss.maxHp * 0.2 + 0.01);
+      expect(b.boss).toBe(boss);
+      // Half of him is not the end of him.
+      boss.hp = boss.maxHp / 2 + 1;
+      (b as unknown as { bled: number }).bled = 0;
+      hurt(boss, 50, false);
+      expect(b.outcome).toBe('playing');
+      for (let i = 0; i < 60 * 5 && b.stage === 0; i++) b.step();
+      expect(b.boss!.hp).toBe(b.boss!.maxHp / 2);
+    }
   });
   it('can throw heroes about, but not bosses', () => {
     const b = battle({ blueprint: plain(() => {}, 'squire', 100), mods: modsFrom(['candle', 'candle']) });

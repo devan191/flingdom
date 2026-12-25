@@ -2,7 +2,7 @@
  * The whole soundtrack, written as text. Every tune is original.
  * One bar per line, one token per eighth note: "-" holds, "." rests.
  */
-export type SongName = 'title' | 'map' | 'shop' | 'region0' | 'region1' | 'region2' | 'region3' | 'war0' | 'war1' | 'war2' | 'war3' | 'boss' | 'king' | 'tea';
+export type SongName = 'title' | 'map' | 'shop' | 'region0' | 'region1' | 'region2' | 'region3' | 'war0' | 'war1' | 'war2' | 'war3' | 'boss' | 'king' | 'tea' | 'edie';
 export type Wave = 'thin' | 'reed' | 'square' | 'triangle' | 'sine' | 'bell' | 'noise' | 'piano' | 'strings';
 type Bar = [chord: string, melody: string];
 
@@ -322,6 +322,25 @@ const DEFS: Record<SongName, SongDef> = {
     },
   },
   // Wren's tea song. The ghost has been humming it all along.
+  edie: {
+    // Somebody small going down a flight of stairs, trying not to wake anybody.
+    step: 60 / 63 / 2, barSteps: 6, strong: [0], pad: 0.04,
+    lead: { wave: 'piano', vol: 0.46, len: 3, echo: true },
+    bass: { wave: 'triangle', vol: 0.42, len: 5, attack: 0.05, pattern: 'R.....' },
+    chords: { wave: 'bell', vol: 0.07, len: 2.4, echo: true, pattern: '...1..' },
+    drums: '......', extraDrums: '......', extraArp: '0.1.2.',
+    order: 'ABA',
+    sections: {
+      A: [
+        ['Dm', 'A5 - - F5 - -'], ['Gm', 'G5 - - D5 - -'], ['Dm', 'F5 - - D5 - -'], ['A', 'E5 - - C#5 - -'],
+        ['Bb', 'D5 - - Bb4 - -'], ['F', 'C5 - - A4 - -'], ['Gm', 'Bb4 - A4 G4 - -'], ['A', 'A4 - - - . .'],
+      ],
+      B: [
+        ['Bb', 'D5 - E5 F5 - -'], ['C', 'E5 - - G5 - -'], ['F', 'A5 - - - G5 F5'], ['Dm', 'F5 - - D5 - -'],
+        ['Gm', 'Bb5 - - A5 - G5'], ['Dm', 'A5 - - F5 - -'], ['A', 'E5 - - C#5 - -'], ['Dm', 'D5 - - - . .'],
+      ],
+    },
+  },
   tea: {
     step: 60 / 78 / 2, barSteps: 6, strong: [0], pad: 0.045,
     lead: { wave: 'piano', vol: 0.44, len: 2.4, echo: true },

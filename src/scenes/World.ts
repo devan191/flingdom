@@ -14,10 +14,10 @@ import { proper } from '../run/wrap';
 import { FOES, MONSTERS, REGIONS, type MonsterKind } from '../sim/defs';
 import type { Blueprint } from '../sim/blueprint';
 import { persist, save } from '../store';
-import { HALL, PARTY_TALK } from '../story/folk';
+import { HALL, talkOf } from '../story/folk';
 import { hear, heard } from '../story/deal';
 import { flatten, parse, type Step } from '../story/parse';
-import { CAST, company, PARTY, SCENES, type SceneId, type Speaker, type StoryScene } from '../story/script';
+import { foundBy, CAST, company, PARTY, SCENES, type SceneId, type Speaker, type StoryScene } from '../story/script';
 import { BAND, floorY, setRoom, sizeOf, type Room, type Thing } from '../world/rooms';
 import { DUSK, flashOn, reducedMotion } from './fx';
 import { Coach } from './coach';
@@ -42,6 +42,7 @@ const RIGHTWARD = new Set(['lord', 'peddler', ...Object.keys(MONSTERS)]);
 /** When they have nothing more to say for now. */
 const QUIET: Partial<Record<string, string>> = {
   grudge: '> He is keeping an eye on the road. You find that you do not mind the quiet.',
+  murmur: '> He is humming. When he sees you looking, he does it more quietly, and then he remembers, and does it louder.',
   fizz: '> He is much too excited to talk.\n@hop them 2',
 };
 const FLOATS = new Set(['ghost', 'bat']);
@@ -253,11 +254,11 @@ export class World extends Phaser.Scene {
   /** The thing on the horizon in a boss scene. */
   private hill: Phaser.GameObjects.Container | null = null;
   protected get hollow(): boolean {
-    return !this.felt && (!!this.data_.codex || !save.story.includes('after-0'));
+    return !this.felt && (this.data_.codex && this.data_.scene ? SCENES[this.data_.scene].region === 0 : !save.story.includes('after-0'));
   }
   /** Monsters who have grown up look it. */
   protected form(key: string): string {
-    return this.r?.roster.some((u) => u.kind === key && u.level === 3) ? `${key}3` : key;
+    return !this.data_.codex && this.r?.roster.some((u) => u.kind === key && u.level === 3) ? `${key}3` : key;
   }
   /** Lines the friends up behind Lord Gloam. */
   protected muster(): void {
@@ -271,7 +272,7 @@ export class World extends Phaser.Scene {
     if (this.data_.scene !== 'home') {
       // Whoever has been found so far, and anybody else who has something to say in this scene.
       const lines = new Set(this.data_.scene ? flatten(SCENES[this.data_.scene].steps).map((s) => (s.do === 'say' ? s.who : '')) : []);
-      const found = company(save.story);
+      const found = this.data_.codex && this.data_.scene ? foundBy(this.data_.scene) : company(save.story);
       for (const who of PARTY.filter((p) => (r?.mode === 'daily' ? false : found.includes(p) || lines.has(p)))) this.party.push(this.cast(who, at, 50, false));
       const extra = [...new Set(r?.roster.map((u) => u.kind) ?? [])].filter((k) => r?.mode === 'daily' || !PARTY.some((p) => CAST[p].key === k)).slice(0, 5);
       for (const k of extra) this.party.push(this.join({ id: `more-${k}`, key: this.form(k), name: proper(MONSTERS[k].name), pitch: 380, x: at, y: 50, left: false }));
@@ -423,7 +424,7 @@ export class World extends Phaser.Scene {
   protected async chat(a: Actor): Promise<void> {
     if (this.busy || this.leaving) return;
     // One new thing at a time, and never the same thing twice.
-    const text = this.r?.mode === 'daily' ? undefined : PARTY_TALK[a.id]?.find((t) => !heard(t));
+    const text = this.r?.mode === 'daily' ? undefined : talkOf(a.id, this.r?.region ?? 0).find((t) => !heard(t));
     if (text) { hear(this.r, text); await this.act(parse(text), a.id); }
     else await this.act(parse(QUIET[a.id] ?? '> It looks up at you, and seems quite happy about everything.\n@hop them 1'), a.id);
     this.free();
@@ -587,7 +588,7 @@ export class World extends Phaser.Scene {
       case 'flash': if (!this.hurry && flashOn()) this.cameras.main.flash(260, 255, 250, 230, true); break;
       case 'wait': return this.pause(n(0));
       case 'sfx': if (!this.hurry) this.sound_(args[0]); break;
-      case 'song': audio.song(args[0] as SongName); break;
+      case 'song': if (args[0] === '-') audio.quiet(); else audio.song(args[0] as SongName); break;
       case 'fade': return this.fade(args[0] === 'in', n(1, 500));
       case 'item': this.show(args[0]); break;
       case 'rise': if (this.hill) this.tweens.add({ targets: this.hill, y: 0, duration: this.hurry || reducedMotion() ? 0 : n(0, 1200), ease: 'Sine.InOut' }); break;

@@ -3,7 +3,7 @@ import { FORT_H, FORT_W } from '../config';
 import { FOES, type FoeKind, type Material } from '../sim/defs';
 import { makeRng } from '../sim/rng';
 import { AUDIT } from './audit';
-import { BOSSES } from './bosses';
+import { BOSSES, ENCORES } from './bosses';
 import { CASTLE } from './castle';
 import { COAST } from './coast';
 import { Kit, type Palette } from './kit';
@@ -24,10 +24,12 @@ export interface Arch {
   rooms?: RoomSet[];
   /** A complete picture: no yards are added, and it turns up more often. */
   landmark?: boolean;
+  /** Never a battle of its own, only the second half of one. */
+  encore?: boolean;
 }
 export interface FortressOrder { region: number; kind: FortKind; depth: number; difficulty: number; seed: number; avoid?: string[]; /** Share of the full garrison, when several strongholds stand in a row. */ share?: number }
 
-export const ARCHITECTURES: Arch[] = [...LANDMARKS, ...MARCHES, ...AUDIT, ...COAST, ...CASTLE, ...WONDERS, ...BOSSES];
+export const ARCHITECTURES: Arch[] = [...LANDMARKS, ...MARCHES, ...AUDIT, ...COAST, ...CASTLE, ...WONDERS, ...BOSSES, ...ENCORES];
 export const MAX_PIECES = 220;
 
 const PALETTES: Palette[][] = [
@@ -138,7 +140,7 @@ export function buildFortress(arch: Arch, o: FortressOrder): Blueprint {
 
 /** The one door into this folder: a complete, stable, garrisoned fortress. */
 export function makeFortress(o: FortressOrder): Blueprint {
-  const fits = ARCHITECTURES.filter((a) => a.regions.includes(o.region) && a.kinds.includes(o.kind));
+  const fits = ARCHITECTURES.filter((a) => !a.encore && a.regions.includes(o.region) && a.kinds.includes(o.kind));
   const fresh = fits.filter((a) => !o.avoid?.includes(a.id));
   const pool = fresh.length ? fresh : fits;
   // Styles that belong to this region come up twice as often as visitors, and landmarks more often still.
@@ -149,7 +151,7 @@ export function makeFortress(o: FortressOrder): Blueprint {
 /** How many strongholds stand one behind the other. */
 export function siegeLength(region: number, kind: FortKind, depth: number, seed: number): number {
   const t = region * 8 + depth;
-  if (kind === 'boss') return region === 0 ? 1 : 2;
+  if (kind === 'boss') return 2;
   if (kind === 'elite') return t >= 16 ? 3 : 2;
   return t < 2 ? 1 : t < 9 ? 1 + (makeRng(seed ^ 0x51e6e)() < 0.55 ? 1 : 0) : t < 20 ? 2 : 2 + (makeRng(seed ^ 0x51e6e)() < 0.4 ? 1 : 0);
 }
@@ -159,11 +161,14 @@ export function makeSiege(o: FortressOrder): Blueprint[] {
   const n = siegeLength(o.region, o.kind, o.depth, o.seed);
   const share = [1, 0.62, 0.48][n - 1];
   const avoid = [...(o.avoid ?? [])];
-  return Array.from({ length: n }, (_, i) => {
+  const all = Array.from({ length: n }, (_, i) => {
     const last = i === n - 1;
     const kind = o.kind === 'boss' && !last ? 'battle' : o.kind;
     const plan = makeFortress({ ...o, kind, seed: o.seed + i * 7717, avoid, share: o.kind === 'boss' ? (last ? 1 : 0.45) : share, depth: last ? o.depth : Math.max(0, o.depth - 1) });
     avoid.push(plan.id);
     return plan;
   });
+  const again = o.kind === 'boss' && ENCORES[o.region];
+  if (again) all.push(buildFortress(again, { ...o, seed: o.seed + 7717, share: 0.7 }));
+  return all;
 }

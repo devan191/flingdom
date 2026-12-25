@@ -1,7 +1,11 @@
 /** Everybody you can stop and talk to on the road, and everything you can stop and look at. "them" is whoever is being spoken to. */
 import type { Scenery } from '../art/world';
+import { SNOW_ROAD, SNOW_TALK } from './folk2';
 
 export interface Folk { key: string; name: string; pitch: number; text: string; /** What they say if you stop to talk again. */ again: string }
+
+/** Everything that is said on the road through one land. */
+export interface Road { folk: Folk[]; guards: string[]; elites: string[]; rematch: string[]; freed: string[]; wake: string[]; peddler: string[]; campsite: string[]; treasure: string[] }
 
 /** People by the side of the road, each met once. */
 export const FOLK: Folk[] = [
@@ -140,6 +144,18 @@ export const REMATCH: string[] = [
    @wait 700
    gloam: Somebody ought to have. A long time ago.`,
 ];
+/** The first time, he goes round and counts them. */
+export const COUNTED = `them: Is that everybody? Is anybody missing?
+   gloam: I make it all of you. I counted you in at the windows, and I counted you out on the grass.
+   @wait 700
+   them (worry): You COUNTED us?
+   gloam: Is anybody hurt?
+   them: My cousin's lost a shoe.
+   @wait 900
+   them: You just threw a golem through my bedroom, and now you're asking if I'm all right.
+   gloam: Yes. Are you?
+   @wait 900
+   them (sad): ...Nobody's asked me that since I took the job.`;
 /** People who lived on the inside of the walls. */
 export const FREED: string[] = [
   `them (sad): There was something in the wall, next to my bed. I used to put the pillow over my head.
@@ -445,3 +461,11 @@ export const TREASURE: string[] = [
     @wait 1000
     gloam: That was kind of them.`,
 ];
+
+/** The road through each land that has been written so far. */
+export const ROADS: Road[] = [
+  { folk: FOLK, guards: GUARDS, elites: ELITES, rematch: REMATCH, freed: FREED, wake: WAKE, peddler: PEDDLER, campsite: CAMPSITE, treasure: TREASURE },
+  SNOW_ROAD,
+];
+/** What a friend might say in this land, newest first. */
+export const talkOf = (who: string, region: number): string[] => [...(region === 1 ? SNOW_TALK[who] ?? [] : []), ...(PARTY_TALK[who] ?? [])];

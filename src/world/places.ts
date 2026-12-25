@@ -1,13 +1,14 @@
 /**
  * Small maps, one loaded at a time, joined by their edges and their doors. Plain data; nothing here draws.
  *
- * Lantern Row (the start of the Toll Marches) is built by hand, room by room. Every other stop still uses one of four
+ * Lantern Row (the start of the Toll Marches) and Hush (the start of the snow) are built by hand, room by room. Every other stop still uses one of four
  * plain patterns at the bottom of this file, until its turn comes.
  */
 import { SOLID, type Face, type Paper } from '../art/ground';
 import type { Scenery } from '../art/world';
 import { makeRng } from '../sim/rng';
 import { LOOKS } from '../story/folk';
+import { HUSH, MURMUR, SNOW, type Snow } from '../story/hush';
 import { ROW, SEE, type Quest, type Seen, type Villager } from '../story/row';
 import { sizeOf, THEMES } from './rooms';
 
@@ -80,7 +81,7 @@ class Sketch {
     const { w } = face;
     const panes = face.panes ?? (face.door < w / 2 ? [w - 1.8, face.door - 1.9] : [0.9, face.door + 1.9]).filter((t) => t > 0.2 && t < w - 1.2);
     this.fill('#', x, y - 3, x + w - 1, y - 1);
-    this.p.houses.push({ x: x * SQ, y: y * SQ, face: { ...face, panes } });
+    this.p.houses.push({ x: x * SQ, y: y * SQ, face: { ...face, panes, snow: this.p.region === 1 } });
     const at = (x + face.door + 0.5) * SQ;
     if ('id' in door) this.p.doors.push({ id: door.id, x: at, y: y * SQ + 14, to: door.to });
     else this.p.looks.push({ x: at, y: y * SQ + 22, reach: 58, top: y * SQ - 96, text: door.see });
@@ -115,6 +116,7 @@ class Sketch {
 /** Things there can be several of without anybody wondering. */
 const COMMON = new Set<Scenery>(['oak', 'maple', 'bush', 'pine', 'hedge', 'topiary', 'icicle', 'barrel', 'crates', 'fence']);
 const see = (k: Seen): { look: string } => ({ look: SEE[k] });
+const snow = (k: Snow): { look: string } => ({ look: SNOW[k] });
 
 // --- Lantern Row ------------------------------------------------------------
 
@@ -217,11 +219,88 @@ const HAND: Record<string, () => Place> = {
     s.soul('goose', ROW.goose, 24.6, 17.6, true);
     return s.done();
   },
+
+  // --- Hush --------------------------------------------------------------------
+
+  /** Up out of the fields, and round a corner, and then there are no more birds. */
+  bend: () => {
+    const s = new Sketch('bend', 'The Bend', 1, 42, 26);
+    s.grass(3, 14, 18, 22, 3).grass(14, 5, 38, 14, 3).road([[0, 17], [16, 17], [16, 9], [42, 9]]);
+    s.exit('back', 'w', 18.5, 'shut').exit('hush', 'e', 10.5, 'hush#bend');
+    for (const [x, y] of [[6, 16.2], [9.6, 15.8], [21, 8]]) s.prop('pine', x, y, { solid: [18, 16], ...(x === 9.6 ? snow('pines') : {}) });
+    s.prop('pine', 5.4, 22.2, { solid: [18, 16] }).prop('pine', 13, 22.4, { solid: [18, 16] }).prop('pine', 34.6, 14.3, { solid: [18, 16] });
+    s.prop('sledge', 10, 21.6, { ...snow('sledge'), solid: [56, 20] }).prop('penguin', 21.6, 13.3, { ...snow('penguin'), solid: [18, 14] }).prop('frozenfall', 28, 7.6, { look: LOOKS.frozenfall![0], solid: [104, 30] });
+    s.prop('sign', 37.6, 8.4, { ...snow('shh'), solid: [16, 14] }).prop('cabinet', 31.4, 13.6, { look: LOOKS.cabinet![0], solid: [36, 20] });
+    s.soul('clerk', HUSH.clerk, 33.6, 9.4, true);
+    return s.done();
+  },
+
+  /** Every chimney is going, and there is not a sound. */
+  hush: () => {
+    const s = new Sketch('hush', 'Hush', 1, 54, 34);
+    s.grass(3, 7, 50, 15, 2).grass(5, 23, 48, 29, 2).grass(14, 15, 19, 24, 0).grass(35, 15, 41, 24, 0);
+    s.fill('+', 21, 10, 32, 15, 2).road([[0, 11], [54, 11]]).road([[15, 13], [15, 25], [38, 25]]).road([[37, 0], [37, 25]], 2);
+    s.exit('bend', 'w', 12.5, 'bend#hush').exit('ice', 'n', 38, 'ice#hush').exit('lake', 'e', 12.5, 'lake#hush');
+    s.house(4, 8, { w: 5, door: 3, paint: 'green', roof: 'thatch', wall: 'cream', lamp: true }, { see: SNOW.curtain });
+    s.house(12, 8, { w: 8, door: 3, paint: 'red', roof: 'tile', wall: 'cream', lamp: true, panes: [0.9, 5, 6.4] }, { id: 'inn', to: 'inn#out' });
+    s.house(23, 8, { w: 8, door: 3, paint: 'blue', roof: 'slate', wall: 'stone', panes: [0.9, 5.2, 6.6] }, { id: 'reading', to: 'reading#out' });
+    s.house(42, 8, { w: 6, door: 2, paint: 'plain', roof: 'thatch', wall: 'cream', lamp: true }, { see: SNOW.cat });
+    s.house(9, 25, { w: 5, door: 2, paint: 'green', roof: 'slate', wall: 'stone', lamp: true, panes: [0.2] }, { id: 'fell', to: 'fell#out' });
+    s.house(21, 25, { w: 7, door: 3, paint: 'barn', roof: 'slate', wall: 'stone', panes: [0.3, 5.5] }, { see: SNOW.chapel });
+    s.prop('wrapbell', 31, 24.7, { ...snow('bell'), solid: [68, 24] }).prop('well', 26.5, 13.4, { ...snow('pump') }).prop('sign', 33.4, 10.3, { ...snow('board'), solid: [16, 14] });
+    s.prop('snowman', 49.6, 10.4, { ...snow('snowman'), solid: [32, 20] }).bit('jamjars', 47.6, 15.2, { scale: 1, solid: [32, 12] }).prop('lamp', 21, 10.6, { solid: [12, 12], glow: true }).prop('lamp', 34.6, 15.4, { solid: [12, 12], glow: true });
+    s.prop('barrel', 6.4, 15.3, { solid: [22, 18] }).prop('barrel', 7.4, 15.5, { solid: [22, 18] }).prop('pine', 44.6, 28.6, { solid: [18, 16] }).prop('pine', 7, 29.2, { solid: [18, 16] }).prop('cabinet', 9, 10.4, { look: LOOKS.cabinet![1], solid: [36, 20] }).prop('barrel', 21.4, 8.7, { solid: [22, 18] }).prop('sledge', 33, 29.2, { solid: [56, 20] });
+    s.soul('wilf', HUSH.wilf, 33.4, 24.6, true).soul('bea', HUSH.bea, 46.8, 14.2, true);
+    s.p.first = 'hush';
+    return s.done();
+  },
+
+  inn: () => {
+    const s = room('inn', 'The Back by Thursday', 17, 11, 'cosy', 'hush#inn', 1);
+    s.prop('desk', 3.4, 4.2, { ...snow('book'), solid: [62, 24] }).bit('mirrormark', 6.2, 2.6, snow('patch')).prop('stove', 9, 3.6).bit('socks', 10.8, 2.9, snow('socks')).prop('longtable', 12.6, 6.4, { solid: [108, 26] });
+    s.prop('barrel', 15.1, 4.1, { solid: [22, 18] }).prop('barrel', 14.1, 4, { solid: [22, 18] }).bit('stool', 10, 8.2, { ...snow('stool'), solid: [16, 12] }).bit('rug', 5.2, 7.6, { flat: true });
+    s.soul('dorcas', HUSH.dorcas, 6.4, 5.4, false);
+    return s.done();
+  },
+  fell: () => {
+    const s = room('fell', 'The Fells\' kitchen', 14, 11, 'cosy', 'hush#fell', 1);
+    s.prop('stair', 11.4, 4.3, { ...snow('stairs'), solid: [70, 30] }).prop('stove', 6.4, 3.6).prop('bed', 3, 5, { ...snow('bedding'), solid: [62, 50] }).bit('cups', 8.6, 2.5, snow('cups'));
+    s.bit('table', 4.6, 8, { scale: 1, solid: [22, 12] });
+    s.soul('amos', HUSH.amos, 8.4, 5.6, false);
+    return s.done();
+  },
+  reading: () => {
+    const s = room('reading', 'The Reading Room', 20, 12, 'bare', 'hush#reading', 1);
+    s.prop('filing', 2.4, 4, { look: MURMUR.after, solid: [50, 22] }).prop('drawers', 6.4, 4, { ...snow('drawers'), solid: [110, 22] }).prop('drawers', 11.2, 4, { ...snow('drawers2'), solid: [110, 22] }).prop('desk', 16.6, 4.9, { ...snow('desk'), solid: [62, 24] });
+    s.bit('stool', 8.8, 6.3, { ...snow('chair'), solid: [16, 12] }).prop('lamp', 14, 4.1, { solid: [12, 12], glow: true }).prop('cabinet', 18, 9.6, { solid: [36, 20] }).prop('cabinet', 1.9, 9.6, { solid: [36, 20] });
+    s.soul('lamb', HUSH.lamb, 14.6, 5.8, true);
+    return s.done();
+  },
+
+  /** Out along the shore. There is one light on, on the other side. */
+  lake: () => {
+    const s = new Sketch('lake', 'The Lake Road', 1, 46, 24);
+    s.grass(3, 5, 42, 20, 3).fill('i', 8, 14, 36, 20, 4).road([[0, 9], [30, 9], [30, 11], [46, 11]]);
+    s.exit('hush', 'w', 10.5, 'hush#lake').exit('on', 'e', 12.5, 'way:e');
+    s.prop('stump', 24.6, 8.4, { ...snow('view'), solid: [40, 26] }).prop('icicle', 12.6, 16.4, { look: LOOKS.icicle![0], solid: [52, 24] }).prop('igloo', 33.4, 19.6, { look: LOOKS.igloo![0], solid: [74, 30] });
+    for (const [x, y] of [[6.6, 8.3], [15.8, 8], [36.4, 9.6], [40, 18], [6, 18.6]]) s.prop('pine', x, y, { solid: [18, 16] });
+    s.prop('fence', 19, 13.2).prop('fence', 21.6, 13.2).prop('penguin', 23, 17.6, { solid: [18, 14] }).prop('penguin', 24.4, 18.3, { solid: [18, 14] });
+    return s.done();
+  },
+  /** Where they cut the ice for the big house. */
+  ice: () => {
+    const s = new Sketch('ice', 'The Ice Road', 1, 36, 32);
+    s.grass(5, 4, 30, 27, 3).fill('i', 18, 8, 29, 15, 3).road([[12, 32], [12, 20], [15, 20], [15, 12], [12, 12], [12, 0]]);
+    s.exit('hush', 's', 13.5, 'hush#ice').exit('on', 'n', 13.5, 'way:n');
+    s.prop('snowman', 9.4, 20.4, { look: LOOKS.snowman![0], solid: [32, 20] }).prop('icicle', 24, 11.6, { solid: [52, 24] }).prop('crates', 20.4, 19.2, { look: '> Blocks of ice, cut square, and stacked for the big house. Every one of them has a number on it. Somebody has breathed on the top one, and drawn a face.', solid: [58, 30] }).prop('cart', 24.8, 19.6, { look: '> A cart, with a lot of straw in it. The straw is so that nobody inside will be bumped. They thought of everything.' });
+    for (const [x, y] of [[8, 9.6], [7.6, 15], [22, 26], [27.6, 24.4], [8.6, 26.4], [19.6, 6.4]]) s.prop('pine', x, y, { solid: [18, 16] });
+    return s.done();
+  },
 };
 
 /** The inside of a house: a wall with things against it, a floor, and one way out at the bottom. */
-function room(id: string, name: string, cols: number, rows: number, paper: Paper, out: string): Sketch {
-  const s = new Sketch(id, name, 0, cols, rows, paper);
+function room(id: string, name: string, cols: number, rows: number, paper: Paper, out: string, region = 0): Sketch {
+  const s = new Sketch(id, name, region, cols, rows, paper);
   const mid = Math.floor(cols / 2);
   s.fill('H', 1, 1, cols - 2, 2).fill(paper === 'barn' ? '_' : '_', 1, 3, cols - 2, rows - 2).fill('_', mid - 1, rows - 1, mid + 1, rows - 1);
   return s.exit('out', 's', mid + 0.5, out);
@@ -296,9 +375,10 @@ export function makePlace(id: string, stop: Stop): Place {
   if (id.startsWith('yard')) return yard(stop);
   return wayside(stop);
 }
-export const HAND_MADE = Object.keys(HAND);
-/** The map at the end of Lantern Row from which each road goes on. */
-export const ROW_ENDS: Record<Way, string> = { n: 'orchard#on', e: 'toll#on', s: 'mill#on' };
+/** Every hand-made map, by land. The first in each is where you come in. */
+export const HAND_MADE: string[][] = [['road', 'row', 'pardoe', 'nan', 'barn', 'toll', 'mill', 'orchard'], ['bend', 'hush', 'inn', 'fell', 'reading', 'lake', 'ice']];
+/** The maps at the end of each village from which the roads go on. */
+export const ENDS: Partial<Record<Way, string>>[] = [{ n: 'orchard#on', e: 'toll#on', s: 'mill#on' }, { n: 'ice#on', e: 'lake#on' }];
 
 // --- getting about ------------------------------------------------------------
 

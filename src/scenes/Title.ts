@@ -3,14 +3,14 @@ import { C } from '../art/palette';
 import { CAST, company } from '../story/script';
 import { audio } from '../audio/audio';
 import { VIEW_W } from '../config';
-import { route, startRun } from '../run/flow';
+import { route } from '../run/flow';
 import { affordable } from '../run/progress';
-import { parkRun, resumeRun, savedRun, utcDate, type Slot } from '../run/state';
+import { parkRun, resumeRun, savedRun } from '../run/state';
 import { save, startOver } from '../store';
 import { LONE_WINDOW } from '../art/gloom';
 import { flashOn, reducedMotion } from './fx';
 import { buildTextures, ensureGloom, ensureScenery } from './textures';
-import { button, centred, confirm, enter, go, label, openHelp, openSettings, type Menu } from './ui';
+import { button, centred, confirm, enter, go, openHelp, openSettings, type Menu } from './ui';
 
 /** The opening screen is only for a freshly loaded page. */
 let opened = false;
@@ -104,10 +104,9 @@ export class Title extends Phaser.Scene {
 
   private menu(m: Menu, hasRun: boolean): void {
     const x = VIEW_W / 2 - 150;
-    const resume = (slot: Slot) => { if (resumeRun(slot)) route(this); };
-    let y = 244;
+    let y = hasRun ? 262 : 270;
     if (hasRun) {
-      m.setFocus(button(m, x, y, 300, 52, { label: 'CONTINUE', scale: 3, onPress: () => resume('run') }).item);
+      m.setFocus(button(m, x, y, 300, 52, { label: 'CONTINUE', scale: 3, onPress: () => { if (resumeRun('run')) route(this); } }).item);
       y += 58;
     }
     const b = button(m, x, y, 300, hasRun ? 44 : 56, { label: hasRun ? 'START AGAIN' : 'BEGIN', scale: hasRun ? 2 : 3, tone: hasRun ? 'quiet' : 'plain', onPress: () => {
@@ -116,21 +115,11 @@ export class Title extends Phaser.Scene {
     } });
     if (!hasRun) m.setFocus(b.item);
     y += hasRun ? 50 : 62;
-    const best = save.daily[utcDate()];
-    const daily = savedRun('dailyRun');
-    button(m, x, y, 300, 44, { label: daily ? 'CONTINUE DAILY' : best ? `DAILY: BEST ${best}` : 'DAILY CHALLENGE', icon: 'icon-daily', iconSize: 26, onPress: () => {
-      const today = () => startRun(this, { mode: 'daily' });
-      if (!daily) today();
-      else if (daily.date === utcDate()) resume('dailyRun');
-      else confirm(m, 'AN OLDER ONE', "You never finished it. Starting today's will replace it.", "START TODAY'S", today, { label: 'FINISH IT', act: () => resume('dailyRun') });
-    } });
-    y += 50;
     const home = button(m, x, y, 147, 44, { label: 'HOME', icon: 'deed', iconSize: 26, onPress: () => go(this, 'camp') });
     if (affordable()) home.root.add(this.add.rectangle(136, 10, 10, 10, 0xffcf3f).setStrokeStyle(2, 0x1a1026));
     button(m, x + 153, y, 147, 44, { label: 'CODEX', icon: 'icon-codex', iconSize: 26, onPress: () => go(this, 'codex') });
     button(m, 756, 8, 146, 44, { label: 'HOW TO PLAY', tone: 'quiet', onPress: () => openHelp(this) });
     button(m, 908, 8, 46, 44, { icon: 'icon-gear', iconSize: 28, tone: 'quiet', onPress: () => openSettings(this) });
-    if (Object.keys(save.daily).length) label(this, 14, 516, `BEST DAILY ${Math.max(0, ...Object.values(save.daily))}`, 2, C.cream2);
   }
 
   override update(_t: number, ms: number): void {

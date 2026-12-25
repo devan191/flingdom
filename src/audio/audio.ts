@@ -164,6 +164,13 @@ class Audio {
     this.wanted = name;
     if (this.ctx) this.startDeck(name, 0.9);
   }
+  /** No music at all, until somebody asks for some. */
+  quiet(fade = 0.5): void {
+    this.wanted = null;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const d of this.decks) if (d.stopAt === Infinity) { d.gain.gain.cancelScheduledValues(t); d.gain.gain.setTargetAtTime(0, t, fade / 3); d.stopAt = t + fade * 1.6; }
+  }
   /** 0..1: brings in extra drums, harmony and arpeggios while a chain is rolling. */
   intensity(level: number): void {
     const v = clamp(level);

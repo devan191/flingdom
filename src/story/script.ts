@@ -3,10 +3,11 @@
  * him where, and what was done to his people for a hundred years while nobody answered the door.
  * Written in the little stage language explained in parse.ts.
  */
+import { AUDIT_SCENES } from './audit';
 import { parse, type Step } from './parse';
 
-export type Speaker = 'gloam' | 'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps' | 'reginald' | 'moss' | 'bram' | 'huff' | 'umbrage' | 'pique' | 'dudgeon' | 'left1' | 'left2' | 'left3' | 'left4' | 'left5' | 'left6' | 'left7' | 'none';
-export type Keepsake = 'chest' | 'letter' | 'cup' | 'lantern' | 'bell';
+export type Speaker = 'gloam' | 'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps' | 'reginald' | 'moss' | 'bram' | 'huff' | 'umbrage' | 'pique' | 'dudgeon' | 'appraiser' | 'hider' | 'constance' | 'left1' | 'left2' | 'left3' | 'left4' | 'left5' | 'left6' | 'left7' | 'none';
+export type Keepsake = 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'mirror' | 'ticket';
 /** Places that exist only for the story. The number is the region they borrow their landscape from. */
 export type SetName = 'hall' | 'door' | 'gate' | 'doorstep' | 'camp' | 'arrive' | 'boss' | 'ruin' | 'throne';
 export interface StoryScene { set: SetName; region: number; song?: string; steps: Step[] }
@@ -28,6 +29,10 @@ export const CAST: Record<Speaker, { name: string; key: string; rest: string; ta
   umbrage: { name: 'A piece of wall', key: 'golem', rest: 'idle', talk: 'blink', pitch: 88, tint: 0xe8e0c8 },
   pique: { name: 'A golem', key: 'golem', rest: 'idle', talk: 'blink', pitch: 118, tint: 0xb0c0b8 },
   dudgeon: { name: 'Another golem', key: 'golem', rest: 'idle', talk: 'blink', pitch: 96, tint: 0xb8a8b0 },
+  appraiser: { name: 'The Appraiser', key: 'archmage', rest: 'idle', talk: 'talk', pitch: 170 },
+  // Two who were kept in drawers.
+  hider: { name: 'Number eighty-eight', key: 'ghost', rest: 'idle', talk: 'happy', pitch: 640, tint: 0xfff0c8 },
+  constance: { name: 'A lady in her good gloves', key: 'ghost', rest: 'idle', talk: 'blink', pitch: 330, tint: 0xffd8e8 },
   // The other seven, who do not say anything.
   left1: { ...STONE, tint: 0xc8c0b0 }, left2: { ...STONE, tint: 0xa8b0c0 }, left3: { ...STONE, tint: 0xc0a898 }, left4: { ...STONE, tint: 0xb0b8a0 }, left5: { ...STONE, tint: 0xd0c8c8 }, left6: { ...STONE, tint: 0xa8a0a8 }, left7: { ...STONE, tint: 0xc8b8a0 },
   none: { name: '', key: '', rest: '', talk: '', pitch: 0 },
@@ -38,6 +43,7 @@ export const PARTY = ['grudge', 'fizz', 'murmur', 'gloop', 'flaps'] as const;
 export const company = (seen: string[]): (typeof PARTY)[number][] => PARTY.filter((p) => p === 'grudge' || seen.includes(`q/with-${p}`));
 
 const SOURCE: Record<string, [SetName, number, string, string?]> = {
+  ...AUDIT_SCENES,
   // --- the beginning, which you can walk around in ------------------------------
   home: ['hall', 3, `
     @at gloam 0 8 r
@@ -294,6 +300,11 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     grudge: I am a rock, my lord. If somebody had put me in a wall, I should want the wall knocked down.
     gloam: There'll be people living in there. On the inside of it.
     grudge: Then they may leave by the door. It is more than they offered us.
+    gloam: And if they won't?
+    grudge: Then they will leave by the wall, my lord, and land in the grass, and be extremely cross about it. They always were.
+    @wait 600
+    grudge: Ninety-nine heroes, and not one of them hurt worse than an ankle. You were very strict with us. You used to go out afterwards and count them.
+    gloam: Did I? Then I'd like to count them this time.
     @wait 800
     gloam: You used to fall on things for me. I'd say the word, and there you'd be. Do you still do it?
     @hop grudge 1
@@ -427,7 +438,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 900
     gloam: There's a castle, up at the top of the road. The door won't shut. I've put a chair in it.
     huff: Whose castle?
-    gloam: It's mine. But I'm not using it.
+    gloam: It's mine. But I'm not using it. Nobody will come up there to fetch you back. They're all too frightened of me.
     @wait 800
     @&walk huff -480 62 70
     > He went up the road very slowly. Every so often he stopped, and gathered himself, and jumped down off nothing at all, like somebody coming to the last two steps.
@@ -585,7 +596,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     reginald: No. Well. I think that's rather what makes us all so cross.
     @emote grudge dots
     @wait 900
-    gloam: There are people in the legs.
+    gloam: There are people underneath you. Holding it up.
     reginald (laugh): Golems, sir! Wonderful things! And I did ask them, you know, if they minded. I took a lamp, and I went all the way down there myself. They didn't say anything.
     @wait 800
     grudge: What did you ask them, sir?
@@ -595,15 +606,16 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     reginald (worry): Out? But if they stopped, the whole thing would come down!
     gloam: Yes.
     reginald (worry): With me in it!
-    gloam: There's a door. I'd use it, if I were you.
+    gloam: There's a door. I'd use it, if I were you. All of you.
     @wait 900
-    reginald: ...A knight doesn't leave his post, sir.
+    reginald: ...A knight doesn't leave his post, sir. And you'd have to come through the gate first. Everybody does. That's what it's for.
     @wait 700
     gloam: I'm not angry with you. I'd like you to know that. I've been trying to be, all the way down the road. I can't find where it goes.
     @wait 1000
     @emote reginald sweat
     reginald (worry): I think that may be the most frightening thing that anybody has ever said to me.
     @walk reginald 420 30 260
+    reginald: To the GATE, everybody! And if the first one falls down, we shall jolly well stand up another!
     @quake 10 500
     @sfx stomp
     @wait 600
@@ -624,8 +636,27 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @at left6 240 6 l
     @at left7 36 64 l
     @fade in 1000
-    > It went down on its knees first, and then all at once. When the dust had gone, there were nine golems lying in the grass, looking at their own feet.
+    > The second time, it did not get up again. The soldiers came up out of the grass, felt their arms and legs, and ran for home. The king stood and counted them.
+    @wait 500
+    gloam: Fourteen. That's all of them.
+    grudge: And one shoe, my lord.
+    @wait 700
+    > Only one of them stayed. He could not have gone very far. The whole of the front staircase had been about to land on him, and somebody had caught it.
     @wait 900
+    reginald (dizzy): I say. There was a staircase.
+    dudgeon: Yes.
+    reginald (dizzy): You were holding it up. Over me. I looked straight at you.
+    @wait 900
+    dudgeon: It is what I do.
+    @wait 1200
+    reginald (worry): But you'd been let out! You could simply have... put it DOWN!
+    @wait 1000
+    dudgeon: You were under it.
+    @wait 1500
+    > He sat down in the grass, with nobody guarding him, and he did not seem to want to be anywhere else until he had understood that.
+    @wait 1000
+    > There were nine golems. They stood where they had been let go, looking at their own feet.
+    @wait 800
     pique: Is this the stop?
     grudge: Yes. This is the stop.
     pique: The whole of it?
@@ -714,14 +745,38 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
       @wait 900
       reginald (sad): Yes, sir. I think that I had better.
     @wait 1100
-    gloam: There's a castle at the top of the road. The door's open.
+    gloam: Where will you go?
+    @wait 900
+    pique: We were from under the hill. All of us. Where it is quiet.
+    grudge: What is there now?
+    @wait 800
+    pique: It is a quarry.
+    @wait 1200
+    reginald (worry): They'll only be collected again, you know. There's a man who comes round with a cart. They'd be in somebody's bathroom by the spring.
+    @wait 900
+    gloam: Not if they're with me.
     @wait 700
+    gloam: I've got a house. It has a hundred and six rooms, and I've only ever used the chair. Nobody dares to go up there. They've all heard about me.
+    @wait 800
+    gloam: I left the door open, for anybody else who came. I didn't have anybody in mind. I think that it was you.
+    @wait 1100
     pique: Is there something there that wants holding up?
     @wait 900
-    grudge: No. It has stood up by itself for years. I think that it would only like the company.
+    grudge: No. It has stood up by itself for years. It would only like the company. There is a stove in the kitchen, and the third stair creaks. Please do not mend it.
+    @wait 900
+    dudgeon: ...Whose is the third stair?
+    @emote grudge tear
+    grudge: Just walk on it now and then. That is all.
+    @wait 1000
+    reginald (worry): I might walk with them, sir. As far as the turning. If the man with the cart should come along, he'd have to stop for a knight.
+    @wait 800
+    gloam: Why would you do that?
+    @wait 900
+    reginald (sad): I don't know. I've got rather a lot of stairs to think about.
     @wait 900
     @fade out 900
-    @gone reginald
+    @at reginald -30 92 r
+    @pose reginald -
     @at pique 40 78 r
     @at dudgeon 90 78 r
     @at left1 140 78 r
@@ -742,7 +797,9 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @&walk left5 1060 70 52
     @&walk left6 1110 78 52
     @&walk left7 1160 70 52
-    > They went up the road in a line, all in step, because that was the only way they knew. After a while the line began to go wrong. By the top of the hill it was only some people, walking home.
+    @&walk reginald 690 92 52
+    > They went up the road in a line, all in step, because that was the only way they knew. The knight came last, and carried his own hat. After a while the line began to go wrong. By the top of the hill it was only some people, walking home.
+    @gone reginald
     @gone pique
     @gone dudgeon
     @gone left1
@@ -815,6 +872,11 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
 
 export type SceneId = string;
 export const SCENES: Record<SceneId, StoryScene> = Object.fromEntries(Object.entries(SOURCE).map(([id, [set, region, text, song]]) => [id, { set, region, song, steps: parse(text) }]));
+/** Who had been found by the time of a scene. Looking back at it later does not put anybody in it who was not there. */
+export function foundBy(id: SceneId): (typeof PARTY)[number][] {
+  const alone = ['home', 'prologue', 'gate', 'region-0'].includes(id);
+  return ['grudge', ...(alone ? [] : ['fizz'] as const), ...(SCENES[id].region === 1 && id !== 'region-1' ? ['murmur'] as const : [])];
+}
 
 /** The scenes in the order they are kept in the codex. */
 export const MEMORIES: { id: SceneId; icon: string; name: string }[] = [
@@ -822,7 +884,9 @@ export const MEMORIES: { id: SceneId; icon: string; name: string }[] = [
   { id: 'region-0', icon: 'golem-hurt', name: 'EVERY STEP' }, { id: 'ruin-0', icon: 'golem-blink', name: 'THE LAST TWO STAIRS' }, { id: 'ruin-1', icon: 'golem-idle', name: 'THE BACK OF A BOAT' },
   { id: 'eve-0', icon: 'imp-idle', name: 'THREE TIMES' }, { id: 'before-0', icon: 'reginald-idle', name: 'EVERYBODY HAPPY?' }, { id: 'after-0', icon: 'keep-bell', name: 'ANGER' },
   { id: 'fire-1', icon: 'golem-ready', name: 'NOT "BOTHER"' }, { id: 'fire-2', icon: 'keep-lantern', name: 'WHICH IS WHICH' }, { id: 'fire-3', icon: 'keep-cup', name: 'WET THROUGH' },
+  { id: 'region-1', icon: 'imp-hurt', name: 'NO MORE BIRDS' }, { id: 'ruin-2', icon: 'ghost-happy', name: 'FOUND YOU' }, { id: 'ruin-3', icon: 'ghost-blink', name: 'WHAT IT WEIGHS' },
+  { id: 'eve-1', icon: 'ghost-idle', name: 'THE WRONG LINE' }, { id: 'before-1', icon: 'archmage-idle', name: 'QUIET, PLEASE' }, { id: 'after-1', icon: 'keep-mirror', name: 'FEAR' },
 ];
 
 /** The pieces of his heart, in the order that they turn up. */
-export const FEELINGS: { scene: SceneId; item: Keepsake; name: string }[] = [{ scene: 'after-0', item: 'bell', name: 'ANGER' }];
+export const FEELINGS: { scene: SceneId; item: Keepsake; name: string }[] = [{ scene: 'after-0', item: 'bell', name: 'ANGER' }, { scene: 'after-1', item: 'mirror', name: 'FEAR' }];

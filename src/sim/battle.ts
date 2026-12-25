@@ -35,6 +35,12 @@ interface At { x: number; y: number }
 const m = (pixels: number) => pixels / PPM;
 const BLOCK_FLOOR = 7;
 const FOE_FLOOR = 5;
+/** The most that one throw can take off a boss, as a share of all he has. */
+const BLEED = 0.2;
+/** Seconds that a walking fortress walks for, each time it is its turn. */
+const STRIDE = 1.7;
+/** Collision groups, for the edges of the picture and the people who mind them. */
+const [BOSS, WALL] = [2, 4];
 
 export class Battle {
   readonly world: World;
@@ -59,6 +65,11 @@ export class Battle {
   readonly shared: number;
   private spare = 0;
   private readonly stout: number;
+  /** What a boss has left when he gets up again, and what this throw has cost him so far. */
+  private left_: number | null = null;
+  private bled = 0;
+  /** How much more a boss's own walls can take. */
+  private sturdy = 1;
   vortexes: Vortex[] = [];
   tunnels: Tunnel[] = [];
 
@@ -128,6 +139,12 @@ export class Battle {
     this.ground = this.world.createBody({ type: 'static', position: new Vec2(m(1000), m(GROUND_Y + 100)) });
     this.ground.createFixture({ shape: new Box(m(4000), m(100)), friction: 0.9, restitution: 0.05 });
 
+    // The edges of the picture. Only a boss minds them, so that he can never be somewhere you cannot see.
+    for (const x of [-20, ARENA_W + 20]) {
+      this.world.createBody({ type: 'static', position: new Vec2(m(x), 0) })
+        .createFixture({ shape: new Box(m(24), m(3000)), friction: 0, filterCategoryBits: WALL, filterMaskBits: BOSS });
+    }
+
     this.world.on('pre-solve', (c) => this.preSolve(c));
     this.world.on('begin-contact', (c) => this.beginContact(c));
     this.world.on('post-solve', (c, i) => this.postSolve(c, i));
@@ -145,6 +162,7 @@ export class Battle {
     this.lift = this.march = 0;
     this.retreat = false;
     this.gravityFactor = 1;
+    this.sturdy = this.stout > 1 && plan.foes.some((f) => FOES[f.kind].boss) ? 3.2 : 1;
     const built = plan.pieces.map((p) => this.place(p));
     for (const j of plan.joints) {
       const a = j.a === 'world' ? this.ground : built[j.a].body;
@@ -254,6 +272,7 @@ export class Battle {
     const boost = engine.power * (first ? this.mods.firstThrow : 1) * (last ? this.mods.lastThrow : 1);
     const speed = launchSpeed(power, this.mods.launch * engine.speed);
     this.throwsUsed++;
+    this.bled = 0;
     this.chain = 0;
     this.heroTurnDue = true;
     this.resolving = 0;
@@ -852,7 +871,15 @@ export class Battle {
           return;
         }
       }
+      const { boss } = FOES[e.kind];
+      if (boss && this.stout > 1) {
+        // One lucky throw is not the end of a chapter.
+        amount = Math.min(amount, e.maxHp * BLEED - this.bled);
+        if (amount <= 0) return;
+        this.bled += amount;
+      }
       e.hp -= amount;
+      if (boss && this.encore(e.kind) && e.hp <= e.maxHp / 2) return this.getUp(e);
       if (this.mods.frostKill && e.frozen > 0 && !FOES[e.kind].boss && e.hp < e.maxHp * this.mods.frostKill) e.hp = 0;
       if (e.hp <= 0) this.killFoe(e);
       else {
@@ -867,6 +894,18 @@ export class Battle {
     e.hp -= amount;
     if (e.hp <= 0) this.breakBlock(e, amount > e.maxHp * 2.4);
     else if (damageStage(before, e.maxHp) !== damageStage(e.hp, e.maxHp)) this.emit({ t: 'crack', id: e.id, mat: e.mat });
+  }
+
+  /** Whether he has another one of these. */
+  private encore(kind: FoeKind): boolean { return !!this.queue[0]?.foes.some((f) => f.kind === kind); }
+  /** Half beaten, he climbs out and goes to fetch the rest of it. */
+  private getUp(f: Foe): void {
+    this.left_ = f.maxHp / 2;
+    this.release();
+    this.remove(f);
+    this.emit({ t: 'getup', id: f.id, kind: f.kind, ...pos(f.body) });
+    this.gainDread(9);
+    for (const other of [...this.foes.values()]) this.killFoe(other);
   }
 
   private killFoe(f: Foe): void {
@@ -1150,7 +1189,7 @@ export class Battle {
       }
     }
     if (this.chassis && this.boss) {
-      this.march = 1.1;
+      this.march = STRIDE;
       this.emit({ t: 'march' });
     }
     if (this.blueprint.special === 'gravity' && this.boss) {
@@ -1193,7 +1232,7 @@ export class Battle {
     } else if (this.march > 0) {
       this.march -= STEP;
       // Ease in and out so the towers sway but mostly stay up.
-      v = -3.6 * Math.sin(Math.min(1, Math.max(0, this.march / 1.1)) * Math.PI);
+      v = -3.6 * Math.sin(Math.min(1, Math.max(0, this.march / STRIDE)) * Math.PI);
       if (left < PIVOT.x + 100) {
         this.march = 0;
         this.retreat = true;
@@ -1305,9 +1344,11 @@ export class Battle {
 
   private sweep(): void {
     const right = Math.max(this.width, ARENA_W) + 260;
+    // Nobody has to be hunted for past the edge of the picture. Out is out.
+    const out = Math.max(this.width, ARENA_W) + 14;
     for (const e of [...this.entities()]) {
       const q = pos(e.body);
-      if (q.x > -120 && q.x < right && q.y < 300) continue;
+      if (e.type === 'foe' && e !== this.held ? q.x > -14 && q.x < out && q.y < 300 : q.x > -120 && q.x < right && q.y < 300) continue;
       if (e.type === 'foe') this.killFoe(e);
       else this.remove(e);
     }
@@ -1331,7 +1372,7 @@ export class Battle {
       linearDamping: mat === 'balloon' ? 0.8 : 0,
     });
     for (const hull of hulls(shape, w, h)) body.createFixture({ shape: hull, density: def.density, friction: def.friction, restitution: def.restitution });
-    const hp = def.toughness * WRECK.frail * Math.sqrt(m(w) * m(h)) * (1 + (this.difficulty - 1) * 0.25);
+    const hp = def.toughness * WRECK.frail * Math.sqrt(m(w) * m(h)) * (1 + (this.difficulty - 1) * 0.25) * this.sturdy;
     const block: Block = { type: 'block', ...this.blank(body), mat, w, h, shape, hp, maxHp: hp, flag, look, home: { x: 0, y: 0, a: 0 }, loose: false, rest: 0, lasts: Infinity };
     this.settleIn(block);
     this.register(block);
@@ -1341,11 +1382,11 @@ export class Battle {
   private addFoe(kind: FoeKind, x: number, y: number): void {
     const def = FOES[kind];
     const body = this.world.createBody({ type: 'dynamic', position: new Vec2(m(x), m(y)), angularDamping: 2 });
-    body.createFixture({ shape: new Box(m(def.w / 2), m(def.h / 2)), density: def.boss ? 0.42 : 0.55, friction: 0.8, restitution: 0.05 });
+    body.createFixture({ shape: new Box(m(def.w / 2), m(def.h / 2)), density: def.boss ? 0.42 : 0.55, friction: 0.8, restitution: 0.05, ...(def.boss ? { filterCategoryBits: BOSS } : {}) });
     // The walls give way more easily than they used to, so the people behind them have to be made of more.
     const hp = def.hp * (1 + (this.difficulty - 1) * WRECK.grit) * (def.boss ? this.stout : 1);
     const foe: Foe = {
-      type: 'foe', ...this.blank(body), kind, w: def.w, h: def.h, hp, maxHp: hp, shield: false,
+      type: 'foe', ...this.blank(body), kind, w: def.w, h: def.h, hp: def.boss ? this.left_ ?? hp : hp, maxHp: hp, shield: false,
       charge: kind === 'bombardier' ? 2 + (this.nextId % 2) : kind === 'captain' ? 2 : 3, phase: 0, dazed: false,
     };
     this.register(foe);

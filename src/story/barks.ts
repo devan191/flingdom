@@ -174,14 +174,14 @@ export const VOICES: Record<FoeKind, Voice> = {
     last: ['Alone at the wheel! Is there a wheel? Has there ever been a wheel?'],
   },
   archmage: {
-    start: ['One demon lord. Used. Some wear. I shall open the bidding at four gold.'],
-    idle: ['Gravity is only a suggestion. In here, it is mine.', 'Everything has a price. I have a list. You are quite near the bottom.', 'Your crown is plated, you know.', 'I valued your feelings, for the record. The scales did not move.', 'Lot forty: one demon. No reserve.'],
-    incoming: ['You are throwing your own staff at me? How very telling.', 'Mind the cabinets. MIND THE CABINETS!'],
-    miss: ['Worthless. I mean that professionally.', 'I moved the ground a little. Did you like that?', 'Depreciating rather quickly, are we not?'],
-    feeble: ['Minor damage. Sentimental value: nil.'],
-    crash: ['Do you know what that was WORTH? I do! I know EXACTLY what that was worth!'],
-    hurt: ['My eyeglass! That is an heirloom! It is now two heirlooms!'],
-    last: ['Going once. Going twice...'],
+    start: ['Quietly, if you please. There are people asleep in here.'],
+    idle: ['How much a thing weighs is up to me, in here.', 'Nine hundred and four. Nine hundred and four. They are all still here.', 'Everything has a price. It is a great comfort.', 'Did you hear that? On the stairs? ...No. No, it was nothing.', 'I could tell you where every one of them is. Can you say that?'],
+    incoming: ['Mind the cabinets. MIND THE CABINETS!', 'Not that side! That is where the small ones are!'],
+    miss: ['Thank you. Now, if everybody could be quiet again.', 'I moved the ground a little. You will find that it helps.', 'Nothing broken. Nothing lost. Good.'],
+    feeble: ['One pane of glass. I shall write it down.'],
+    crash: ['I had them in ORDER! They will get MUDDLED!', 'I cannot hear! I cannot hear anything over this!'],
+    hurt: ['My eyeglass! No, no, leave it. See to the drawers!'],
+    last: ['Everybody else has gone. That is all right. I am used to that.'],
   },
   captain: {
     start: ['Avast! And also, overdue!'],
@@ -207,8 +207,9 @@ export const VOICES: Record<FoeKind, Voice> = {
 };
 
 /** Little scenes for two. The first hero opens, the second answers, and so on. */
-export const EXCHANGES: { a?: FoeKind; b?: FoeKind; lines: string[] }[] = [
-  { a: 'squire', b: 'bailiff', lines: ['Sir? What is in the walls?', 'Form nine.', 'What does form nine say?', 'It says "do not ask".'] },
+/** land: only said in that part of the world. */
+export const EXCHANGES: { a?: FoeKind; b?: FoeKind; land?: number; lines: string[] }[] = [
+  { a: 'squire', b: 'bailiff', land: 0, lines: ['Sir? What is in the walls?', 'Form nine.', 'What does form nine say?', 'It says "do not ask".'] },
   { a: 'squire', b: 'knight', lines: ['Have you ever won one of these, sir?', 'Define "won".'] },
   { a: 'squire', b: 'mage', lines: ['Can you really see the future?', 'Yes.', 'Am I in it?', 'Briefly.'] },
   { a: 'knight', b: 'archer', lines: ['Real warriors fight up close.', 'Real warriors keep all their teeth.'] },
@@ -227,15 +228,37 @@ export const EXCHANGES: { a?: FoeKind; b?: FoeKind; lines: string[] }[] = [
   { a: 'archer', b: 'mage', lines: ['I bet I could hit his crown from here.', 'I already know how this bet ends.'] },
   { b: 'goose', lines: ['Who let the goose up here?', 'Honk.', 'I am so sorry. Madam.'] },
   { a: 'goose', lines: ['Honk?', 'I am not emotionally ready for this goose.'] },
-  { lines: ['Do you ever hear it? In the wall?', 'No.', 'I have not said what.'] },
+  { land: 0, lines: ['Do you ever hear it? In the wall?', 'No.', 'I have not said what.'] },
   { lines: ['What did the Lady do, exactly?', 'She died.', 'Before that.', '...Nobody ever says.'] },
-  { lines: ['He has brought a golem.', 'We have plenty of golems.', 'Yes. I think that is why he has brought it.'] },
+  { land: 0, lines: ['He has brought a golem.', 'We have plenty of golems.', 'Yes. I think that is why he has brought it.'] },
   { lines: ['They say that he feels nothing at all.', 'He looks sorry to me.', 'Do not tell me that. I have to shoot at him.'] },
   { lines: ['I miss my bed.', 'Your bed went past the window a minute ago.'] },
   { lines: ['Whose turn is it to be brave?', 'I did Tuesday.'] },
   { lines: ['Do the ones he throws out get hurt?', 'They all got up again. I counted.', 'So why is everybody so frightened of him?', '...I do not know. I was told to be.'] },
+  { land: 1, lines: ['Shh! There is a fine!', 'The roof has just come off.', 'QUIETLY!'] },
+  { land: 1, lines: ['My nan is in one of these drawers.', 'Which one?', 'They would not tell me. I only work here.'] },
+  { land: 1, lines: ['Number forty is crying again.', 'Did you write it down?', 'I sang to her a bit.', '...I did not hear that.'] },
+  { land: 1, lines: ['Why is it kept so cold?', 'So that nothing changes.', 'I have changed. I have changed a LOT.'] },
+  { a: 'bailiff', land: 1, lines: ['One hundred and nine. One hundred and ten.', 'What are you counting?', 'People.', 'Oh. I thought it was sheep.'] },
   { lines: ['Do you smell slime?', 'I was hoping that was slime.'] },
 ];
+
+/** What people shout once they are outside, on their feet, and on their way home. */
+export const FLEE: string[] = [
+  'I am fine! I am going HOME!', 'Not a scratch! Not staying, either!', 'My mother was RIGHT about this job!', 'I resign! Does that count? I RESIGN!',
+  'Wait for me! WAIT FOR ME!', 'Everybody out? Is that everybody?', 'My soup is still in there!', 'All in one piece! All of me is leaving!',
+  'He said to bring a coat! Why did I not bring a COAT?', 'I landed on my feet! Eventually!', 'Which way is the village? ANY village!', 'I am telling EVERYBODY about this!',
+];
+/** And when they come back with the rest of it. */
+export const SECOND: Partial<Record<FoeKind, string>> = {
+  reginald: 'It is a good deal TALLER now! I am not at all sure that I like it!',
+  archmage: 'There. Everything back where it goes. Now will you please be QUIET?',
+};
+/** Half beaten, on the way to fetch the other half. */
+export const ENCORE: Partial<Record<FoeKind, string[]>> = {
+  reginald: ['UP! Everybody UP! We are not finished!', 'It is only the TOP that fell off! Pick it up! Pick it UP!'],
+  archmage: ['No. No, no. Put it BACK. Put them all BACK!', 'Nobody leaves! I have not finished counting!'],
+};
 
 /** What the monsters shout as they go. */
 export const CRIES: Record<MonsterKind, string[]> = {

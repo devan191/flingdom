@@ -8,7 +8,7 @@ import { wrap } from '../run/wrap';
 import type { Battle as Sim, Foe, Shot } from '../sim/battle';
 import { FOES, type Unit } from '../sim/defs';
 import { save } from '../store';
-import { CRIES, EXCHANGES, LORD, linesFor, PITCH, type Mood } from '../story/barks';
+import { CRIES, ENCORE, EXCHANGES, FLEE, LORD, SECOND, linesFor, PITCH, type Mood } from '../story/barks';
 import { nameOf, type Name } from '../story/names';
 import { feelings } from '../story/when';
 import { DEPTH, text } from './fx';
@@ -16,7 +16,9 @@ import type { Stage } from './stage';
 
 /** How much a line matters: small talk gives way to news. */
 type Weight = 0 | 1 | 2;
-type Who = Foe | null | Unit; // null: Lord Gloam
+/** Somebody who has been thrown out, and has got up again. */
+export interface Runner { runner: true; kind: Foe['kind']; x: number; y: number; h: number; gone: boolean }
+type Who = Foe | null | Unit | Runner; // null: Lord Gloam
 interface Bubble {
   who: Who; line: string; shown: number; age: number; life: number; weight: Weight; laughing: boolean; pitch: number;
   w: number; h: number; x: number; y: number; rim: string;
@@ -25,6 +27,7 @@ interface Bubble {
 interface Cue { at: number; run: () => void }
 const any = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 const isFoe = (w: Who): w is Foe => !!w && 'body' in w;
+const isRunner = (w: Who): w is Runner => !!w && 'runner' in w;
 
 /** The widest a bubble's words may run. */
 const WIDTH = 226;
@@ -45,7 +48,7 @@ export class Chatter {
   private warned = true;
   private readonly heart = feelings(save.story);
 
-  constructor(private scene: Phaser.Scene, private sim: Sim, private stage: Stage, private seed: number) {}
+  constructor(private scene: Phaser.Scene, private sim: Sim, private stage: Stage, private seed: number, private land = 0) {}
 
   name(f: { id: number; kind: Foe['kind'] }): Name {
     let n = this.names.get(f.id);
@@ -71,6 +74,7 @@ export class Chatter {
     this.later(2.7, () => {
       const f = this.sim.boss ?? this.anyone();
       if (!f || (!this.sim.boss && !this.feelsLike(0.7))) return;
+      if (this.sim.boss && f.hp < f.maxHp) return this.show(f, SECOND[f.kind] ?? any(linesFor(f.kind, 'idle')), 2);
       this.bark(f, 'start', 2);
       const back = LORD.boss[f.kind];
       if (back) this.later(4.2, () => this.lord(any(back), 2));
@@ -101,6 +105,12 @@ export class Chatter {
       if (this.sim.foes.size === 1) this.react('last');
       else if (this.feelsLike(0.3)) this.react('loss');
     });
+  }
+  /** On their feet again, and off. */
+  running(r: Runner, sure: boolean): void {
+    if (r.kind === 'goose') return this.show(r, 'HONK! HONK! HONK!', 1);
+    if (FOES[r.kind].boss) { audio.hero('scream', PITCH[r.kind]); return this.show(r, this.fresh(ENCORE[r.kind] ?? FLEE), 2); }
+    if (sure || this.feelsLike(0.4)) this.show(r, this.fresh(FLEE), sure ? 2 : 1);
   }
   hurt(id: number): void {
     const f = this.sim.foes.get(id);
@@ -210,7 +220,7 @@ export class Chatter {
     const pause = () => (this.level > 1 ? 5 : 9) + Math.random() * 6;
     if (this.sim.foes.size >= 2 && Math.random() < 0.45) {
       const foes = [...this.sim.foes.values()].filter((f) => !FOES[f.kind].boss && f.frozen <= 0);
-      const pairs = EXCHANGES.filter((e) => !this.said.includes(e.lines[0])).flatMap((e) => {
+      const pairs = EXCHANGES.filter((e) => (e.land ?? this.land) === this.land && !this.said.includes(e.lines[0])).flatMap((e) => {
         const a = foes.filter((f) => (e.a ? f.kind === e.a : f.kind !== 'goose'));
         const b = foes.filter((f) => (e.b ? f.kind === e.b : f.kind !== 'goose'));
         if (!a.length || !b.length) return [];
@@ -252,9 +262,9 @@ export class Chatter {
     const line = wrap(raw.replace(/ \/ /g, '\n'), WIDTH, 2);
     const g = this.scene.add.graphics().setDepth(DEPTH.hud);
     const label = text(this.scene, 0, 0, line, 2, C.cream0).setDepth(DEPTH.hud + 1);
-    const rim = who === null ? C.lord1 : !isFoe(who) ? C.slime2 : FOES[who.kind].boss ? C.gold1 : C.blue1;
+    const rim = who === null ? C.lord1 : isRunner(who) ? (FOES[who.kind].boss ? C.gold1 : C.blue1) : !isFoe(who) ? C.slime2 : FOES[who.kind].boss ? C.gold1 : C.blue1;
     const b: Bubble = {
-      who, line, shown: 0, age: 0, life: lifeOf(line), weight, laughing, pitch: who === null ? 160 : isFoe(who) ? PITCH[who.kind] : 0,
+      who, line, shown: 0, age: 0, life: lifeOf(line), weight, laughing, pitch: who === null ? 160 : isFoe(who) || isRunner(who) ? PITCH[who.kind] : 0,
       w: Math.ceil(label.width) + 18, h: line.split('\n').length * 22 + 10, x: 0, y: 0, rim, g, label,
     };
     label.setText('');
@@ -270,6 +280,7 @@ export class Chatter {
   /** Where the words come from. */
   private mouth(b: Bubble): { x: number; y: number } {
     if (b.who === null) return { x: this.stage.lord.x, y: GROUND_Y - 58 };
+    if (isRunner(b.who)) return { x: b.who.x, y: b.who.y - b.who.h / 2 - 8 };
     if (!isFoe(b.who)) return { x: this.stage.lord.x + 78, y: GROUND_Y - 74 };
     const q = b.who.body.getPosition();
     return { x: q.x * PPM, y: q.y * PPM - b.who.h / 2 - 8 };
@@ -277,7 +288,7 @@ export class Chatter {
   /** Picks a spot near the speaker that hides nobody else's words, no faces, and as little of the building as it can. */
   private place(b: Bubble): void {
     const m = this.mouth(b);
-    const [left, right] = isFoe(b.who) ? [292, ARENA_W - 8] : [8, 320];
+    const [left, right] = isFoe(b.who) || isRunner(b.who) ? [292, ARENA_W - 8] : [8, 320];
     const top = (this.sim.boss ? 84 : 58) - GRASS;
     const over = (s: { x: number; y: number }, x: number, y: number, w: number, h: number) =>
       Math.max(0, Math.min(s.x + b.w, x + w) - Math.max(s.x, x)) * Math.max(0, Math.min(s.y + b.h, y + h) - Math.max(s.y, y));
@@ -354,7 +365,7 @@ export class Chatter {
 
     for (const b of [...this.bubbles]) {
       b.age += dt;
-      if (b.age > b.life || (isFoe(b.who) && b.who.dead)) { this.drop(b); continue; }
+      if (b.age > b.life || (isFoe(b.who) && b.who.dead) || (isRunner(b.who) && b.who.gone)) { this.drop(b); continue; }
       const upto = Math.min(b.line.length, Math.ceil(b.age * PACE));
       if (upto !== b.shown) {
         // A blip every few letters is enough to sound like talking.
@@ -363,6 +374,7 @@ export class Chatter {
         b.label.setText(b.line.slice(0, upto));
       }
       if (b.who === null) this.stage.speak(b.shown < b.line.length ? 0.1 : 0);
+      if (isRunner(b.who)) b.x = Math.round(Math.max(292, Math.min(ARENA_W - 8 - b.w, b.who.x - b.w / 2)));
       // Words step aside while somebody is taking aim.
       this.draw(b, aiming ? 0.3 : 1);
     }
