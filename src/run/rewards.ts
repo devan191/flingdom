@@ -45,9 +45,9 @@ export function makePending(r: RunState, kind: NodeKind, result: BattleResult | 
   const earned = Math.round((result?.gold ?? 0) * (r.ascension >= 7 ? 0.8 : 1));
   const interest = result ? Math.min(60, Math.floor(r.gold * has(r, 'interest'))) : 0;
   if (kind === 'treasure') return { title: 'UNATTENDED LUGGAGE', gold: 60 + Math.floor(rng() * 8) * 10, interest: 0, hearts: 0, stages: [relicStage(rng, r)] };
-  if (kind === 'elite') return { title: 'ELITE EVICTED!', gold: earned, interest, hearts: 0, stages: [relicStage(rng, r), mixedStage(rng, r)] };
-  if (kind === 'boss') return { title: 'LEASE RECLAIMED!', gold: earned, interest, hearts: 2, stages: [relicStage(rng, r, 'rare'), mixedStage(rng, r)] };
-  return { title: 'FORTRESS FLUNG!', gold: earned, interest, hearts: 0, stages: [mixedStage(rng, r)] };
+  if (kind === 'elite') return { title: 'STRONGHOLD DOWN!', gold: earned, interest, hearts: 0, stages: [relicStage(rng, r), mixedStage(rng, r)] };
+  if (kind === 'boss') return { title: 'IT IS OVER!', gold: earned, interest, hearts: 2, stages: [relicStage(rng, r, 'rare'), mixedStage(rng, r)] };
+  return { title: 'IT CAME DOWN!', gold: earned, interest, hearts: 0, stages: [mixedStage(rng, r)] };
 }
 
 export const SKIP_GOLD = 60;
@@ -96,9 +96,11 @@ export const priceOf = (r: RunState, base: number): number =>
 function stock(r: RunState): Pick<ShopStock, 'relics' | 'units'> {
   const rng = rngFor(r, 'shop');
   const jitter = () => 0.9 + rng() * 0.2;
+  const story = r.mode === 'story';
   return {
-    relics: rollRelics(rng, r, 3, { bonus: 0.06 }).map((id) => ({ id, price: priceOf(r, PRICES.relic[RELIC_BY_ID[id].rarity] * jitter()), sold: false })),
-    units: rollUnits(rng, r, 3, 0.05).map((unit) => ({ unit, price: priceOf(r, PRICES.unit[MONSTERS[unit.kind].rarity] * (unit.level === 2 ? 1.8 : 1) * jitter()), sold: false })),
+    relics: rollRelics(rng, r, 3 + (story ? rank('gallery') : 0), { bonus: 0.06 }).map((id) => ({ id, price: priceOf(r, PRICES.relic[RELIC_BY_ID[id].rarity] * jitter()), sold: false })),
+    // Friends are not for sale.
+    units: (story ? [] : rollUnits(rng, r, 3, 0.05)).map((unit) => ({ unit, price: priceOf(r, PRICES.unit[MONSTERS[unit.kind].rarity] * (unit.level === 2 ? 1.8 : 1) * jitter()), sold: false })),
   };
 }
 export function openShop(r: RunState): ShopStock {

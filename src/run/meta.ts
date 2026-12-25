@@ -6,7 +6,7 @@ import type { Mods } from '../sim/relics';
 export interface Upgrade { id: string; name: string; room: string; ranks: string[]; costs: number[] }
 export const UPGRADES: Upgrade[] = [
   { id: 'sofa', name: 'THE GOOD SOFA', room: 'LIVING ROOM', costs: [6, 10, 16],
-    ranks: ['Start runs with 120 gold from between the cushions', 'Start with 240 gold', 'Start with 400 gold'] },
+    ranks: ['Start with 120 gold from between the cushions', 'Start with 240 gold', 'Start with 400 gold'] },
   { id: 'hearth', name: 'WARM HEARTH', room: 'GREAT HALL', costs: [12, 24], ranks: ['+1 max heart', '+2 max hearts'] },
   { id: 'cellar', name: 'DREADFUL CELLAR', room: 'BASEMENT', costs: [6, 11, 17],
     ranks: ['Start battles with +10 dread', '+20 DREAD', '+35 DREAD'] },
@@ -14,18 +14,15 @@ export const UPGRADES: Upgrade[] = [
     ranks: ['The Demon Hand is 15% stronger', '30% stronger', '50% stronger'] },
   { id: 'yard', name: 'DRILL YARD', room: 'COURTYARD', costs: [8, 13, 19, 26],
     ranks: ['Monsters deal +6% damage', '+12% damage', '+18% damage', '+25% damage'] },
-  { id: 'workshop', name: 'SIEGE WORKSHOP', room: 'STABLES', costs: [14, 22],
+  { id: 'workshop', name: 'THE WORKSHOP', room: 'STABLES', costs: [14, 22],
     ranks: ['Unlocks the Skewer, a fast ballista', 'Unlocks the Belcher, a triple cannon'] },
-  { id: 'kennel', name: 'MONSTER KENNEL', room: 'EAST WING', costs: [9, 13, 18],
-    ranks: ['Zapp can join your runs', 'Nibbles can join your runs', 'Gulp can join your runs'] },
   { id: 'vault', name: 'CURSED VAULT', room: 'WEST WING', costs: [10, 18],
     ranks: ['8 new relics can appear', '7 more relics can appear'] },
-  { id: 'gallery', name: 'TROPHY GALLERY', room: 'LONG HALL', costs: [28], ranks: ['Choose from 4 rewards instead of 3'] },
-  { id: 'kitchen', name: 'BUBBLING KITCHEN', room: 'KITCHEN', costs: [12], ranks: ['Resting heals 1 more heart'] },
-  { id: 'nursery', name: 'THE NURSERY', room: 'TOWER', costs: [20], ranks: ['One starting monster begins at level 2'] },
+  { id: 'gallery', name: 'TROPHY GALLERY', room: 'LONG HALL', costs: [28], ranks: ['The cart always has something extra'] },
+  { id: 'nursery', name: 'THE NURSERY', room: 'TOWER', costs: [20], ranks: ['One of your friends begins at level 2'] },
 ];
 
-export const rank = (id: string): number => Math.max(0, Math.min(save.upgrades[id] ?? 0, UPGRADES.find((u) => u.id === id)!.costs.length));
+export const rank = (id: string): number => Math.max(0, Math.min(save.upgrades[id] ?? 0, UPGRADES.find((u) => u.id === id)?.costs.length ?? 0));
 export const nextCost = (id: string): number | null => UPGRADES.find((u) => u.id === id)!.costs[rank(id)] ?? null;
 export function buyUpgrade(id: string): boolean {
   const cost = nextCost(id);
@@ -55,9 +52,9 @@ export function metaMods(m: Mods): void {
   m.power *= 1 + [0, 0.06, 0.12, 0.18, 0.25][rank('yard')];
 }
 
-/** Rent increases: each level keeps everything from the ones before it. */
+/** Harder journeys: each level keeps everything from the ones before it. */
 export const ASCENSIONS: string[] = [
-  'The usual terms.',
+  'As it is.',
   'Heroes have more health.',
   'You start with 1 less heart.',
   'Shops charge 20% more.',

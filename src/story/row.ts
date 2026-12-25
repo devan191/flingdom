@@ -1,14 +1,14 @@
 /**
  * Lantern Row, the first village on the road.
  *
- * A hundred years ago Wren could see that Gloam was about to stop. In one night she paid for a hundred years of rent,
- * a hundred years of lamp oil, so that he would always see that somebody was in, and a hundred red scarves for a grave
+ * A hundred years ago Wren could see that Gloam was about to stop. In one night she paid for a
+ * hundred years of lamp oil, so that he would always see that somebody was in, and a hundred red scarves for a grave
  * she had already chosen. All of it runs out this winter. Everybody in the Row has kept up one small piece of it
  * without knowing what it was for, and nobody has ever put the pieces side by side.
  *
- * What people say depends on what you know and what you did. "now" is this journey; "ever" is one before it.
+ * What people say depends on what you know and what you did.
  */
-export interface Quest { now: (flag: string) => boolean; ever: (flag: string) => boolean }
+export interface Quest { now: (flag: string) => boolean }
 
 export interface Villager {
   key: string; name: string; pitch: number;
@@ -21,19 +21,7 @@ export interface Villager {
 export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'goose', Villager> = {
   hob: {
     key: 'hob', name: 'Hob Tallow', pitch: 170, rest: '> He is counting the windows under his breath. You leave him to it.',
-    says: (q) => (q.ever('hob')
-      ? [`
-        them: You came back. People don't, as a rule, once they've gone past here.
-        gloam: I lost.
-        them: Ah. Well. The lights were on.
-        @wait 600
-        gloam: Yes. I saw them. I think that I was looking for them.
-        @emote them heart
-        them: That's a hundred years of oil paid for, then.`, `
-        them: I've been putting a drop of water in the last jar, to make it go round. They burn a bit blue now.
-        gloam: I thought that they looked cold.
-        them: You notice more than you did, my lord. If you don't mind me saying.`]
-      : [`
+    says: (q) => [`
         them: Mind the ladder. There. That's the last of them lit. Eleven.
         gloam: But there's nobody in these houses.
         them: No. Not since the tolls went up. The Pardoes left in the spring, all seven of them, and the baker went after.
@@ -52,7 +40,15 @@ export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'go
         gloam: What will you do when it runs out?
         them: Sit in the dark with everybody else, I suppose. I've never seen it. They tell me that you get stars.
         @wait 600
-        them: There's a lad in the barn who'll mind. I leave him the bread. We neither of us mention it.`]),
+        them: There's a lad in the barn who'll mind. I leave him the bread. We neither of us mention it.`, ...(q.now('with-fizz') ? [`
+        them: Hold on. Is that off the orchard gate?
+        @hop fizz 1
+        fizz: That was ME! I was in there! You used to say goodnight to me!
+        @wait 800
+        them (worry): I say goodnight to all of them. It's only a habit.
+        fizz: I KNOW! I always said it BACK!
+        @wait 1100
+        them (sad): Thirty years I've been going up that ladder. I thought that it was the good oil.`] : [])],
   },
 
   nan: {
@@ -63,13 +59,6 @@ export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'go
         gloam: I was asked a question.
         @wait 600
         them: Good. I was so tired of being well.`, ...(q.now('scarf') ? [] : [SCARF])];
-      if (q.ever('told')) return [`
-        them: You're the one who told Ivy. She's never gone home, you know. She says that she's still cross.
-        them (laugh): She's been cross for weeks. It's been lovely.`, ...(q.now('scarf') ? [] : [`
-        them: He's been already, your big friend. I said, "But there's no more to collect." He said that he knew. He'd only come to say thank you.
-        @face gloam l
-        gloam: Grudge?
-        grudge: One was passing, my lord.`])];
       return [SCARF, `
         them: If you're going by the mill, my sister's down there. Ivy. It's four gold, there and back, so it's been six years.
         gloam: It's two fields away. I can see her window from yours.
@@ -84,14 +73,7 @@ export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'go
 
   ivy: {
     key: 'ivy', name: 'Ivy Tibbet', pitch: 300, rest: '> She is watching a blue door, two fields away.',
-    says: (q) => (q.ever('kept') ? [`
-        them: You said that she had an excellent arm. So I gave her two swings that night, for a joke.
-        @wait 600
-        them (worry): I only got the one back. She'd never let me win. Not in seventy years.
-        gloam: ...
-        them: You'd tell me, wouldn't you? If there was something.
-        ${TELL}`]
-      : q.now('asked') ? [q.now('ivy') ? `
+    says: (q) => (q.now('asked') ? [q.now('ivy') ? `
         them: You've been in to see her, haven't you? You've got red wool on your cuff.
         @wait 500
         them (worry): How was she? How was she REALLY?
@@ -108,7 +90,7 @@ export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'go
 
   ivyIn: {
     key: 'ivy', name: 'Ivy Tibbet', pitch: 300, rest: '> She has moved her chair so that it touches the other one.',
-    says: (q) => [`
+    says: () => [`
       them: She's got my hands, and I've got her teapot. We've shared worse.
       @wait 500
       them: Can I tell you something, dear? You've the look of a man who's been lied to by somebody nice.
@@ -116,24 +98,17 @@ export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'go
       @wait 900
       @emote grudge dots
       gloam: Grudge? You've gone very quiet.
-      grudge: I am a rock, my lord. It is what we do.`, ...(q.ever('kept') ? [`
-      them: I did know, you know. After the two swings. I sat there with my coat on until it got light.
-      gloam: Why didn't you go?
-      them: She'd gone to such a lot of trouble.`] : [])],
+      grudge: I am a rock, my lord. It is what we do.`],
   },
 
   pip: {
     key: 'pip', name: 'A second cow', pitch: 600, rest: `> "Moo," says the boy, to be polite.`,
-    says: (q) => (q.ever('pip') ? [`
-        them: Ten. I'm on TEN.
-        gloam: Then you've nearly finished.
-        @wait 700
-        them (worry): Yes. That's what I'm worried about.`] : [`
+    says: (q) => [`
         them (worry): Moo.
         gloam: That cow is wearing boots.
         them: ...Moo?
-        @hop fizz 1
-        fizz: It's a BOY, my lord! I've seen one before!
+        @wait 500
+        grudge: I believe that it is a boy, my lord.
         them (panic): Don't TELL! They count everything in here! A cow's one gold, and a child's TEN!
         gloam: Where are your parents?
         them: It's just Mum. She's gone to earn the ten. She said, count the lanterns, Pip, and by the time you've counted every one I'll be back.
@@ -146,25 +121,25 @@ export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'go
           gloam: There's a twelfth. Up there, in the castle.
           them: There ISN'T. It's always been dark up there.
           gloam: There's a candle. You have to look for it. Somebody lights it every night, and never mentions it.
-          @emote fizz heart
+          @emote grudge heart
           @wait 700
           them: Twelve, then.
           > He looked very relieved. Twelve would take a great deal longer.
         - Say nothing.
           > You stand there for a while. It is quite restful, being counted at.
           them: ...You can be a cow too, if you want.
-          gloam: Thank you. Nobody has ever asked me that.`]),
+          gloam: Thank you. Nobody has ever asked me that.`, ...(q.now('with-fizz') ? [`
+        them (worry): The one in the orchard's gone out. There's only TEN now. That isn't fair. That's QUICKER.
+        @wait 600
+        fizz: I'll come back, and I'll be the last one! I'll stand on the wall! You can count me REALLY slowly!
+        @wait 700
+        them: ...Promise?
+        fizz: I PROMISE!`] : [])],
   },
 
   crisp: {
     key: 'crisp', name: 'Edwin Crisp, booth one', pitch: 260, rest: '> He is sharpening his pencil. It is already very short.',
-    says: (q) => (q.ever('crisp') ? [`
-        them: Oh, thank goodness. I've drawn up a form for you. Look. "Livestock, Persons, Weather, Lord Gloam."
-        gloam: You made me a box?
-        them: I had to rule the line by hand. It's a bit wobbly.
-        @wait 500
-        gloam: Nobody has given me a box before. What do I owe?
-        them: Nothing. That's the good thing about it. I got to fill in that part myself.`] : [`
+    says: () => [`
         them: Toll! Two gold to go through, one gold to stop, and... oh, dear. You're him.
         gloam: I generally am.
         them: I haven't got a form for you. I've got "Livestock", "Persons" and "Weather". You'd better just go through. It comes out of my wages, but I already owe them for eleven years.
@@ -176,13 +151,13 @@ export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'go
         them: You're good at sums, are you? I do the books for the whole Row, and there's a page that I can't make come out.
         them: "Lamp oil, a hundred years." "Red scarves, one a winter, a hundred years." It was all paid on the same night, and it's all signed with the same two letters. W.A.
         gloam: What's wrong with it?
-        them: Nothing. It's perfect. It's just that it all runs out at once. The oil, the scarves. The rent on the castle, even.
+        them: Nothing. It's perfect. It's just that it all runs out at once. The oil and the scarves, both of them, this winter.
         @wait 700
         them: It's as if somebody had sat down one night and said to themselves, "Right. That's how long I'll give him."
         @wait 900
         gloam: Give whom?
         @emote grudge sweat
-        them: It doesn't say. People don't, do they? They think that you'll know.`]),
+        them: It doesn't say. People don't, do they? They think that you'll know.`],
   },
 
   goose: {
@@ -199,7 +174,7 @@ export const ROW: Record<'hob' | 'nan' | 'ivy' | 'ivyIn' | 'pip' | 'crisp' | 'go
 };
 
 const SCARF = `
-        them: Come in, come in. Wipe your... oh. You've brought everybody.
+        them: Come in, come in. Wipe your... oh. There's two of you.
         them: You'll have come for the scarf.
         gloam: I've never owned a scarf.
         them: Not you, dear. HIM. The big one. He comes every winter.
@@ -256,40 +231,37 @@ const TELL = `- "She can't lift it any more."
 /** The first sight of the Row. */
 export const ARRIVE = `
   @wait 300
-  @hop fizz 2
-  fizz: Look! All the lights are on! They knew that we were COMING!
-  grudge: I do not think that anybody is at home, Fizz.
+  gloam: All the lights are on.
+  grudge: I do not think that anybody is at home, my lord.
   @wait 700
-  gloam: I know these.
-  gloam: I can see them from my chair. Eleven of them, low down. I thought that they were stars that had given up.
+  gloam: I know these. I can see them from my chair. Eleven of them, low down. I thought that they were stars that had given up.
   @wait 900
+  gloam: Bram must have come right through here. In the rain, with all these windows lit.
+  gloam: Why didn't he stop?
+  @wait 1000
   @emote grudge dots
-  grudge: ...No, my lord.`;
+  grudge: I do not think that he was looking for just anybody, my lord.`;
 
 /** Everything in the Row that you can stop and look at. */
 export const SEE = {
-  castle: '> The road goes back up to the castle. There is a light on in the kitchen, and nobody you know is standing in it.',
-  slipper: '> It is one of your slippers. It must have fallen off a cart. It has landed facing home.',
-  candle: `> It is one of your candlesticks. The wax is still warm.
-    @emote fizz sweat
-    fizz: That was me. I just thought... it was getting dark.`,
-  portrait: '> A painting of you, face down in the mud. You turn it over. You look bored. You turn it back.',
+  castle: '> The road goes back up to the castle. The door is still open. You can see the light in it from here.',
+  slipper: '> One slipper. Somebody has set it down very neatly at the side of the road, where anybody who came back for it would be sure to see.',
+  candle: '> A candlestick, left in the grass. You can see that somebody was carrying it, and then needed the hand for something else.',
+  portrait: '> A painting of you, face down in the mud. It has a great many more teeth than you do. "THIS IS WHO YOU ARE PAYING FOR," it says.',
   sign: '> "LANTERN ROW. PEOPLE: 31." The 31 has been crossed out, and so has the 12. Underneath it says "3, AND 2 COWS".',
-  handcart: `> This cart lost a wheel, and they left it. Your curtains are on it, and your other curtains.
-    gloam: Did we need so many curtains?
-    grudge: You did not like the light, my lord. After a certain point.`,
-  knock: `> You knock. It is a very good knock. The lantern in the window swings a little, and nobody comes.
-    @wait 500
-    gloam: How long does one wait?
-    grudge: I have always given it a hundred years, my lord.`,
+  handcart: `> This cart lost a wheel, and they left it. It has seven chairs on it, and one of them is very small.
+    gloam: Why would you take the chairs?
+    @wait 600
+    grudge: So that everybody would know where to sit, my lord. When they got there.`,
+  shut: `> The curtains are drawn. Through the gap you can see a coat on a hook, and a second hook with nothing on it.`,
   baker: '> There is a card in the baker\'s door. "BACK WHEN IT\'S OVER." Nobody has written down what.',
   hob: '> Hob Tallow\'s house. It is the only one in the Row without a light in the window. He says that he knows where he is.',
   small: '> It is a very small house. There is a very small chair outside it, and somebody has sat in it every evening until there was a dip in the step for their feet.',
   jars: '> Five oil jars, washed and put out in a line. Four of them are empty.',
   well: `> You drop in a pebble, and listen.
     @wait 1200
-    gloop: Gloop.
-    grudge: Gloop says that it is still falling, my lord. He says that some things just take a while.`,
+    gloam: I didn't hear it land.
+    grudge: Some things just take a while, my lord.`,
   table: '> Seven cups. Seven plates. They washed up before they left, and then they laid it all out again for breakfast.',
   marks: '> Seven names on the door frame, and how tall each of them was. The last marks are very close together. They must have measured every day, that last week.',
   stove: '> It is cold. There is a note on it. "HOB, PLEASE DON\'T LET OURS GO OUT. WE CAN SEE IT FROM THE TOP ROAD."',
@@ -297,9 +269,7 @@ export const SEE = {
   wool: '> Red wool. Only red wool. There is a mark on the edge of the shelf for every winter, and no room left for another.',
   window: '> From here you can see the mill, and beside it one small light.',
   nanlamp: '> Her lantern. Somebody has wound wool round the handle, to make it kinder.',
-  nanstove: `fizz: Can I get IN?
-    grudge: It is a stove, Fizz.
-    fizz: I KNOW!`,
+  nanstove: '> It is lit, but only just. She is burning one log at a time, and she has given the best chair the warm side.',
   cow: '> There is a ticket on her ear. "SEIZED: COW (1). COLLATERAL." Somebody has crossed out "Collateral" and written "Margaret".',
   crusts: '> A plate, with nothing on it but crumbs. It has been wiped clean, and put back by the door for whoever keeps leaving it.',
   bar: '> A striped bar, right across the road. On both sides of it there is nothing but grass. It is not really the bar that stops people.',

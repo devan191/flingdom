@@ -73,7 +73,7 @@ export function devTools(game: Phaser.Game) {
     },
     /** dev.story('after-3') plays one scene. */
     story: (id: string) => { const s = game.scene.getScenes(true)[0]; s.scene.start('world', { scene: id, codex: true }); },
-    fresh: () => setRun(newRun({ seed: 7 })),
+    fresh: (mode: 'story' | 'normal' | 'daily' = 'story') => setRun(newRun({ mode, seed: 7 })),
     run,
     scene: () => game.scene.getScene('battle'),
     /** dev.battle(2, 'boss', 7, 5, 'slime2 imp3 ghost') */

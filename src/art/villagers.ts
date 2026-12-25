@@ -1,9 +1,9 @@
 /** People who are not in anybody's army. Built on the same stout figure as the heroes. */
 import { finish, person, type FoePose } from './heroes';
 import { C } from './palette';
-import type { Px } from './px';
+import { Px } from './px';
 
-export const VILLAGERS = ['hob', 'nan', 'ivy', 'pip', 'crisp'] as const;
+export const VILLAGERS = ['hob', 'nan', 'ivy', 'pip', 'crisp', 'bram'] as const;
 export type Villager = (typeof VILLAGERS)[number];
 
 /** Two sisters, one pattern, different wool. */
@@ -44,5 +44,33 @@ const PEOPLE: Record<Villager, (pose: FoePose) => Px> = {
     p.rect(24, 12, 5, 1, C.gold1).rect(28, 12, 2, 1, C.ink);
     return finish(p);
   },
+  // The ferryman. One horn, a blanket for a coat, and nothing on his feet.
+  bram(pose) {
+    const p = person({ top: ['#6d5a52', '#4c3d3c', '#33292d'], legs: '#4c3d3c', hair: C.steel1 }, pose);
+    const skin: Record<string, string> = { [C.skin0]: '#8f6a8c', [C.skin1]: '#6a4a6c' };
+    for (let i = 0; i < p.data.length; i++) { const c = p.data[i]; if (c && skin[c]) p.data[i] = skin[c]; }
+    p.rect(10, 39, 6, 2, '#8f6a8c').rect(17, 39, 6, 2, '#8f6a8c');
+    for (let j = 0; j < 8; j++) p.rect(8 - (j >> 2), 11 - j, 3 - (j >> 2), 1, j > 5 ? C.cream0 : C.cream2);
+    p.rect(23, 9, 3, 3, C.cream3).rect(23, 9, 3, 1, C.cream1);
+    // Somebody has tried to bandage him, and run out.
+    p.rect(11, 16, 11, 2, C.cream0).rect(18, 16, 3, 2, C.imp1).rect(8, 25, 18, 3, '#6d5a52').rect(17, 28, 5, 5, C.imp2).rect(18, 29, 3, 3, C.imp1);
+    for (const x of [9, 13, 19, 23]) p.rect(x, 34, 2, 2, '#33292d');
+    if (pose !== 'talk') p.rect(13, 22, 7, 3, C.steel1).rect(14, 25, 5, 2, C.steel2);
+    return finish(p);
+  },
 };
+/** Flat on his back. */
+function fallen(p: Px): Px {
+  const o = new Px(p.h, p.w);
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) o.set(y, p.w - 1 - x, p.get(x, y));
+  return o;
+}
+export const drawFallen = (pose: FoePose = 'sad'): Px => fallen(PEOPLE.bram(pose));
+/** His face, close to, still lying down. */
+export function drawLying(): Px {
+  const all = drawFallen();
+  const o = new Px(30, 32);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 30; x++) o.set(x, y, all.get(x, y + 1));
+  return o;
+}
 export const drawVillager = (k: Villager, pose: FoePose): Px => PEOPLE[k](pose);

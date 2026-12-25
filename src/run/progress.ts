@@ -9,26 +9,26 @@ import type { BattleResult } from './types';
 export interface Achievement { id: string; name: string; text: string; test: (r: RunState | null, b: BattleResult | null) => boolean }
 const ach = (id: string, name: string, text: string, test: Achievement['test']): Achievement => ({ id, name, text, test });
 export const ACHIEVEMENTS: Achievement[] = [
-  ach('first', 'NOTICE SERVED', 'Win your first battle', (_, b) => !!b?.won),
+  ach('first', 'THE FIRST WALL', 'Win your first battle', (_, b) => !!b?.won),
   ach('perfect', 'CLEAN SWEEP', 'Win a battle in 3 throws or fewer', (_, b) => !!b?.won && b.throws <= 3),
   ach('chain25', 'DOMINO EFFECT', 'Reach a chain of 25', (_, b) => (b?.bestChain ?? 0) >= 25),
   ach('chain60', 'URBAN RENEWAL', 'Reach a chain of 60', (_, b) => (b?.bestChain ?? 0) >= 60),
   ach('wrecker', 'OPEN PLAN LIVING', 'Break 100 blocks in one battle', (_, b) => (b?.blocks ?? 0) >= 100),
-  ach('hand', 'HANDS-ON LANDLORD', 'Fling 10 things by hand in one battle', (_, b) => (b?.handFlings ?? 0) >= 10),
+  ach('hand', 'HANDS ON', 'Fling 10 things by hand in one battle', (_, b) => (b?.handFlings ?? 0) >= 10),
   ach('close', 'LAST ONE STANDING', 'Win a battle with 1 heart left', (_, b) => !!b?.won && b.hearts === 1),
   ach('region1', 'TOLL FREE', 'Defeat Sir Reginald', (r) => (r?.stats.bosses ?? 0) >= 1),
   ach('region2', 'AUDIT PASSED', 'Defeat the Appraiser', (r) => (r?.stats.bosses ?? 0) >= 2),
   ach('region3', 'DEFLATED', 'Defeat Captain Escrow', (r) => (r?.stats.bosses ?? 0) >= 3),
-  ach('home', 'HOME SWEET HOME', 'Take back your castle', (r) => (r?.stats.bosses ?? 0) >= 4),
+  ach('home', 'HOME SWEET HOME', 'Beat all four in one go', (r) => (r?.stats.bosses ?? 0) >= 4),
   ach('evolve', 'GROWTH SPURT', 'Evolve a monster', () => save.seen.evolved.length > 0),
   ach('evolve6', 'FAMILY PORTRAIT', 'Evolve 6 different monsters', () => save.seen.evolved.length >= 6),
   ach('collector', 'HOARDER', 'Hold 10 relics in one run', (r) => (r?.relics.length ?? 0) >= 10),
   ach('rich', 'NOUVEAU LICHE', 'Carry 1500 gold', (r) => (r?.gold ?? 0) >= 1500),
-  ach('evictor', 'SERIAL EVICTOR', 'Defeat 300 heroes in total', () => save.totals.kills >= 300),
-  ach('rubble', 'DEMOLITION PERMIT', 'Break 5000 blocks in total', () => save.totals.blocks >= 5000),
+  ach('evictor', 'MIND THE STEP', 'Defeat 300 heroes in total', () => save.totals.kills >= 300),
+  ach('rubble', 'DUST', 'Break 5000 blocks in total', () => save.totals.blocks >= 5000),
   ach('builder', 'FULLY FURNISHED', 'Rebuild your whole home', () => homeProgress() >= 1),
-  ach('endless', 'LEASE RENEWED', 'Beat the king twice in one run', (r) => (r?.stats.bosses ?? 0) >= 8),
-  ach('rent8', 'RENT CONTROL', 'Win at the highest rent increase', (r) => !!r && r.ascension >= MAX_ASCENSION && r.stats.bosses >= 4),
+  ach('endless', 'ONCE MORE', 'Beat the king twice in one run', (r) => (r?.stats.bosses ?? 0) >= 8),
+  ach('rent8', 'THE HARD WAY', 'Win at the highest difficulty', (r) => !!r && r.ascension >= MAX_ASCENSION && r.stats.bosses >= 4),
 ];
 
 /** Newly earned achievements, already recorded. Each is worth 2 deeds. */
@@ -62,6 +62,8 @@ export function applyBattle(r: RunState, b: BattleResult): boolean {
     return false;
   }
   if (kind === 'boss') s.bosses++;
+  // The story has its own way of going on.
+  if (r.mode === 'story') return true;
   openPending(r, b);
   return true;
 }
@@ -98,17 +100,17 @@ export function endRun(r: RunState): RunEnd {
   const lines: Feat[] = [];
   const add = (name: string, deeds: number) => { if (deeds > 0) lines.push({ name, deeds }); };
   add(`${s.floors} STOPS CLEARED`, Math.ceil(s.floors * 0.8));
-  add(`${s.elites} ELITES EVICTED`, s.elites * 2);
-  add(`${s.bosses} BOSSES EVICTED`, s.bosses * 4);
-  if (won && r.ascension) add(`RENT INCREASE ${r.ascension}`, r.ascension * 2);
+  add(`${s.elites} STRONGHOLDS DOWN`, s.elites * 2);
+  add(`${s.bosses} LORDS BEATEN`, s.bosses * 4);
+  if (won && r.ascension) add(`DIFFICULTY ${r.ascension}`, r.ascension * 2);
   const feat = (id: string, name: string, ok: boolean, deeds: number) => {
     if (ok && !save.feats.includes(id)) { save.feats.push(id); add(`FIRST TIME: ${name}`, deeds); }
   };
-  feat('elite', 'ELITE EVICTED', s.elites > 0, 3);
-  for (let i = 1; i <= 4; i++) feat(`boss${i}`, ['', 'TOLL MARCHES', 'FROZEN AUDIT', 'GILDED COAST', 'YOUR CASTLE'][i], s.bosses >= i, 3 + i * 2);
+  feat('elite', 'STRONGHOLD DOWN', s.elites > 0, 3);
+  for (let i = 1; i <= 4; i++) feat(`boss${i}`, ['', 'TOLL MARCHES', 'FROZEN AUDIT', 'GILDED COAST', 'THE LAST CASTLE'][i], s.bosses >= i, 3 + i * 2);
   const evolved = r.roster.find((u) => u.level === 3);
   if (evolved) feat('evolved', MONSTERS[evolved.kind].evolved, true, 3);
-  feat('daily', 'DAILY SUMMONS', r.mode === 'daily', 3);
+  feat('daily', 'DAILY CHALLENGE', r.mode === 'daily', 3);
   const total = lines.reduce((n, l) => n + l.deeds, 0);
   save.deeds += total;
   save.runs++;

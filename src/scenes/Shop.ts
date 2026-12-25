@@ -19,13 +19,14 @@ export class Shop extends Phaser.Scene {
   create(data: { chosen?: number }): void {
     const r = run();
     const s = openShop(r);
+    const story = r.mode === 'story';
     autosave();
     this.chosen = data.chosen ?? 0;
     backdrop(this, r.region, 0.6);
     const m = enter(this, 'shop');
     new TopBar(m);
     new RosterBar(m, 478);
-    centred(this, VIEW_W / 2, 54, 'BLACK MARKET', 3, C.gold1);
+    centred(this, VIEW_W / 2, 54, story ? "MOSS TUPPENCE'S CART" : 'BLACK MARKET', 3, C.gold1);
 
     const goods: { reward: Reward; slot: Slot }[] = [
       ...s.units.map((q) => ({ reward: { type: 'monster' as const, unit: q.unit }, slot: q })),
@@ -37,7 +38,7 @@ export class Shop extends Phaser.Scene {
     const g = this.add.graphics().setDepth(10);
     box(g, 20, 92, 920, 112, { edge: C.wood1, fill: C.night0 });
     const tiles = goods.map((q, i) => {
-      const x = 44 + i * 150 + (i > 2 ? 12 : 0);
+      const x = story ? VIEW_W / 2 - goods.length * 75 + 15 + i * 150 : 44 + i * 150 + (i > 2 ? 12 : 0);
       const b = describe(r, q.reward);
       const t = tile(m, x + 26, 102, 68, { icon: b.icon, level: q.reward.type === 'monster' ? q.reward.unit.level : undefined, edge: RARITY_COLOR[b.rarity], enabled: !q.slot.sold, onPress: () => { audio.click(); show(i); } });
       if (q.slot.sold) t.root.setAlpha(0.25);
@@ -71,14 +72,14 @@ export class Shop extends Phaser.Scene {
 
     const service = (x: number, name: string, price: number, on: boolean, act: () => void) =>
       button(m, x, 340, 222, 62, { label: name, sub: on || price ? `${price} GOLD` : '', enabled: on && r.gold >= price, onPress: act });
-    service(20, 'HEAL 1 HEART', priceOf(r, PRICES.heal), !s.healed && r.hearts < r.maxHearts, () => { if (buyHeal(r)) { audio.heart(true); this.again(); } });
+    service(story ? 252 : 20, 'HEAL 1 HEART', priceOf(r, PRICES.heal), !s.healed && r.hearts < r.maxHearts, () => { if (buyHeal(r)) { audio.heart(true); this.again(); } });
     const train = priceOf(r, PRICES.train);
-    service(252, 'TRAIN A MONSTER', train, !s.trained && r.roster.some((u) => u.level < 3), () =>
+    if (!story) service(252, 'TRAIN A MONSTER', train, !s.trained && r.roster.some((u) => u.level < 3), () =>
       pickUnit(m, 'TRAIN WHO?', 'GAINS ONE LEVEL.', (u) => u.level < 3, (i) => { if (pay(r, train)) { this.train(i); s.trained = true; this.again(); } }));
     const bye = priceOf(r, PRICES.remove);
-    service(484, 'SAY GOODBYE', bye, !s.removed && r.roster.length > ROSTER_MIN, () =>
+    if (!story) service(484, 'SAY GOODBYE', bye, !s.removed && r.roster.length > ROSTER_MIN, () =>
       pickUnit(m, 'WHO GOES HOME?', 'A smaller team means fewer throws per wave.', () => true, (i) => { if (pay(r, bye)) { dropUnit(r, i); s.removed = true; this.again(); } }));
-    service(716, 'NEW STOCK', rerollPrice(r), true, () => { if (rerollShop(r)) { this.chosen = 0; audio.reveal(0); this.again(); } });
+    service(story ? 484 : 716, 'NEW STOCK', rerollPrice(r), true, () => { if (rerollShop(r)) { this.chosen = 0; audio.reveal(0); this.again(); } });
 
     button(m, VIEW_W / 2 - 130, 414, 260, 50, { label: 'LEAVE', scale: 3, onPress: () => this.leave() });
     m.onBack = () => this.leave();
@@ -100,7 +101,7 @@ export class Shop extends Phaser.Scene {
       if (r.stats.evolved > before) { audio.evolve(); toast(this, 'IT EVOLVED!', 'Your monsters merged into something much bigger.'); } else audio.buy();
       this.again();
     };
-    if (reward.type === 'monster' && !canAdd(r, reward.unit)) pickUnit(m, 'NO ROOM! WHO LEAVES?', 'Your cart only fits 8 monsters.', () => true, take);
+    if (reward.type === 'monster' && !canAdd(r, reward.unit)) pickUnit(m, 'NO ROOM! WHO LEAVES?', 'There is only room for 8 monsters.', () => true, take);
     else take();
   }
   private again(): void {

@@ -13,7 +13,8 @@ import type { BattleResult } from '../src/run/types';
 import { MONSTERS, MONSTER_KINDS } from '../src/sim/defs';
 import { RELICS } from '../src/sim/relics';
 import { makeRng } from '../src/sim/rng';
-import { blankSave, parseSave, save } from '../src/store';
+import { joins, lost, opened, won } from '../src/run/story';
+import { blankSave, parseSave, save, startOver } from '../src/store';
 
 beforeEach(() => void Object.assign(save, blankSave()));
 
@@ -237,6 +238,12 @@ describe('progress', () => {
     expect(checkAchievements(r, result({ throws: 2, bestChain: 70 }))).toHaveLength(0);
     expect(ACHIEVEMENTS).toHaveLength(20);
   });
+  it('starts a rewritten story again for old players, and keeps everything else', () => {
+    const { tale, ...old } = { ...blankSave(), deeds: 40, wins: 2, story: ['legend', 'home'], heard: ['x'] };
+    const s = parseSave(JSON.stringify(old));
+    expect([s.story, s.heard, s.deeds, s.wins, s.tale]).toEqual([[], [], 40, 2, tale]);
+    expect(parseSave(JSON.stringify({ ...s, story: ['legend'] })).story).toEqual(['legend']);
+  });
   it('shrugs off broken save files', () => {
     for (const bad of [null, '', '{', '[]', '7', 'null', '{"deeds":"lots","settings":{"speed":99,"music":-4},"run":{"v":1},"seen":5,"upgrades":{"sofa":"x","hearth":1}}']) {
       const s = parseSave(bad);
@@ -322,4 +329,61 @@ it('only uses letters the pixel font can draw', () => {
     ...RELICS.flatMap((x) => [x.name, x.text]), ...Object.values(MONSTERS).flatMap((m) => [m.name, m.evolved, m.hint, m.evolvedHint, m.ability]),
   ];
   for (const s of all) for (const ch of s) expect(known.has(ch), `"${ch}" in ${s}`).toBe(true);
+});
+
+describe('the story', () => {
+  const start = () => { save.story = ['q/walked']; return newRun({ mode: 'story', seed: 11 }); };
+  const go = (r: RunState, id: number) => { if (r.phase === 'node') leaveNode(r); expect(enterNode(r, id)).toBe(true); };
+  const win = (r: RunState) => { const b = result({ gold: 100 }); applyBattle(r, b); return won(r, b); };
+  it('begins with only Grudge, and nobody is ever for sale', () => {
+    const r = start();
+    expect(r.roster).toEqual([{ kind: 'golem', level: 1 }]);
+    expect(validRun(JSON.parse(JSON.stringify(r)))).toBe(true);
+    const s = battleSetup({ ...r, path: [0], phase: 'node' }, (q) => [make(q)]);
+    expect([s.throws, s.story, s.roster.length]).toEqual([5, true, 1]);
+    go(r, 0); win(r); go(r, 3);
+    expect(openShop(r).units).toEqual([]);
+    expect(openShop(r).relics.length).toBeGreaterThanOrEqual(3);
+  });
+  it('can be walked from the village to the end of the first part, by every road', () => {
+    for (const path of [[0, 3, 5, 7, 8, 9], [1, 4, 6, 7, 8, 9], [2, 4, 5, 7, 8, 9]]) {
+      const r = start();
+      const relics: number[] = [];
+      for (const id of path) {
+        go(r, id);
+        const { kind } = here(r)!;
+        if (kind === 'treasure') expect(opened(r)).toHaveLength(1);
+        else if (kind === 'shop' || kind === 'rest') leaveNode(r);
+        else win(r);
+        relics.push(r.relics.length);
+        if (id === path[0]) joins(r, 'fizz');
+        expect(validRun(JSON.parse(JSON.stringify(r)))).toBe(true);
+        expect(r.pending).toBeNull();
+      }
+      expect(r.phase).toBe('won');
+      expect(r.roster.map((u) => [u.kind, u.level])).toEqual([['golem', 2], ['imp', 2]]);
+      expect(relics[relics.length - 1]).toBeGreaterThan(0);
+    }
+  });
+  it('puts you back in front of the same walls when you lose', () => {
+    const r = start();
+    r.at = { key: '0/0/0', room: 'gate@0/n', by: 'in', home: 'orchard' };
+    r.before = { ...r.at };
+    go(r, 0);
+    const before = battleSetup(r, (q) => [make(q)]);
+    r.at = undefined;
+    r.hearts = 0;
+    lost(r);
+    expect([r.phase, r.hearts, r.path.length, r.fell]).toEqual(['map', r.maxHearts, 0, true]);
+    expect(r.at).toEqual(r.before);
+    go(r, 0);
+    expect(battleSetup(r, (q) => [make(q)])).toEqual(before);
+  });
+  it('keeps old scenes to watch again after starting over', () => {
+    save.story = ['legend', 'home', 'q/with-fizz'];
+    startOver();
+    expect(save.story).toEqual([]);
+    expect(save.remembered).toEqual(expect.arrayContaining(['legend', 'home']));
+    expect(save.remembered).not.toContain('q/with-fizz');
+  });
 });

@@ -6,7 +6,7 @@ import type { Px } from '../art/px';
 import { LAYERS, drawCamp, drawLayer, type LayerName } from '../art/scenery';
 import { drawBackwall } from '../art/backwall';
 import { drawFace, drawPortal, paintGround, type Face, type GroundPlan } from '../art/ground';
-import { drawVillager, VILLAGERS } from '../art/villagers';
+import { drawFallen, drawLying, drawVillager, VILLAGERS } from '../art/villagers';
 import { drawGloom } from '../art/gloom';
 import * as S from '../art/sprites';
 import { drawFloor, drawPeddler, drawScenery, drawWall, framesOf, stepping, type Floor, type Scenery } from '../art/world';
@@ -58,11 +58,15 @@ export function catalogue(): Art {
   art['ghost-phase'] = () => S.drawMonster('ghost', 'phase');
   art['ghost3-phase'] = () => S.drawMonster('ghost', 'phase', true);
   for (const k of Object.keys(FOES) as FoeKind[]) for (const q of S.FOE_POSES) art[`${k}-${q}`] = () => S.drawFoe(k, q);
+  for (const q of ['sit', 'doze'] as const) { art[`lord-${q}`] = () => S.drawLordSeated(q); art[`lord-face-${q}`] = () => S.drawLordFace(q); }
+  art['bram-down'] = () => drawFallen();
+  art['bram-rest'] = () => drawFallen('blink');
+  art['bram-lying'] = drawLying;
   for (const k of VILLAGERS) for (const q of S.FOE_POSES) art[`${k}-${q}`] = () => drawVillager(k, q);
   Object.assign(art, { 'wren-old': () => S.drawWren(true), 'wren-old-talk': () => S.drawWren(true, true), 'wren-young': () => S.drawWren(false), 'wren-young-talk': () => S.drawWren(false, true) });
   for (const q of ['idle', 'talk', 'blink'] as const) art[`peddler-${q}`] = () => drawPeddler(q);
-  for (const k of ['chest', 'hare', 'duck', 'egg', 'needle', 'letter', 'cup'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
-  for (const q of ['idle', 'blink', 'talk', 'point', 'cheer', 'sulk', 'cast'] as const) art[`lord-${q}`] = () => S.drawLord(q);
+  for (const k of ['chest', 'letter', 'cup', 'lantern', 'bell', 'egg'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
+  for (const q of ['idle', 'blink', 'talk', 'point', 'cheer', 'sulk', 'cast', 'calm', 'speak', 'kneel'] as const) { art[`lord-${q}`] = () => S.drawLord(q); art[`lord-face-${q}`] = () => S.drawLordFace(q); }
   for (const k of Object.keys(ENGINES) as EngineKind[]) { art[`eng-${k}-base`] = () => S.drawEngine(k, 'base'); art[`eng-${k}-arm`] = () => S.drawEngine(k, 'arm'); }
   for (const r of RELICS) art[`relic-${r.id}`] = () => S.drawRelic(r.id);
   for (const n of ['battle', 'elite', 'boss', 'shop', 'event', 'rest', 'treasure', 'done'] as const) art[`node-${n}`] = () => S.drawNode(n);
@@ -76,7 +80,7 @@ export function catalogue(): Art {
     'heart-on': () => S.drawHeart(true), 'heart-off': () => S.drawHeart(false), 'crown-on': () => S.drawCrown(true), 'crown-off': () => S.drawCrown(false),
     star: S.drawStar, deed: S.drawDeed, medal: S.drawMedal, sign: S.drawSign, frostlay: S.drawFrostlay, shield: S.drawShield,
     bone: S.drawBone, cannonball: S.drawCannonball, arrow: S.drawArrow, spark: S.drawSpark, ember: S.drawEmber, mound: S.drawMound,
-    logo: () => drawLogo('GRAME', 14),
+    logo: () => drawLogo('THE KNOCK', 10),
   });
 }
 const ANIMS = [

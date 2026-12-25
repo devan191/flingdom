@@ -8,7 +8,7 @@ import { BLEED, ENGINE_ANCHORS, LAYERS, ensureRegion } from './textures';
 export type Pose = LordPose | 'cast';
 const deg = Phaser.Math.DegToRad;
 
-/** Backdrop, evicted lord and siege engine. The camera never moves from scroll (0, -GRASS). */
+/** Backdrop, Lord Gloam, and the arm that does the throwing. The camera never moves from scroll (0, -GRASS). */
 export class Stage {
   readonly lord: Phaser.GameObjects.Image;
   private arm: Phaser.GameObjects.Image;

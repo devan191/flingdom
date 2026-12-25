@@ -16,7 +16,7 @@ import type { Stage } from './stage';
 
 /** How much a line matters: small talk gives way to news. */
 type Weight = 0 | 1 | 2;
-type Who = Foe | null | Unit; // null: the evicted lord
+type Who = Foe | null | Unit; // null: Lord Gloam
 interface Bubble {
   who: Who; line: string; shown: number; age: number; life: number; weight: Weight; laughing: boolean; pitch: number;
   w: number; h: number; x: number; y: number; rim: string;
@@ -93,7 +93,7 @@ export class Chatter {
       else if (this.feelsLike(0.3)) this.lord(this.mine(LORD.crash));
     }
   }
-  evicted(e: { id: number; kind: Foe['kind']; last: boolean }): void {
+  out(e: { id: number; kind: Foe['kind']; last: boolean }): void {
     audio.hero('fly', PITCH[e.kind]);
     if (!FOES[e.kind].boss && !e.last && this.feelsLike(0.35)) this.lord(this.mine(LORD.kill).replace('{NAME}', this.name(e).first));
     for (const f of this.sim.foes.values()) if (Math.random() < 0.5) { this.sorry.set(f.id, this.clock + 3.2); this.emote(f, any<Emote>(['tear', 'skull', 'dots']), 2.4); }

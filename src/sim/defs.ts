@@ -137,7 +137,7 @@ export interface Unit { kind: MonsterKind; level: Level }
 export type EngineKind = 'catapult' | 'ballista' | 'cannon';
 export interface EngineDef { name: string; hint: string; speed: number; power: number; hard: number; copies: number }
 export const ENGINES: Record<EngineKind, EngineDef> = {
-  catapult: { name: 'OLD BESSIE', hint: 'A trusty catapult. Good at everything.', speed: 1, power: 1, hard: 1, copies: 0 },
+  catapult: { name: 'OLD BESSIE', hint: 'A trusty old arm. Good at everything.', speed: 1, power: 1, hard: 1, copies: 0 },
   ballista: { name: 'THE SKEWER', hint: 'Fast, flat shots that punch through walls.', speed: 1.3, power: 0.95, hard: 1.35, copies: 0 },
   cannon: { name: 'THE BELCHER', hint: 'Every shot brings two smaller copies.', speed: 0.92, power: 0.8, hard: 0.9, copies: 2 },
 };
@@ -164,7 +164,7 @@ export const FOES: Record<FoeKind, FoeDef> = {
   jester: foe('JESTER', 'Cartwheels out of the way once per throw.', 18, 17, 27, 26, 3),
   bard: foe('BARD', 'While the song lasts, heroes take less harm.', 18, 18, 27, 24, 3),
   alchemist: foe('ALCHEMIST', 'Full of potions. Handle roughly.', 18, 18, 28, 24, 2),
-  taxman: foe('TAX MAN', 'Takes gold every turn. Evict him to get double back.', 26, 18, 29, 20, 2),
+  taxman: foe('TAX MAN', 'Takes gold every turn. Throw him out to get double back.', 26, 18, 29, 20, 2),
   paladin: foe('PALADIN', 'Direct hits bounce off. Try dropping a roof.', 60, 22, 30, 36, 4),
   reginald: foe('SIR REGINALD', 'His fortress walks towards you.', 320, 40, 58, 250, 0, true),
   archmage: foe('THE APPRAISER', 'Bends gravity. Smash the wards to hurt him.', 250, 38, 64, 300, 0, true),

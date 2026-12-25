@@ -6,7 +6,7 @@ import { pages, TALK } from '../story/pages';
 import { reducedMotion, text } from './fx';
 import { box, button, pic, type Button, type Menu } from './ui';
 
-export interface Voice { name: string; pitch: number; color: string; face: string | null; flip: boolean }
+export interface Voice { name: string; pitch: number; color: string; face: string | null; flip: boolean; tint?: number }
 
 /** A breath after a full stop, half a breath after a comma. */
 const rest = (ch: string, next: string): number => (next && next !== ' ' && next !== '\n' ? 0 : '.!?'.includes(ch) ? 0.24 : ',;:'.includes(ch) ? 0.1 : 0);
@@ -55,7 +55,7 @@ export class TalkBox {
       this.g.fillStyle(num(C.night1)).fillRect(TALK.x + 14, this.y + 14, 108, TALK.h - 28);
       this.look(voice.face, voice.flip);
     }
-    this.face.setVisible(!!voice.face);
+    this.face.setVisible(!!voice.face).setTint(voice.tint ?? 0xffffff);
     this.name.setText(voice.name).setTint(num(voice.color)).setPosition(left, this.y + 13).setVisible(!!voice.name);
     this.words.setPosition(left, this.y + (voice.name ? 37 : 26)).setTint(num(voice.name ? C.cream0 : C.lord0)).setVisible(true);
     this.face.y = this.y + TALK.h / 2 + 4;
@@ -68,7 +68,7 @@ export class TalkBox {
     if (this.face.texture.key !== key) {
       this.face.setTexture(key);
       const big = Math.max(this.face.width, this.face.height);
-      this.face.setScale(Math.max(1, Math.floor(100 / big)));
+      this.face.setScale(Math.max(1, Math.floor(200 / big) / 2));
     }
     this.face.setFlipX(flip);
   }

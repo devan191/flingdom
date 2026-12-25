@@ -22,21 +22,21 @@ const TOP = 104;
 
 const PAGES: Page[] = [
   { title: 'THE IDEA', draw: (p) => {
-    p.say(L, TOP, 'You are Lord Gloam. You hid your heart so well that you forgot you ever had one. Now strangers live in your house.', { max: 800 });
-    p.say(L, TOP + 60, 'You have five old friends and a catapult. They would like to help.', { max: 800 });
+    p.say(L, TOP, 'You are Lord Gloam. You have sat in your chair for a hundred years, and last night you found out what was done to your people while you did.', { max: 800 });
+    p.say(L, TOP + 60, 'The castles of the Crown have your people shut up in the walls. The walls have to come down.', { max: 800 });
     p.pic(190, 300, 'lord-point', 110);
-    p.pic(330, 270, 'imp-fly', 60).setRotation(-0.4);
+    p.pic(330, 270, 'golem-fly', 60).setRotation(-0.4);
     for (const [i, k] of (['knight-worry', 'squire-panic', 'cook-worry'] as const).entries()) p.pic(610 + i * 74, 296, k, 74);
-    p.say(L, 364, 'THROW monsters at the building. Everyone inside has to go.', { color: C.gold1 });
+    p.say(L, 364, 'THROW monsters at the building. Drive every hero out.', { color: C.gold1 });
     p.say(L, 394, 'WIN when no heroes are left. How much building is left does not matter.', { color: C.gold1 });
-    p.say(L, 424, 'NOBODY IS HURT. They all land in a haystack. It is in the contract.', { color: C.gold1 });
+    p.say(L, 424, 'NOBODY IS KILLED. The heroes run away, and your people walk out.', { color: C.gold1 });
   } },
   { title: 'THROWING', draw: (p) => {
     p.say(L, TOP, '1. Press anywhere and drag back, like a slingshot. Further back throws harder. The dots show the path.', { max: 800 });
     p.say(L, TOP + 58, '2. Let go to throw.');
     p.say(L, TOP + 86, '3. Click once more while your monster is flying to use its special power!', { color: C.gold1, max: 800 });
     const [ox, oy] = [210, 372];
-    const m = p.pic(ox, oy, 'slime-ready', 40);
+    const m = p.pic(ox, oy, 'golem-ready', 40);
     const minis = [0, 1, 2].map(() => p.pic(0, 0, 'slime-mini', 26).setVisible(false));
     const tip = p.say(0, 0, 'CLICK!', { color: C.gold0 }).setVisible(false);
     for (const [x, y, w, h] of [[690, 390, 22, 70], [780, 390, 22, 70], [680, 368, 134, 20], [712, 306, 18, 60], [762, 306, 18, 60], [700, 286, 94, 20]]) {
@@ -52,7 +52,7 @@ const PAGES: Page[] = [
       const flying = s > 1.5;
       const u = (s - 1.5) / 1.35;
       if (!flying) {
-        m.setTexture('slime-ready').setVisible(true).setPosition(ox - 60 * pull, oy + 34 * pull);
+        m.setTexture('golem-ready').setVisible(true).setPosition(ox - 60 * pull, oy + 34 * pull);
         for (let i = 1; i < 9; i++) { const q = at(i * 0.055 * pull); dots.fillStyle(num(C.cream0)).fillRect(q.x, q.y, 5, 5); }
         dots.lineStyle(2, num(C.gold0), 0.8).lineBetween(ox, oy, m.x, m.y);
         minis.forEach((k) => k.setVisible(false));
@@ -60,24 +60,24 @@ const PAGES: Page[] = [
       } else {
         const q = at(Math.min(1, u));
         const split = u > 0.55;
-        m.setTexture('slime-fly').setVisible(!split).setPosition(q.x, q.y);
+        m.setTexture('golem-fly').setVisible(!split).setPosition(q.x, q.y);
         minis.forEach((k, i) => k.setVisible(split && u < 1.02).setPosition(q.x, q.y + (i - 1) * Math.min(1, (u - 0.55) * 3) * 48));
         tip.setVisible(u > 0.42 && u < 0.85).setPosition(at(0.55).x - 40, at(0.55).y - 44);
       }
       dots.setVisible(m.active);
     });
   } },
-  { title: 'YOUR MONSTERS', draw: (p) => {
-    p.say(L, TOP, 'Each monster can be thrown once per wave. Pick who goes next at the bottom of the screen, or with the number keys. If you run out, you lose a heart and they all come back.', { max: 820 });
-    const kinds = (['slime', 'imp', 'ghost', 'golem', 'bat'] as MonsterKind[]);
-    const met = (Object.keys(MONSTERS) as MonsterKind[]).filter((k) => !kinds.includes(k) && save.seen.monsters.includes(k)).slice(0, 1);
-    [...kinds, ...met].forEach((k, i) => {
-      const [x, y] = [L + 24 + (i % 2) * 420, 212 + Math.floor(i / 2) * 70];
+  { title: 'YOUR FRIENDS', draw: (p) => {
+    p.say(L, TOP, 'You have FIVE THROWS. Choose who goes each time, at the bottom of the screen or with the number keys. If you run out, you lose a heart and get five more.', { max: 820 });
+    // Only the ones who have turned up so far.
+    const met = (Object.keys(MONSTERS) as MonsterKind[]).filter((k) => save.seen.monsters.includes(k)).sort((a, b) => Number(b === 'golem') - Number(a === 'golem')).slice(0, 6);
+    (met.length ? met : ['golem'] as MonsterKind[]).forEach((k, i) => {
+      const [x, y] = [L + 24 + (i % 2) * 420, 204 + Math.floor(i / 2) * 66];
       p.pic(x, y + 16, `${k}-ready`, 50);
       p.say(x + 40, y, MONSTERS[k].name, { color: C.slime0 });
       p.say(x + 40, y + 20, MONSTERS[k].hint, { color: C.cream1, max: 350 });
     });
-    p.say(L, 426, 'Two of the same kind merge into a stronger one. At level 3 they evolve.', { color: C.gold1 });
+    p.say(L, 408, 'They get stronger as they go. In the daily challenge, everybody can be thrown once, and two of the same kind become one stronger one.', { color: C.gold1, max: 820 });
   } },
   { title: 'THE DEMON HAND', draw: (p) => {
     p.say(L, TOP, 'Breaking things fills the purple DREAD bar. When it glows, you can reach out and grab things yourself.', { max: 800 });
@@ -128,21 +128,16 @@ const PAGES: Page[] = [
     });
     p.say(L, 414, 'CHAINS: keep things breaking without a pause and each piece pays more.', { color: C.gold1, max: 800 });
   } },
-  { title: 'THE ROAD HOME', draw: (p) => {
-    p.say(L, TOP, 'WALK with the arrow keys or WASD, or press where you want to go. Hold Shift to run. TALK and look at things with Z, or press on them. Walk into a door to go in, and off the edge to go on. Signs show what comes next:', { max: 820 });
-    const stops: [string, string, string][] = [
-      ['node-battle', 'BATTLE', 'Evict everyone, choose a reward.'], ['node-elite', 'ELITE', 'Harder. Always pays a relic.'],
-      ['node-shop', 'SHOP', 'Buy monsters, relics and hearts.'], ['node-event', 'STRANGER', 'Something odd, and a choice.'],
-      ['node-treasure', 'TREASURE', 'A free relic.'], ['node-rest', 'CAMPFIRE', 'Heal, or train a monster.'],
+  { title: 'ON THE ROAD', draw: (p) => {
+    const rows: [string, string][] = [
+      ['WALK', 'Arrow keys or WASD, or press where you want to go. Hold Shift to run.'],
+      ['TALK', 'Z, or press on somebody. Press on things to look at them, too.'],
+      ['GO ON', 'Walk into a door to go in, and off the edge of the map to go on. Signposts say where each road goes.'],
+      ['HEARTS', 'You lose one when you run out of throws. If you lose them all, you wake up by the road and can try again.'],
+      ['RELICS', 'Things you find or buy. They sit along the top, and each of them changes something. Point at one to read it.'],
+      ['SAVING', 'It saves by itself, all the time.'],
     ];
-    stops.forEach(([icon, name, what], i) => {
-      const [x, y] = [L + 24 + (i % 2) * 420, 190 + Math.floor(i / 2) * 58];
-      p.pic(x, y + 16, icon, 44);
-      p.say(x + 38, y, name, { color: C.gold1 });
-      p.say(x + 38, y + 20, what, { color: C.cream1, max: 356 });
-    });
-    p.say(L, 372, 'HEARTS are your whole run. Lose them all and the road starts over, but you keep your memories, and DEEDS that buy lasting upgrades at HOME.', { max: 800 });
-    p.say(L, 424, 'Four lands. At the end of each, somebody has something of yours.', { color: C.cream2, max: 800 });
+    rows.forEach(([name, what], i) => { p.say(L, TOP + 6 + i * 56, name, { color: C.gold1 }); p.say(L + 130, TOP + 6 + i * 56, what, { color: C.cream1, max: 680 }); });
   } },
 ];
 

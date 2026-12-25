@@ -1,598 +1,356 @@
 /** Everybody you can stop and talk to on the road, and everything you can stop and look at. "them" is whoever is being spoken to. */
 import type { Scenery } from '../art/world';
-import type { FoeKind } from '../sim/defs';
 
-export interface Folk { key: string; name: string; pitch: number; text: string; /** How many feelings must be back, and the most there may be. */ needs?: number; until?: number; /** What they say if you stop to talk again. */ again?: string }
+export interface Folk { key: string; name: string; pitch: number; text: string; /** What they say if you stop to talk again. */ again: string }
 
-export const FOLK: Folk[][] = [
-  [ // the Toll Marches
-    { key: 'cook', name: 'A farmer in an apron', pitch: 180, again: `them: Still a demon lord? Well. Somebody's got to be.`, text: `
-      them: Morning. If you've come about the toll, I've paid it. If you've come about the other toll, I've paid that as well.
-      gloam: I am a demon lord.
-      them: Is there a toll for that?
-      gloam: No.
-      them: Give it a week.` },
-    { key: 'squire', name: 'A boy with a bucket', pitch: 520, again: `them: The cows keep looking up now. I think they miss it.`, text: `
-      them: Are you the one who throws the monsters?
-      gloam: I am.
-      them: One of them landed in our barn. It said sorry to every cow.
-      @emote fizz heart
-      fizz: They were NICE cows!` },
-    { key: 'bard', name: 'A travelling bard', pitch: 330, again: `them: What about "foam"?
-      gloam: No.`, text: `
-      them: I'm writing a ballad about you. What rhymes with "Gloam"?
-      gloam: "Home".
-      @wait 500
-      them: ...Well, now it's sad.` },
-    { key: 'priest', name: 'A roadside vicar', pitch: 250, again: `them: No, no, you've done your bit. The roof's only sky at the moment. It's rather nice.`, text: `
-      them: I'm collecting for the church roof.
-      gloam: What happened to it?
-      them: You did.
-      - Leave a coin.
-        grudge: I'll put it under "roofs", my lord. We have a page for it now.
-      - Apologise.
-        gloam: I'm... is it "sorry"? I haven't said it for some time.
-        them: It's a good first go.` },
-    { key: 'goose', name: 'A goose', pitch: 600, again: `them: Honk.
-      > You have been told once.`, text: `
-      them: HONK.
-      gloam: I beg your pardon?
-      them: Honk.
-      @emote grudge alarm
-      grudge: I'd let it have the road, my lord.` },
-    { key: 'engineer', name: 'A tollbooth inspector', pitch: 230, again: `them: I've looked at booth twenty again. I can't stop.`, text: `
-      them: Booth nineteen charges you for looking at booth twenty. It's a beautiful system. You can't get out of it.
-      gloam: Then how do you get home?
-      @wait 600
-      them: ...I've been meaning to ask somebody that.` },
-    { key: 'taxman', name: 'A man with a briefcase', pitch: 210, needs: 1, again: `them: Go on. Slam something. I shan't write it down.`, text: `
-      them: You're in a good mood.
-      gloam (cast): I am FURIOUS.
-      them: Yes. You look well on it. Last month you just looked like a coat somebody had hung up.` },
-    { key: 'squire', name: 'A girl on a gate', pitch: 560, again: `them: You could try cackling. My gran does it, and nobody ever bothers her.`, text: `
-      them: Are you a baddie?
-      gloam: I'm told so.
-      them: You don't look very good at it.
-      @hop fizz 1
-      fizz: He's OUT OF PRACTICE!` },
-    { key: 'priest', name: 'A gravedigger', pitch: 150, again: `them: They like the weather best. And anything about a horse.`, text: `
-      them: Nice and quiet, my trade. I've had no complaints.
-      gloam: Do they get visitors?
-      them: Some. The ones who get none, I read them the newspaper. It seems only polite.` },
-    { key: 'bombardier', name: 'A very loud neighbour', pitch: 300, again: `them: I SAID, IT'S LOVELY AND PEACEFUL!`, text: `
-      them: LOVELY AND PEACEFUL ROUND HERE, ISN'T IT!
-      @emote flaps alarm
-      flaps: It WAS.` },
-    { key: 'engineer', name: 'A man fixing a wall', pitch: 220, again: `them: I've stopped using mortar. It just seems like wishful thinking.`, text: `
-      them: Third time this week. A slime went through it on Monday, and a pumpkin on Wednesday.
-      grudge: I do apologise. I believe that I was the pumpkin.
-      them: You? You went through it lovely. Clean edges. I showed my wife.` },
-    { key: 'jester', name: "A scarecrow's assistant", pitch: 430, again: `them: He's not one for small talk. Neither of us is, really. That's why it works.`, text: `
-      them: I do the shouting, and he does the standing.
-      gloam: Which of you is in charge?
-      @wait 600
-      them: ...You know, he's never said.` },
-    { key: 'taxman', name: 'A toll collector, off duty', pitch: 200, again: `them: I let myself off, last night. I felt terrible.`, text: `
-      them: Do you know what I do when I get home? I open my own front door, and I charge myself.
-      gloam: And do you pay?
-      them: I argue a bit first. You've got to have somebody to talk to.` },
-  ],
-  [ // the Frozen Audit
-    { key: 'priest', name: 'A snow counter', pitch: 260, again: `them: ...Two. Three. Please don't sneeze.`, text: `
-      them: Four million, and six. Four million, and seven.
-      fizz: What are you counting?
-      them: Snowflakes. Four million, and...
-      @wait 600
-      them: One.` },
-    { key: 'taxman', name: 'An auditor', pitch: 200, again: `them: So far, all of the trees have checked out. That's what worries me.`, text: `
-      them: We've finished counting the trees. We are now counting the trees again, in case one of them was lying.
-      gloam: Has one ever lied?
-      them: There was a hatstand once. It was a very difficult week.` },
-    { key: 'cook', name: 'A soup seller', pitch: 170, again: `them: Back again! You must be freezing. Or lost. We do a lot of lost.`, text: `
-      them: Soup! It's mostly hot!
-      gloam: What's it made of?
-      them: I just told you.` },
-    { key: 'bombardier', name: 'A lost gunner', pitch: 280, again: `them: Shh. Listen. Not one thing is exploding.`, text: `
-      them: Do you know what happens to gunpowder when it's this cold? Nothing. Nothing happens to it.
-      them: I've never been so relaxed in my life.` },
-    { key: 'squire', name: 'A very cold squire', pitch: 500, again: `them: I c-c-can feel one of my f-feet again. I d-don't know whose it is.`, text: `
-      them: They gave us all f-f-forms to fill in if we wanted a c-c-coat.
-      gloam: And did you?
-      them: You need a c-c-coat to get to the office.
-      - Send Fizz over.
-        fizz: Hold still! I'm VERY good at this!
-        @walk fizz 60 60 200
-        them: Oh. Oh, that's lovely. Is my s-sleeve on fire?
-        fizz: Only a BIT!
-      - Wish him luck.
-        gloam: Jump up and down. My staff swear by it.` },
-    { key: 'mage', name: 'A junior wizard', pitch: 310, again: `them: She's called Button. She isn't for sale.`, text: `
-      them: The Appraiser says that everything's got a price. He put a ticket on my cat.
-      gloam: How much?
-      them: Nineteen gold. I told him he was wrong, and he said, "Prove it," and I just... held the cat.
-      @wait 500
-      them: He went rather quiet, after that.` },
-    { key: 'goose', name: 'A goose in a scarf', pitch: 600, needs: 1, again: `them: Honk.`, text: `
-      them: Honk.
-      gloam (cast): I am NOT in the mood!
-      them: ...honk.
-      @wait 500
-      gloam: No. No, you're right. That was uncalled for.` },
-    { key: 'bard', name: 'A bard with a cold', pitch: 320, again: `them: "Sdow." I thigk that's the codus.`, text: `
-      them: I'b writing a ballad about the sdow.
-      gloam: How does it go?
-      them: "Sdow, sdow, sdow." It deeds a chorus.` },
-    { key: 'engineer', name: 'A man chipping at ice', pitch: 210, again: `them: I put my ear on it, sometimes. You can tell that it's trying.`, text: `
-      them: There's a bell in here. A big one. They rang it once, and it froze before the sound got out.
-      gloam: So it's still in there? The ring?
-      them: That's what I'm hoping. I'd like to be here when it goes.` },
-    { key: 'squire', name: 'A clerk, third class', pitch: 470, again: `them: I've made a new drawer. I've just put your name on it.`, text: `
-      them: I file the sighs. Longing goes in the blue drawer, and tired goes in the grey.
-      gloam (sulk): *sigh*
-      them: Oh. That's... I don't think we've got a drawer for that one.` },
-    { key: 'cook', name: 'A woman knitting', pitch: 320, again: `them: Chin up. I need to see where your neck stops.`, text: `
-      them: Hold out your arm. No, the other one. Hm. You're between a small and an extra small.
-      gloam: What is it going to be?
-      them: Yours. When I've finished. I don't like to see anybody go up there without a scarf.
-      @wait 600
-      gloam: Somebody else said that to me once. I can't think who.` },
-    { key: 'jester', name: 'A tightrope walker', pitch: 420, again: `them: I fell off twice, listening to your friend. It was worth it.`, text: `
-      them: It's the icicles. You string a rope between two of those, and it hums when you walk on it.
-      murmur: Hm!
-      them: Oh, you know that one?
-      @emote murmur note
-      murmur: Hmm hm hmmm.` },
-    { key: 'paladin', name: 'A knight, frozen to a gate', pitch: 260, again: `them: I can go home, you know. I've just got rather attached to it. No, I mean, by the glove.`, text: `
-      them: I was told to hold this gate until I was relieved.
-      gloam: When was that?
-      them: What year is it?
-      @emote fizz tear
-      fizz: I'm going to breathe on you, and you are NOT allowed to say no!` },
-    { key: 'bard', name: 'A letter carrier', pitch: 350, again: `them: I'll tell you what. I'll write you one myself.`, text: `
-      them: Nothing for you. There never is. I do always look.
-      gloam: You look?
-      them: Every morning, a hundred years. My father before me, and his. "Anything for the castle?" "No." It's a sort of family tradition.` },
-  ],
-  [ // the Gilded Coast
-    { key: 'cook', name: 'A fishwife', pitch: 340, again: `them: That one's a boot, my love. I'll do you half price.`, text: `
-      them: Fresh fish! Fell out of the sky this morning!
-      gloam: Fish don't fall out of the sky.
-      them: They do if there's a ship up there with a hole in it, my love.` },
-    { key: 'bombardier', name: 'A happy gunner', pitch: 290, again: `them: NO, THANK YOU, I'VE HAD MY LUNCH!`, text: `
-      them: WHAT?
-      gloam: I didn't say anything.
-      them: THURSDAY!` },
-    { key: 'engineer', name: 'A dockyard engineer', pitch: 220, again: `them: It shouldn't stay up, you know. I've never told him that. I think it only does because he's so pleased.`, text: `
-      them: The captain asked if I could make a ship fly. And I said, "No." And he said, "What if you had a lot of balloons?"
-      them: And do you know, nobody had ever asked me it that way before.` },
-    { key: 'jester', name: 'A pirate, technically', pitch: 420, again: `them: I've still got my old stapler. I don't use it. I just like to know where it is.`, text: `
-      them: I was in the accounts department with him, you know. Thirty years, two desks apart. He never said a word.
-      them: Then one day he comes in wearing a hat and says, "Who here's ever seen the sea?" And we all just stood up.` },
-    { key: 'goose', name: 'A goose in a pirate hat', pitch: 600, again: `them: Hoarrrnk!`, text: `
-      them: Hoarrrnk.
-      gloam: They've got to the geese.` },
-    { key: 'squire', name: 'A cabin boy', pitch: 510, again: `them: It's Thursday. Tomorrow I'm a parrot.`, text: `
-      them: The captain lets everybody be a parrot on Fridays.
-      fizz: My lord. My lord. MY LORD.
-      gloam: No, Fizz.` },
-    { key: 'priest', name: 'A lighthouse keeper', pitch: 190, needs: 1, again: `them: She left a flask on the wall, the last time. I never moved it. I thought, well, she might be back.`, text: `
-      them: There used to be a woman who came every summer. Old red scarf. She'd sit on that wall and talk to somebody who wasn't there.
-      @emote grudge dots
-      them: "You'd hate this," she'd say. "Look at that gull. You'd absolutely hate it." And then she'd laugh.
-      @wait 600
-      gloam: What did it sound like? The laugh?
-      them: Like something heavy falling downstairs.` },
-    { key: 'paladin', name: 'A knight on holiday', pitch: 270, again: `them: I'm not looking at you. I'm looking at the sea.`, text: `
-      them: I came here to get away from you.
-      gloam: How is it going?
-      them: Well, it WAS going very nicely.` },
-    { key: 'squire', name: 'A boy with a net', pitch: 540, again: `them: I got a hat!`, text: `
-      them: I'm fishing for gulls!
-      gloam: The gulls are in the sky.
-      them: Yes. It's going very badly.` },
-    { key: 'taxman', name: 'A man looking for his desk', pitch: 200, again: `them: I keep telling myself that it floats. Mahogany. It might.`, text: `
-      them: It was right here. Mahogany. The captain threw it off the ship on the first day, and we all cheered.
-      gloam: Then why are you looking for it?
-      @wait 600
-      them: There was a photograph in the drawer.` },
-    { key: 'mage', name: 'A weather wizard', pitch: 300, again: `them: Tomorrow: brighter. I always say that. One day it'll be right, and then won't I look clever.`, text: `
-      them: Tonight will be stormy, with a chance of furniture.
-      flaps: That's us, my lord!
-      gloam: Yes, Flaps. I gathered.` },
-    { key: 'bard', name: 'An old sailor', pitch: 140, needs: 2, again: `them: I've bought some flowers. They're for the gate, mostly. In case I only get that far.`, text: `
-      them: A wife and a home, that's what I had. And I went to sea for a year. Just the one.
-      them: You lose track of one year. After that, the rest just walk in through the gap.
-      gloam (sulk): How do you go back?
-      them: I got as far as the gate, once. The light was on. I didn't like to knock.
-      @wait 700
-      gloam: Knock. Please. I'd want you to knock.` },
-    { key: 'alchemist', name: 'A firework maker', pitch: 360, again: `them: He's asked about the sandwich four times. I'm starting to wonder myself.`, text: `
-      fizz: What's THAT one do?
-      them: Red stars, and then a sort of weeping gold.
-      fizz: And what's THAT one do?
-      them: That's my sandwich.
-      fizz: ...Does it go up?` },
-    { key: 'engineer', name: 'A deckchair attendant', pitch: 230, again: `them: No? Very wise. I've not stood up since June, me.`, text: `
-      them: Two gold for a chair, my lord. They're very comfy. People don't get up again.
-      @emote grudge alarm
-      grudge: Come away from the chairs, my lord.` },
-  ],
-  [ // your own castle
-    { key: 'cook', name: 'The new cook', pitch: 180, again: `them: I've put some toast on. I don't know why. It just felt as if somebody ought to.`, text: `
-      them: You're him! I found your recipe book. It's just the one page, and it says "nothing, thank you".
-      gloam: That was a bad century.
-      them: There's an older one behind it. In different writing. Somebody was VERY keen on toast.` },
-    { key: 'engineer', name: 'A decorator', pitch: 230, again: `them: Between you and me, there's a patch of red paint behind the bookcase. I left it. It looked happy.`, text: `
-      them: We've done the lot in a warm grey. The king said he wanted it to feel lived in.
-      gloam: And does it?
-      them: I'll be honest with you, sir. I don't think it was the paint.` },
-    { key: 'paladin', name: 'A royal guard', pitch: 260, again: `them: If you see him, sir, tell him that we still leave the lamp on for the rounds.`, text: `
-      them: His Majesty hasn't got up for a week. He used to do the rounds with us at night. He knew all our names.
-      gloam: Does he still?
-      them: He says them. It isn't the same.` },
-    { key: 'jester', name: 'The royal jester', pitch: 410, again: `them: Knock, knock. ...You see? Nobody even asks.`, text: `
-      them: I told him the one about the bishop and the wheelbarrow. NOTHING. He said, "Yes, that's funny." SAID it!
-      them: Do you know what that does to a person?` },
-    { key: 'squire', name: 'A page boy', pitch: 530, again: `them: It's doing it AGAIN.`, text: `
-      them: There's a ghost in the east wing that hums.
-      murmur: Hm?
-      them: ...It's that one. It's that one there.` },
-    { key: 'goose', name: 'A royal goose', pitch: 600, again: `them: Honk.
-      > You bow a little lower.`, text: `
-      them: Honk.
-      grudge: That one has a title, my lord. You ought to bow.
-      @wait 400
-      gloam: ...Your Grace.` },
-    { key: 'bard', name: 'The bard again', pitch: 330, again: `them: Take your time. I've only got the one verse left, and I don't like to guess.`, text: `
-      them: I've finished the ballad! It's about a demon lord who doesn't feel a thing, and he goes round knocking down everybody's houses.
-      gloam: How does it end?
-      them: I was sort of hoping you'd know.` },
-    { key: 'priest', name: 'The castle gardener', pitch: 240, needs: 2, again: `them: They're called Old Friend, that kind. You can't kill them. People have tried.`, text: `
-      them: I put roses on the grave, down by the wall. I didn't know whose it was, but somebody had kept the weeds off it for a hundred years.
-      @emote grudge sweat
-      gloam: ...Grudge?
-      grudge: I like to garden, my lord.` },
-    { key: 'cook', name: 'A laundry maid', pitch: 350, again: `them: I'd have mended it, you know. If they'd only asked.`, text: `
-      them: Somebody's been through the red wash. There's an old scarf gone.
-      grudge: I'm sure that it will turn up.
-      them: It was ever so old. All the wool worn through on one side, as if it'd been held.
-      @emote grudge sweat` },
-    { key: 'taxman', name: "The king's accountant", pitch: 210, again: `them: Listen at about four o'clock. That's the string.`, text: `
-      them: He's cut the budget for everything. Banquets, trumpets, cushions. I ought to be delighted.
-      gloam: And are you?
-      them: I put a trumpet back in last week. Just the one. I hid it under "string".` },
-    { key: 'mage', name: 'The court wizard', pitch: 290, again: `them: Leek, today. I have high hopes for the leek.`, text: `
-      them: I can turn lead into gold, and I can call down the moon. And I've stood outside that door for a week with a tray of soup.
-      them: There isn't a spell for it. I've looked. You just have to keep bringing the soup.
-      @wait 500
-      gloam: ...Yes. I've had it done to me.
-      @emote grudge heart` },
-    { key: 'bombardier', name: 'The retired gunner', pitch: 290, again: `them: PARDON?`, text: `
-      them: THEY'VE PUT ME ON THE BELLS!
-      gloam: Do you like it?
-      them: IT'S A BIT QUIET!` },
-    { key: 'alchemist', name: 'A candle maker', pitch: 380, needs: 3, again: `them: It's paid up until next week. After that, I thought that I'd just carry on.`, text: `
-      them: Do you know, there's a standing order? One candle, every night, for the window over the gate. Paid for a hundred years.
-      gloam: Who by?
-      them: It's just the initials. "W. A." And a note. "So that he can find his way back up."
-      @wait 900
-      gloam: I never went out.
-      them: No, sir. I don't think she meant from outside.` },
-    { key: 'squire', name: 'A boy polishing a suit of armour', pitch: 500, again: `them: I've told it all about you. It didn't say anything, but in a nice way.`, text: `
-      them: It hasn't got anybody in it. I still say good morning.
-      gloam: Does it answer?
-      them: No. But it's never once told me to go away.` },
-  ],
+/** People by the side of the road, each met once. */
+export const FOLK: Folk[] = [
+  { key: 'cook', name: 'A woman at the landing', pitch: 230, again: `> She is looking at the far bank.`, text: `
+    them: There isn't a ferry any more. I just like to wait for it.
+    gloam: What happened to it?
+    them: They took his bell. You'd ring it, you see, and over he'd come. The middle of the night. Anybody at all.
+    @wait 600
+    them: And some days it would ring all on its own, and he'd look up and say, "Hello. Somebody's being done out of something."
+    @emote grudge alarm
+    gloam: Where is it now, the bell?
+    them: Up in the big house, over Sir's bed. The one with the legs.` },
+  { key: 'engineer', name: 'A plasterer', pitch: 220, again: `> He has put down his trowel. He is looking at it.`, text: `
+    them: I only do the plaster. The stone used to come ready cut. Now it comes with a face on.
+    them: You learn not to look.
+    @wait 900
+    them (worry): ...Is yours all right?
+    grudge: I have been better, sir.
+    @wait 700
+    them (worry): They told us that you couldn't feel it.
+    grudge: Who told you?
+    @wait 1100
+    them (sad): The people who were selling it.` },
+  { key: 'squire', name: 'A soldier with no helmet', pitch: 440, again: `them: It's not far now, my mum's. I keep walking round the field.`, text: `
+    them: I've left. I put down my spear, and I just left. I'm going home to tell my mum.
+    gloam: Was it the pay?
+    them: I was on the big one. The one that walks. You get used to it, the rocking. You sleep quite well.
+    @wait 700
+    them (sad): Then one night it was icy, and we slipped. And somebody down in the leg said "sorry".` },
+  { key: 'squire', name: 'A boy on a gate', pitch: 560, again: `them: His name's Edmund. If you see him.`, text: `
+    them: My brother's got a job in one of those. He's got a helmet and everything.
+    gloam: Does he like it?
+    them: He says it's warm. He says that you don't sleep much. He told Mum that it was the pipes.
+    @wait 700
+    them (worry): You won't hurt him, will you?
+    gloam: I'll try very hard not to.
+    @wait 600
+    them: He's good at landing. He fell out of our loft once.` },
+  { key: 'bard', name: 'A travelling bard', pitch: 330, again: `> He is trying something under his breath. He keeps stopping in the same place.`, text: `
+    them: I do the one about the Lady. It's what they always ask for. She goes up the hill with a sword, and she never comes down again. There's never a dry eye.
+    gloam: What happens in the middle?
+    them: What middle?
+    gloam: After she goes up, and before she doesn't come down.
+    @wait 900
+    @emote grudge sweat
+    them: ...Do you know, there isn't one. I've sung it for twenty years. Nobody's ever asked.` },
+  { key: 'priest', name: 'A gravedigger', pitch: 150, again: `them: They like the weather best. And anything about a horse.`, text: `
+    them: Some of them get visitors. The ones that don't, I read them the newspaper. It only seems polite.
+    @wait 600
+    gloam: I've got eleven. I don't know what to read to them.
+    them: What did they like?
+    @wait 900
+    gloam: One of them used to skip stones.
+    them: There you are, then. Find him a nice flat one.` },
+  { key: 'taxman', name: 'A toll collector, off duty', pitch: 200, again: `them: I let myself off, last night. I felt terrible.`, text: `
+    them: Do you know what I do when I get in? I open my own front door, and I charge myself.
+    gloam: And do you pay?
+    them: I argue a bit first.
+    @wait 700
+    them (sad): You've got to have somebody to talk to.` },
+  { key: 'cook', name: 'A farmer with a barrow', pitch: 180, again: `> She is putting a stone down in the grass, very gently, the right way up.`, text: `
+    them: I'm only clearing the field. Every spring there's more stones in it. My husband says that they grow.
+    grudge: They do, madam. It takes about nine thousand years.
+    @wait 800
+    them (worry): ...What have I been doing to them?
+    grudge: They will not mind the barrow. I always rather liked it.` },
+  { key: 'jester', name: "A scarecrow's assistant", pitch: 430, again: `them: He's not one for small talk. Neither of us is, really. That's why it works.`, text: `
+    them: I do the shouting, and he does the standing.
+    gloam: Which of you is in charge?
+    @wait 700
+    them: ...You know, he's never said.` },
 ];
 
-/** The sentry at the gate. The last word is always a fight. */
-export const GUARDS: string[][] = [
-  [
-    `them: Halt! Who goes there?
-     gloam: The previous owner.
-     them: Of what?
-     gloam: All of it.
-     them: ...I'll have to ask somebody.`,
-    `them: You can't park that catapult there!
-     gloam: I'm not parking it.
-     them: Oh, good. Then what are you...
-     @emote them alarm
-     them: Oh.`,
-    `them: State your business!
-     gloam: Demolition.
-     them: Have you got an appointment?
-     - "Yes."
-       them: It isn't in the book! I'm not falling for that again! TO THE WALLS!
-     - "No."
-       them: Then you can jolly well go away and make one! TO THE WALLS!`,
-    `fizz: Hello! We're going to knock your house down!
-     them: Do you mind? We've only just got the shelves up.
-     gloam: Were they my shelves?
-     @wait 500
-     them: ...TO THE WALLS!`,
-    `them: We've been told about you. We're not to talk to you, look at you, or stand downwind.
-     gloop: Gloop.
-     them: What did it say?
-     grudge: He says you have a kind face. He's going to try to miss it.`,
-    `them: There's a toll to attack this fortress. It's two gold.
-     gloam: And what if I don't pay?
-     them: Then I'm afraid you can't attack it.
-     @wait 700
-     gloam: Fizz, get in the catapult.`,
-  ],
-  [
-    `them: Name?
-     gloam: Gloam.
-     them: Purpose of visit?
-     gloam: Rage.
-     them: Is that business, or pleasure?
-     gloam (cast): I am STARTING to find OUT!`,
-    `them: Before you attack, could you sign here, here, and here?
-     gloam: What is it?
-     them: It says that you were never here.
-     gloam: And what happens if I don't sign it?
-     them: Then I shall have to start the form again. TO THE BATTLEMENTS!`,
-    `them: Mind the floor! It's just been counted!
-     fizz: What if we count it from the SKY?
-     them: You'd need a permit to...
-     @emote them alarm
-     them: Oh, no. You're THEM.`,
-    `them: It says here that you've been written off.
-     gloam: Then this should come as a nice surprise.`,
-    `them: Those are our rugs! We've got receipts!
-     gloam (cast): I have FOOTPRINTS in those rugs!
-     them: Yes. We took eight gold off for that.`,
-    `them: H-halt. It's t-too cold for this. C-couldn't you come back in s-spring?
-     gloam: I'm told that being thrown about keeps you warm.
-     them: By wh-who?
-     gloam: Them.
-     @hop fizz 2`,
-  ],
-  [
-    `them: Ahoy! Ye'll never take us... hang on. I had this.
-     them: ...alive?
-     gloam: You're doing very well.
-     them: Thank ye. It's me first week.`,
-    `them: Stay back! This whole place is full of gunpowder!
-     gloam: Isn't that dangerous?
-     them: It's EXTREMELY... why's the little red one smiling?`,
-    `gloam: I want everybody inside to put on a hat. And hold on to a railing. And bend at the knees.
-     them: Are you... attacking us?
-     gloam (sulk): I'm trying to do it SAFELY.`,
-    `them: That be far enough! We have the high ground!
-     gloam: You do for now.`,
-    `them: Do ye have any idea how long this took to build?
-     gloam: Is anybody in there afraid of heights?
-     them: Only Nigel.
-     gloam: Tell Nigel to come down first. I'll wait.
-     @wait 700
-     them: He says thank ye very much. TO THE GUNS!`,
-    `them: Captain says I'm to say "arrr" to anybody who comes up the road.
-     gloam: Go on, then.
-     them: ...I feel silly now.`,
-  ],
-  [
-    `them: You can't come in. It's a castle. There's a dress code.
-     gloam: I wrote the dress code.
-     them: Then you'll know about the cape.
-     @wait 500
-     gloam: ...What's wrong with the cape?`,
-    `gloam: That's my door knocker. That's my DOOR.
-     them: It sticks a bit, in wet weather.
-     gloam: I know. You have to lift it.
-     @wait 600
-     them: ...Oh, that's much better. Sorry about this. TO THE TOWERS!`,
-    `them: We heard you laughing, from up on the wall.
-     gloam: Yes. I'm told it carries.
-     them: It was nice. The king doesn't, any more. Um. TO THE TOWERS, I suppose.`,
-    `them: Halt, in the name of the king!
-     gloam: How is he?
-     @wait 500
-     them: Not very well, to be honest. He just sits there.
-     gloam: I know. That's why I'm coming in.`,
-    `them: Nine hundred years, and you never once repainted that tower.
-     gloam: Are you going to say you like it?
-     them: I was, actually.
-     gloam: Then I'm sorry about what happens next.`,
-  ],
+/** Whoever is on the gate, before it starts. */
+export const GUARDS: string[] = [
+  `them: Halt! Who goes there?
+   gloam: Good evening.
+   @wait 600
+   them: ...Good evening.
+   gloam: There are some people in your walls. I've come to let them out.
+   them: There's nobody in the walls. It's an old building. It makes noises.
+   @wait 700
+   gloam: What does it say?
+   @wait 1000
+   them (worry): I don't listen to it. TO THE WALLS!`,
+  `them: Is that a golem? You can't have him walking about loose. He ought to be in something.
+   @wait 1000
+   @face gloam l
+   gloam: Did you hear that, Grudge?
+   grudge: I did, my lord.
+   gloam: I think that I'm supposed to mind. Would you do it for me?
+   @wait 700
+   grudge: With pleasure, my lord.
+   @emote them alarm`,
+  `them: Two gold! It's for the Lady!
+   gloam: But she's dead. What does she need it for?
+   them: It isn't for HER. It's for what you did to her.
+   @wait 700
+   gloam: Did anybody ask what she would have wanted?
+   @wait 900
+   them (worry): ...TO THE WALLS!`,
+  `them: You're him. You're the one on the poster.
+   gloam: Would you all come outside, please? You'll want your coats. I'm going to knock it down.
+   them (worry): Is that a threat?
+   grudge: It is good advice, sir.
+   @wait 600
+   them (panic): TO THE WALLS!`,
+  `them: Go home!
+   gloam: I was at home. That was the trouble.
+   @wait 700
+   them: ...TO THE WALLS!`,
 ];
-/** Outside the bigger, nastier places. */
+/** Stonekeep, which is well named. */
 export const ELITES: string[] = [
-  `them: This is the good fortress. The one they put on the postcards.
-   gloam: Then I hope that you've sold plenty of postcards.`,
-  `flaps: This is a big one, my lord. They've got a relic in there. I saw it through the window. And then somebody drew the curtain, and then somebody SHOT the curtain.
-   them: You there! Clear off! We don't want any!
-   gloam: Nobody ever does. That's what makes it a siege.`,
-  `them: You've knocked over some sheds, and you think you're ready for US?
-   gloop: Gloop.
-   grudge: Gloop says that he was in one of those sheds, and he'll thank you to be civil.`,
-  `them: Our walls are twice as thick as anybody else's.
-   gloam: And your heads?
-   @wait 500
-   them: ...Also twice as thick. We're very well protected.`,
+  `them: Heard about this one, have you? Forty golems in it. It's golem all the way up. Strongest house on the road.
+   @wait 600
+   grudge: Forty.
+   them: You never have to heat it, either. They're ever so slightly warm.
+   @wait 1500
+   gloam: Grudge?
+   @wait 800
+   grudge: I should like to go first, my lord.`,
+  `them: You again?
+   gloam: There are still forty people in there.
+   @wait 900
+   them (worry): ...Nobody's ever put it like that.`,
 ];
-/** When you already know the landlord. */
+/** Sir Reginald, if it did not come down the first time. */
 export const REMATCH: string[] = [
-  `them: You again! Splendid! I've oiled the knees!
-   gloam: You're looking well, Reginald.
-   them: New lunchbox! Doesn't thump at all! Shall we?`,
-  `them: Ah. It's you. I've revised my estimate.
-   gloam: Upwards?
-   them: Considerably. It's been most upsetting. En garde.`,
-  `them: Arrr! And good mornin' to ye!
-   gloam: Where's Polly?
-   them: She visits. Weekends, mostly. MAN THE GUNS! Lovely to see ye!`,
-  `them: We've had the chair re-stuffed. With gravel, like you said.
-   gloam: And how is it?
-   them: We can hardly sit in it for ten minutes. It's wonderful. Shall we do the fight?`,
+  `them: Back again! Marvellous! I did so hope that we could call it a draw!
+   gloam: Are they still in there?
+   @wait 700
+   them (worry): ...Well. Yes.
+   gloam: Then we can't.`,
+  `them: You do keep on coming back, don't you?
+   @wait 700
+   gloam: Somebody ought to have. A long time ago.`,
+];
+/** People who lived on the inside of the walls. */
+export const FREED: string[] = [
+  `them (sad): There was something in the wall, next to my bed. I used to put the pillow over my head.
+   @wait 900
+   them (sad): It never got any louder. I think that it was trying not to disturb me.`,
+  `them: One of them picked that beam up off me. He didn't say anything. He just picked it up, and put it over there, and went off up the road.
+   @wait 800
+   them (worry): Why would he do that?
+   @wait 700
+   grudge: It was on you, sir.`,
+  `them: I did ask, once. I said, "What's that noise?" And the sergeant said, "What noise?" And everybody laughed. So I never asked again.
+   gloam: I asked, too.
+   them: What did they tell you?
+   @wait 900
+   gloam: That it was the wind.
+   @emote grudge tear`,
+  `them: I painted that corridor. Yellow. I thought that it might cheer them up a bit, in there.
+   gloam: Could they see it?
+   @wait 1100
+   them (sad): ...No. I never thought of that.`,
+  `them: I was going to say something about it. I'd quite made up my mind. I was going to say something at the end of the month.
+   @wait 900
+   gloam: Which month?`,
+  `them: I used to sing a bit, of an evening. When I was washing up. And there was always somebody who hummed along. I thought that it was next door.
+   @wait 1100
+   them (sad): There wasn't a next door.`,
+  `them (worry): Are you going to kill us?
+   gloam: No.
+   them (worry): They said that you would.
+   gloam: They say a lot of things about me. I don't remember doing any of them.
+   @wait 800
+   them: That must be nice.
+   @wait 700
+   gloam: No.`,
+  `them: So what do I do now?
+   gloam: I don't know. I only got up on Tuesday.
+   them: How are you finding it?
+   @wait 800
+   gloam: My feet hurt.`,
+  `them (sad): What am I going to tell my mother?
+   gloam: What does she think that you do?
+   them (sad): She thinks I keep people safe.
+   @wait 1000
+   grudge: You might start tomorrow, sir.`,
+];
+/** By the roadside, when it did not come down and there are no more stories to tell about it. */
+export const WAKE: string[] = [
+  `> It takes a while to find everybody in the dark.
+   grudge: Again, my lord?
+   gloam: Again.`,
+  `gloam: Are you chipped?
+   grudge: A little, my lord. It has let some air in.`,
+  `grudge: I believe that it leans to the left now, my lord.
+   gloam: Does it?
+   grudge: I leaned on it.`,
+  `gloam: They're still in there.
+   grudge: Yes, my lord. They will have heard us, though. It makes a difference, to have heard somebody.`,
 ];
 
-/** People who have just been evicted, standing about with their bags. */
-export const EVICTED: Record<'any' | 0 | 1 | 2 | 3, string[]> = {
-  any: [
-    `them: Well. That was my house.
-     gloam: It was very well made.
-     them: Do you think so? That's nice. Nobody ever says.`,
-    `them: I was in the bath!
-     @emote gloam dots
-     gloam: ...Yes. I'm familiar with that one.`,
-    `them: My mother told me. "Get a nice job in a castle," she said. "It's indoors."`,
-    `them: I flew! Did you see? I went right over the wall!
-     fizz: Isn't it GOOD?
-     them: It's quite good!`,
-    `them: Is it all right if I just sit here for a bit?
-     gloam: Take as long as you need. I'm told that a hundred years is too long.`,
-    `them: Nine years I've been afraid of that chandelier. Nine years. And it was the FLOOR that went.`,
-    `them: Honestly? I never liked the wallpaper.`,
-    `them: It's funny. I was always too busy to look at it properly, and now I can see right through it.`,
-    `them: Did my plant get out?
-     @wait 500
-     gloop: Gloop.
-     grudge: Gloop is holding your plant.`,
-    `them: That was load-bearing, that wall.
-     gloam: I know.
-     them: Well, if you KNEW.`,
-    `them: I had the top room. You could see the sea on a clear day.
-     gloam: We're nowhere near the sea.
-     them: It was a very clear day. I still think about it.`,
-    `them: You could have knocked.
-     fizz: We DID knock! With ME!`,
-    `them: I've been meaning to move out for years. You just never get round to it, do you?
-     @wait 500
-     gloam: No. You don't.`,
-    `them: One star.
-     gloam: Only one?
-     them: The bit in the air was very good. I'll make it two.`,
-    `them: Have you seen a small dog? Brown? Answers to Kevin?
-     flaps: He's fine! He's halfway up that hill! He's having the best day of his LIFE!`,
-    `them: I left the bath running.
-     @wait 600
-     gloam: I shouldn't worry about it.`,
-    `them: Funny how it's the small things. I don't mind about the walls. I just wish that I'd got the teapot.`,
-  ],
-  0: [`them: I suppose I'll go home, then. Do I have to pay the toll?
-     gloam: I knocked the booth down.
-     them: ...All forty-one?
-     gloam: I'm getting to it.`],
-  1: [`them: Forty years of paperwork, all over that field.
-     gloam: I'm sorry.
-     them: Don't be. Look at it go. It's like snow.`],
-  2: [`them: Arrr. I mean, ow. I mean... can I stop doing the voice now?
-     gloam: Do you want to?
-     @wait 500
-     them: ...Not really. Arrr!`],
-  3: [`them: Are you going to help him? The king?
-     gloam: I'm going to throw five monsters at him.
-     them: Yes. But apart from that.
-     @wait 600
-     gloam: Yes.`],
-};
+/** Fizz, who was told that he could go, and went as far as the last lamp from which you can still see the window. */
+export const FIZZ = {
+  found: `
+    > A lantern on the orchard gate. That makes eleven. From here you can see every one of them, and exactly what they are all looking at.
+    @wait 700
+    gloam: There isn't any oil in this one.
+    grudge: Then what is it burning, my lord?
+    @wait 900
+    > Something inside it turned over, and pulled the light up round its ears.
+    @emote grudge alarm
+    @wait 600
+    grudge: ...Fizz?
+    @wait 700
+    > The light went very still, like somebody who is pretending to be asleep.
+    grudge: Fizz. I can see your tail.
+    fizz: No you CAN'T! It's a LAMP! Lamps don't HAVE tails!
+    @wait 700
+    @sfx tink
+    @clear lamp
+    @at fizz -56 58 r
+    @hop fizz 1
+    @face gloam l
+    @wait 700
+    fizz: ...My lord?
+    @wait 900
+    fizz: You're OUTSIDE.
+    gloam: Yes. I'm not very used to it.
+    @wait 600
+    gloam: How long have you been in there?
+    fizz: Since you said that we could go! So I WENT! I went all the way to HERE!
+    @wait 900
+    gloam: It's only at the bottom of the hill.
+    fizz: 'Cause you can still see your window from here. And I thought, if I go any further than that, then I'm really gone.
+    @wait 1300
+    @emote grudge tear
+    fizz: And then some men came, to get all the little fire ones, and put them in lamps. So I had to HIDE!
+    grudge: Where did you hide?
+    fizz: In a LAMP! They never even LOOKED! They thought they'd already DONE that one!
+    @wait 1000
+    gloam: But that was years ago. They've gone. You could have stopped shining.
+    @wait 700
+    fizz: It was in case you looked out.
+    @wait 1600
+    gloam: I did look out.
+    gloam: Every night. There was one that was lower down than the rest, and a bit red. I thought that you were a star.
+    @wait 1100
+    @emote fizz heart
+    fizz: ...I was a STAR?
+    @wait 1300
+    gloam: Fizz. I can't feel things, at the moment. I ought to tell you that first, so that it's fair. But I told you to go, and I think that it was the wrong thing to say.
+    @wait 800
+    - "Would you come back?"
+      gloam: Would you come back? You don't have to. It's cold, and people are going to shout at us.
+      @wait 900
+      fizz: Can I still LAND on things?
+      grudge: I think that we are going to need you to.
+      @hop fizz 3
+      fizz: YES! YES YES YES!
+    - "I'm sorry."
+      gloam: I'm sorry.
+      @wait 1400
+      > He thought about it for a long time. For Fizz, it was a very long time indeed.
+      fizz: Did you practise that?
+      gloam: All the way from the gate.
+      @wait 700
+      fizz: It was really GOOD.
+      @hop fizz 2
+      fizz: Can I come WITH you?
+      @wait 600
+      gloam: Please.
+    @wait 900
+    > He had one last look round the inside of the lantern, in case he had left anything behind. He had never had anything. But he left the little door open, all the same.`,
+  after: '> The lantern on the orchard gate has gone out. Its little door is open. That makes ten, and one who has come home.',
+  late: `
+    @at fizz 420 46 l
+    @&walk fizz 74 50 300
+    fizz: WAIT! Wait wait wait WAIT!
+    @emote grudge alarm
+    grudge: ...Fizz?
+    fizz: You went right PAST me! I was in the LAMP! On the orchard! I was being really BRIGHT!
+    @wait 800
+    @face gloam r
+    gloam: That was you? I can see that one from my chair. I thought that you were a star.
+    @wait 1000
+    @emote fizz heart
+    fizz: ...I was a STAR?
+    @wait 1000
+    gloam: I told you that you could go. A long time ago.
+    fizz: I DID go! I went as far as I could still see your window!
+    @wait 1500
+    @emote grudge tear
+    gloam: It was the wrong thing to say to you. I'm sorry. Would you like to come back?
+    @wait 700
+    fizz: I just RAN here! I ran the WHOLE WAY! What did you THINK I wanted?
+    @hop fizz 3
+    @wait 700
+    fizz: Grudge! You've gone all MOSSY!
+    @wait 600
+    grudge: Yes, Fizz. It is very good to see you.`,
+} as const;
 
-/** Passing remarks from the party, when you stop to talk to one of them. */
-export const PARTY_TALK: Record<'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps', { needs: number; until: number; text: string }[]> = {
+/** What your friends say, when you stop on the road to talk to them. */
+export const PARTY_TALK: Partial<Record<string, string[]>> = {
   grudge: [
-    { needs: 0, until: 0, text: `grudge: Are you warm enough, my lord?
+    `grudge: Are you warm enough, my lord?
       gloam: I don't know. How would I tell?
-      grudge: ...I'll fetch the scarf.` },
-    { needs: 0, until: 0, text: `grudge: I have kept your castle for six hundred years, my lord. It is very odd to see it from the front.` },
-    { needs: 1, until: 1, text: `gloam (cast): Why is everything so UPHILL?
-      grudge: I've often wondered, my lord. Do go on. It's a pleasure to hear you complain.` },
-    { needs: 1, until: 2, text: `gloam: You're hiding something from me.
-      grudge: Several things, my lord. One of them is a cake.` },
-    { needs: 2, until: 2, text: `gloam: You'd tell me if you were chipped, wouldn't you?
-      grudge: I'm made of rock, my lord. I'm mostly chips.
-      gloam: That isn't a no.` },
-    { needs: 3, until: 3, text: `grudge: You were whistling just now, my lord.
-      gloam: Was I? What was it?
-      @wait 500
-      grudge: I couldn't say. But it was in tune, and it used not to be.` },
-    { needs: 4, until: 9, text: `gloam: Did you mind it? All those years, with only me?
-      grudge: You were never very much trouble, my lord. That was what I minded.` },
+      @wait 700
+      grudge: ...I will find you a scarf.`,
+    `gloam: Is the lantern heavy?
+      grudge: No, my lord. It hardly weighs a thing.
+      @wait 700
+      grudge: That is what I do not care for.`,
+    `grudge: I have kept your castle for six hundred years, my lord. It is very odd to see it from the front.`,
+    `gloam: You could have gone too. That day.
+      grudge: I did think about it, my lord. I got as far as the kitchen.
+      gloam: And then what?
+      @wait 800
+      grudge: And then it was time to do the candles.`,
+    `grudge: You are walking on the left, my lord.
+      gloam: Shouldn't I?
+      grudge: No, no. You always did.
+      @wait 900
+      grudge: You are leaving room for somebody. That is all.`,
   ],
   fizz: [
-    { needs: 0, until: 0, text: `fizz: I landed in a chimney! It was the BEST chimney!
-      gloam: What was good about it?
-      fizz: I was IN it!` },
-    { needs: 0, until: 9, text: `fizz: If I explode POLITELY, does it still count?
-      grudge: We've discussed this.` },
-    { needs: 1, until: 9, text: `fizz: When I'm at the very top, before I come down, it all goes quiet, and I can see EVERYTHING. That's my favourite.
+    `fizz: Your window went out sometimes!
+      gloam: I expect that a candle blew out.
+      fizz: I used to hold my BREATH! Till it came back ON!`,
+    `fizz: When I'm right at the top, before I come down, it all goes quiet, and I can see EVERYTHING.
       gloam: What do you see?
-      fizz: Mostly the thing I'm going to hit!` },
-    { needs: 2, until: 9, text: `fizz: You put a CUSHION in the catapult!
-      gloam: It's for the lumbar support.
-      fizz: I haven't GOT a lumbar!
-      gloam: Well, you're not going to lose it on my watch.` },
-    { needs: 3, until: 9, text: `fizz: Do the laugh! Do the laugh again!
-      gloam: I can't do it on purpose, Fizz.
-      fizz: "It's a PARROT."
-      @hop gloam 1
-      gloam (cheer): HA! Oh, that isn't fair.` },
-  ],
-  murmur: [
-    { needs: 0, until: 9, text: `@emote murmur note
-      murmur: Hmm hm hmmm, hm hm...
-      gloam: You're always stopping there.
-      murmur: Hm?` },
-    { needs: 0, until: 1, text: `murmur: Hm.
-      gloam: Quite.` },
-    { needs: 2, until: 9, text: `murmur: Hm hm?
-      gloam: I'm all right. Are you all right? You went straight through a wall yesterday.
-      murmur: Hmmm!
-      gloam: I know that's what you do. I still don't like watching it.` },
-    { needs: 4, until: 9, text: `murmur: Hmm hm hmmm, hm hm...
-      gloam: ...hmmm, hm.
-      @emote murmur heart
-      @emote gloam note` },
-  ],
-  gloop: [
-    { needs: 0, until: 9, text: `gloop: Gloop.
-      grudge: Gloop wishes it to be known that he isn't "missing a bit".
-      gloam: Who said that he was?
-      gloop: Gloop.
-      grudge: He'd rather not name names, my lord. But he's looking at Flaps.` },
-    { needs: 0, until: 9, text: `gloop: Gloop, gloop. Gloop.
-      @wait 500
-      grudge: ...I'm not going to translate that one, my lord.` },
-    { needs: 1, until: 9, text: `gloop: Gloop.
-      grudge: He asks whether you have ever really looked at a puddle.
-      gloam: I can't say that I have.
-      gloop: Gloop.
-      grudge: He says they're generally somebody's cousin.` },
-    { needs: 3, until: 9, text: `gloam: Gloop.
-      @emote gloop alarm
-      gloop: Gloop?
-      gloam: Gloop gloop.
-      @hop gloop 2
-      grudge: Your accent's coming along beautifully, my lord. You've just proposed to him.` },
-  ],
-  flaps: [
-    { needs: 0, until: 9, text: `flaps: They've got a goose up ahead, my lord. A PROFESSIONAL one.` },
-    { needs: 0, until: 9, text: `flaps: I've had a look at the next one. It's big, it's pointy, and there's somebody on the roof having a sandwich.
-      gloam: What sort of sandwich?
-      flaps: I'll go back.` },
-    { needs: 1, until: 9, text: `flaps: They're singing about you in the taverns now.
-      gloam: Is it flattering?
-      flaps: It's got a lot of verses about the cape.` },
-    { needs: 2, until: 9, text: `flaps: You asked me yesterday if I'd eaten.
-      gloam: And had you?
-      flaps: I'd had a moth. But I kept thinking about it. Nobody's ever asked.` },
+      fizz: Mostly the thing that I'm going to HIT!`,
+    `fizz: Grudge used to come past! Every winter! With a SCARF!
+      @emote grudge sweat
+      grudge: I did not know that you were in there.
+      fizz: You said good evening to the LAMP!
+      @wait 700
+      grudge: ...One ought to be civil to a lamp.`,
+    `fizz: Are they cold? The ones in the lantern?
+      gloam: I don't think so.
+      @wait 600
+      fizz: Can I sleep next to them? Just in CASE?`,
   ],
 };
 
-/** What there is to say about things. The first line that fits the place is used. */
 export const LOOKS: Partial<Record<Scenery, string[]>> = {
   oak: ['> It is an oak. Somebody has carved a heart in it, and then crossed it out, and then carved it again.', `gloam: How old is this tree?
     grudge: You planted it, my lord. For a bet.`],
   maple: ['> The leaves are red. They are not going anywhere in particular.'],
   bush: ['> There is a bird in it, pretending there isn\'t.', '> A bush. It has seen things, and it has kept them to itself.'],
-  hay: [`fizz: Can I LAND in it?
-    gloam: You aren't in the air.
-    fizz: Not YET!`],
+  hay: ['> Hay. There is a dent in it, about the size of somebody who had nowhere else to sleep.'],
   fence: ['> It is a fence. It keeps the field in.'],
-  cottage: ['> There is a sign on the door. "Leaving: 1 gold. Coming home: 1 gold. Just looking out of the window: ask."', `gloam: It's a very small house.
-    grudge: There are seven people living in it, my lord. You can hear them all laughing.
-    @wait 500
-    gloam: ...It's still a very small house.`],
+  cottage: ['> There is a sign on the door. "Leaving: 1 gold. Coming home: 1 gold. Just looking out of the window: ask."', '> There is nobody in. They have left the key under the pot, where anybody could find it.'],
   windmill: ['> It goes round and round. The miller says that it is not for anything. He just likes to know that something is.', '> There is a note on the windmill: "PLEASE DO NOT THROW THINGS AT THIS."'],
   waterfall: [`gloam: Who left that on?
     grudge: It's a waterfall, my lord.
@@ -600,24 +358,18 @@ export const LOOKS: Partial<Record<Scenery, string[]>> = {
   scarecrow: [`gloam: You there! Stand up straight!
     > It does not. You have to admire that.`, '> It has your old hat on.'],
   booth: ['> "TOLL. Two gold. No change given. No excuses. No geese."', '> The window is shut. A sign says: "Back in five minutes. Waiting: 1 gold."'],
-  well: ['> You drop in a pebble. After a while, somebody says "ow".'],
+  well: ['> A well. The bucket has been tied up out of reach, with a price on it.'],
   cart: ['> Turnips. Most of them have been stamped "PAID".'],
   pine: ['> A pine tree. There is a tag on it: "TREE, 1 (ONE)."', '> It is wearing more snow than it needs.'],
-  snowman: [`> The snowman has a ticket on it. "Two gold. Will not keep."
-    @emote gloam anger
-    gloam: Everything does not need a TICKET.`, '> Its smile is made of buttons. They are from your good coat.'],
+  snowman: ['> The snowman has a ticket on it. "Two gold. Will not keep."', '> Somebody has given it their own gloves.'],
   icicle: ['> You can see somebody in the ice, pulling a face. It takes you a moment to realise.'],
   frozenfall: ['> A waterfall, stopped halfway through a sentence.', `gloam: It just stopped?
     grudge: One very cold night, my lord. It'll start again. They do.`],
   cabinet: ['> Drawer one: "Snow, by weight." Drawer two: "Snow, by feeling." Drawer three is locked.', '> A folder marked "GLOAM, LORD". It says: "Assets: one chair. Dependants: none known. (See cupboard.)"'],
   igloo: ['> Somebody has put a doormat outside. It says "OH, IT\'S YOU".'],
-  penguin: ['> It is a penguin. It is dressed better than you are, and it knows.', `> The penguin looks at Gloop. Gloop looks at the penguin.
-    gloop: Gloop.
-    > The penguin nods.`],
+  penguin: ['> It is a penguin. It is dressed better than you are, and it knows.'],
   crates: ['> "THIS WAY UP." It is not.', '> The label reads "PLUNDER (misc.)", in very tidy handwriting.'],
-  barrel: ['> It says "NOT GUNPOWDER". The "NOT" is in different paint.', `fizz: Can I sniff it?
-    gloam: No.
-    fizz: Can I sniff it from FURTHER AWAY?`],
+  barrel: ['> It says "NOT GUNPOWDER". The "NOT" is in different paint.'],
   lamp: ['> A street lamp. A moth is telling it all its problems.'],
   boat: ['> The boat is called "PETTY CASH".', '> "SEA VIEWS," says a sign on the mast. "Weather permitting. Sea permitting."'],
   lighthouse: ['> The light goes round. For a moment it lights up everybody\'s face, and then it goes on to somebody else.'],
@@ -638,8 +390,8 @@ export const LOOKS: Partial<Record<Scenery, string[]>> = {
   grave: [`> It is a small, plain stone, with a red scarf tied round it. The moss has been cleaned out of the letters, over and over, until they are almost smooth.
     gloam: I can't read it.
     grudge: No, my lord. It's got something in its eye.`],
-  mailbox: ['> There is a letter inside, addressed to "Whoever Is Knocking Everything Down". It is an invitation to supper.'],
-  luggage: ['> Your suitcase. Grudge has packed it with nine cravats and a kettle.'],
+  mailbox: ['> It is full of letters. Nobody has been to collect them.'],
+  luggage: ['> A suitcase. Whoever packed it did it in the dark.'],
   sign: ['> The road goes on.'],
   tent: ['> A tent. It has been folded by somebody who hates tents.'],
   rubble: ['> This used to be something. It is a lot easier to see the hills now.'],
@@ -648,7 +400,7 @@ export const LOOKS: Partial<Record<Scenery, string[]>> = {
   throne: [`> The chair. The cushion has a dent in it exactly the shape of a hundred years.
     gloam: It's still warm.`],
   column: ['> It holds up the roof. Nobody has ever thanked it.'],
-  window: ['> It is dark outside. You can see your own reflection, and then you can see through it.', `> Far away, there are lights coming up the road.
+  window: ['> It is dark outside. You can see your own reflection, and then you can see through it.', `> There is one small light, right down at the bottom of the steps. It is blue, and it is not moving.
     gloam: Are we expecting anybody?
     grudge: Not for a hundred years, my lord.`],
   portrait: [`> It is a portrait of you, looking almost cheerful. Somebody has painted over the space beside you, in a hurry.
@@ -661,131 +413,35 @@ export const LOOKS: Partial<Record<Scenery, string[]>> = {
   shelf: ['> "A History of Gloam, Volumes One to Nine." Volume Nine is a hundred blank pages.', '> There is a gap on the shelf. A label says: "Biscuits, And Why You Are Wrong About Them. By W. A."'],
   stove: ['> The kettle has not been used for a hundred years. It has been polished every day.'],
   table: ['> Two cups. One of them is worn smooth, just where a thumb would go.'],
-  door: ['> The bathroom.'],
+  door: ['> The front door. There are eleven bolts on it, and somebody has oiled every one.'],
 };
 
 /** In the hall, before any of it started. */
-export const HALL: Record<'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps', string> = {
-  grudge: `grudge: Straight on to the end, my lord. Past the cupboard.
+export const HALL: Record<'grudge', string> = {
+  grudge: `grudge: The door is at the far end, my lord. Past the cupboard.
     @wait 500
     grudge: There is no need to look at the cupboard.`,
-  fizz: `fizz: You're up! You walked over HERE! To ME!
-    gloam: You were in the way.
-    fizz: I know! I've stood here every day in case!`,
-  murmur: `@emote murmur note
-    murmur: Hmm hm hmmm, hm hm...
-    > It always stops at the same place, like somebody leaving a room.`,
-  gloop: `gloop: Gloop.
-    gloam: Yes. I expect so.
-    > You have no idea what he said. You have never asked. He says it to you every night, all the same.`,
-  flaps: `flaps: My lord, there's people on the road. With lanterns. They're coming here.
-    gloam: Nobody comes here.
-    flaps: No, my lord. That's what I thought. Shall I shut the gate?
-    gloam: If you like.
-    flaps: ...You're supposed to say yes.`,
 };
 
 /** Moss Tuppence, whose cart is always just round the corner. */
 export const PEDDLER: string[] = [
-  `moss: Psst. You look like somebody who's lost a castle.
-    gloam: Is it that obvious?
-    moss: You keep reaching for a door that isn't there. Come and have a look. I've got just the thing.`,
-  `moss: Well, well. Still walking, are we?
-    gloam: How did you get here before us?
-    moss: I didn't. You're just very slow. Now, what'll it be?`,
-  `moss: Everything on this cart fell off the back of another cart.
-    grudge: I recognise that lamp.
-    moss: No, you don't.`,
-  `moss: My customers include four knights, a bishop, and a duck.
-    gloam: What did the duck want?
-    moss: Same as you do, my love. Somewhere safe.`,
-  `moss: You again! Or somebody shorter.
-    gloam: It's me.
-    moss: Then I've got just the thing for somebody shorter.`,
+  `moss: Psst. You look like somebody who's been indoors.
+    gloam: For a hundred years.
+    moss: I thought so. It's the blinking. Come and have a look, my love. Everything on this cart belonged to somebody who had to leave in a hurry.
+    @wait 700
+    gloam: Shouldn't you give it back?
+    moss: I'm trying to. It's all got the name on, look. But I've got to eat while I'm waiting.`,
   `gloam: Do you ever go home?
-    moss: This is it, my love. It's got wheels on, so that nobody can throw me out of it. You might think about that.`,
-  `moss: Buy two, and I'll tell you a secret.
-    gloam: And if I buy one?
-    moss: Then I'll tell you half of it, and you'll be up all night.`,
-  `moss: No refunds on that last thing you bought.
-    gloam: I didn't ask.
-    moss: You looked as if you were about to look as if you might.`,
-  `fizz: What's in the box marked DON'T?
-    moss: Now, see, that's my best seller.`,
-  `moss: I knew a girl once who used to haggle me UP. "That's worth more than that, Moss," she'd say. Red scarf. Terrible for business.
-    @wait 600
-    moss: I'd have given her the cart.`,
+    moss: This is it, my love. I put it on wheels, so that nobody could throw me out of it.`,
 ];
 export const CAMPSITE: string[] = [
-  `grudge: We could stop here, my lord. The fire's nearly lit, and the landlord's just over the hill.
+  `grudge: We ought to stop here, my lord. It is only over the hill now.
     fizz: I'll do the fire! I'm GOOD at the fire!`,
-  `gloam: Is this the last stop before the big one?
-    grudge: It is, my lord. I should sit down, if I were you. Only for the evening, mind.`,
-  `gloop: Gloop.
-    grudge: Gloop has offered to be a pillow, my lord.
-    gloam: For whom?
-    grudge: He says that it isn't that sort of offer. First come, first served.`,
-  `flaps: I'll take first watch!
-    gloam: You always fall asleep.
-    flaps: I do it UPSIDE DOWN, my lord. It's a lot more alert.`,
-  `grudge: Five beds, my lord. And yours.
-    gloam: There are six rugs, and one blanket. Who has the blanket?
-    @wait 600
-    grudge: You always have the blanket, my lord.`,
-  `fizz: Can we do ghost stories?
-    murmur: Hm?
-    fizz: NICE ghost stories.`,
-  `gloam: What did we use to do, in the evenings?
-    grudge: There was cards, my lord. You lost.
-    gloam: Always?
-    grudge: You weren't told to your face until afterwards.`,
 ];
 export const TREASURE: string[] = [
-  `> There is a suitcase in the middle of the road. It has your crest on it.
-    flaps: They must've dropped it when they were running off with everything!`,
-  `fizz: LUGGAGE!
-    gloam: It could be a trap.
-    fizz: It could be TREASURE!
-    > It is a bit of both. Mostly treasure.`,
-  `grudge: That's the good luggage, my lord. The set with the brass corners.
-    gloam: How many were there in the set?
-    @wait 500
-    grudge: Two, my lord. It was a set for two.`,
-  `gloop: Gloop.
-    grudge: Gloop found it. He sat on it by accident, and he would like that to count.`,
-  `flaps: Finders keepers!
-    gloam: It's already mine.
-    flaps: Then you're REALLY good at it, my lord!`,
-  `> A trunk has fallen off a cart, and come open. There is a glove on top, much too small for you, and too big for Fizz.
-    gloam: Whose is that?
-    grudge: I'll put it away, my lord. The rest is yours.`,
-  `gloam: Why would anybody leave this here?
-    grudge: People put things down when they're running, my lord. They always mean to go back for them.`,
+  `> There is a suitcase in the middle of the ferry road. Somebody had put it down, to get a better hold of something else.
+    gloam: Ought we to take it?
+    grudge: There is a label, my lord. "If I'm not back, please use."
+    @wait 1000
+    gloam: That was kind of them.`,
 ];
-export const STRANGER: string[] = [
-  `flaps: Something odd up ahead, my lord.
-    gloam: How odd?
-    flaps: Medium.`,
-  `grudge: I'd advise against it, my lord.
-    gloam: Against what?
-    grudge: I haven't decided. But it has the look of a thing I'd advise against.`,
-  `fizz: Is it a friend?
-    gloam: We don't know yet.
-    fizz: So it MIGHT be!`,
-  `flaps: Don't look now, my lord.
-    @wait 400
-    flaps: You looked.`,
-  `murmur: Hmm.
-    gloam: Good hmm, or bad hmm?
-    murmur: Hm.
-    gloam: I was afraid of that.`,
-  `gloop: Gloop.
-    grudge: Gloop has a funny feeling, my lord. He'd like to point out that he is entirely made of feeling, so it's hard to say which bit.`,
-  `gloam: Everybody stay behind me.
-    @emote grudge heart
-    grudge: That's new, my lord.`,
-  `grudge: Shall I go first, my lord?
-    gloam: You went first last time.
-    grudge: I've gone first since the year that you sat down, my lord. I don't mind it.`,
-];
-export type FoeName = FoeKind;

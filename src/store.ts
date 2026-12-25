@@ -18,8 +18,12 @@ export interface Save {
   bestScore: number; bestLoop: number;
   daily: Record<string, number>;
   achievements: string[];
-  /** Story scenes already told. */
+  /** Which telling of the story the lists below belong to. */
+  tale: number;
+  /** Story scenes already told on this journey. */
   story: string[];
+  /** Scenes from journeys before this one, kept so that they can be watched again. */
+  remembered: string[];
   /** Short names of the things people on the road have said to you, so that they can think of something else. */
   heard: string[];
   /** First-time feats that have already paid out deeds. */
@@ -31,12 +35,14 @@ export interface Save {
   dailyRun: RunState | null;
 }
 const KEY = 'flingdom.save.v2';
+/** Goes up when the story is rewritten, so that everybody gets to hear it from the beginning. */
+const TALE = 3;
 
 export function blankSave(): Save {
   return {
     version: 2, muted: false, settings: { music: 0.7, fx: 0.9, shake: true, flash: true, speed: 1, chatter: 1 },
     introSeen: false, taught: false, deeds: 0, upgrades: {}, ascension: 0, engine: 'catapult', runs: 0, wins: 0,
-    bestScore: 0, bestLoop: 0, daily: {}, achievements: [], story: [], heard: [], feats: [],
+    bestScore: 0, bestLoop: 0, daily: {}, achievements: [], tale: TALE, story: [], remembered: [], heard: [], feats: [],
     seen: { monsters: [], evolved: [], foes: [], relics: [], places: [] },
     totals: { kills: 0, blocks: 0, handFlings: 0, gold: 0 }, run: null, dailyRun: null,
   };
@@ -60,11 +66,20 @@ function graft<T>(base: T, from: unknown): T {
   return (typeof from === typeof base ? from : base) as T;
 }
 
+/** Two rooms at home no longer do anything, so whoever paid for them is paid back. */
+function refund(s: Save): void {
+  for (const [id, costs] of Object.entries({ kennel: [9, 13, 18], kitchen: [12] })) {
+    s.deeds += costs.slice(0, s.upgrades[id] ?? 0).reduce((a, b) => a + b, 0);
+    delete s.upgrades[id];
+  }
+}
 export function parseSave(json: string | null): Save {
   const blank = blankSave();
   try {
-    const s = graft(blank, JSON.parse(json ?? '{}'));
+    const raw = JSON.parse(json ?? '{}');
+    const s = graft(blank, raw);
     s.version = 2;
+    if (raw?.tale !== TALE) { s.tale = TALE; s.story = []; s.heard = []; s.run = null; refund(s); }
     // Older saves kept a daily in the one shared slot.
     if (s.run?.mode === 'daily') {
       s.dailyRun ??= s.run;
@@ -94,6 +109,15 @@ export function persist(): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch { /* play on without saving */ }
+}
+
+/** Back to the first page. What has been seen can still be watched again. */
+export function startOver(): void {
+  save.remembered = [...new Set([...save.remembered, ...save.story.filter((id) => !id.startsWith('q/'))])];
+  save.story = [];
+  save.heard = [];
+  save.run = null;
+  persist();
 }
 
 /** Forgets everything except the sound and comfort settings. */

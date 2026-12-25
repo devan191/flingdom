@@ -5,7 +5,7 @@ import { FOE_KINDS } from '../src/sim/defs';
 import { COMMON, CRIES, EXCHANGES, linesFor, LORD, PITCH, VOICES, type Mood } from '../src/story/barks';
 import { nameOf } from '../src/story/names';
 import { flatten, parse, type Step } from '../src/story/parse';
-import { CAMPSITE, ELITES, EVICTED, FOLK, GUARDS, HALL, LOOKS, PARTY_TALK, PEDDLER, REMATCH, STRANGER, TREASURE } from '../src/story/folk';
+import { CAMPSITE, ELITES, FIZZ, FOLK, FREED, GUARDS, HALL, LOOKS, PARTY_TALK, PEDDLER, REMATCH, TREASURE, WAKE } from '../src/story/folk';
 import { CAST, MEMORIES, SCENES, type Speaker } from '../src/story/script';
 import { ARRIVE, ROW, SEE } from '../src/story/row';
 import { HAND_MADE, makePlace } from '../src/world/places';
@@ -85,24 +85,23 @@ describe('story', () => {
     for (const m of MEMORIES) { expect(art.has(m.icon), m.icon).toBe(true); expect(readable(m.name)).toEqual([]); }
   });
   it('everybody on the road has something sensible to say', () => {
-    for (const f of FOLK.flat()) { expect(readable(f.name)).toEqual([]); expect(art.has(`${f.key}-talk`), f.key).toBe(true); check(f.name, parse(f.text), [f.key]); expect(f.again, f.name).toBeTruthy(); check(f.name, parse(f.again!), [f.key]); }
+    for (const f of FOLK) { expect(readable(f.name)).toEqual([]); expect(art.has(`${f.key}-talk`), f.key).toBe(true); check(f.name, parse(f.text), [f.key]); expect(f.again, f.name).toBeTruthy(); check(f.name, parse(f.again!), [f.key]); }
     const kinds = FOE_KINDS as readonly string[] as string[];
-    [...GUARDS.flat(), ...ELITES, ...REMATCH, ...Object.values(EVICTED).flat(), ...PEDDLER, ...CAMPSITE, ...TREASURE, ...STRANGER, ...Object.values(HALL)].forEach((t) => check(t.slice(0, 40), parse(t), kinds));
-    for (const list of Object.values(PARTY_TALK)) for (let n = 0; n <= 4; n++) expect(list.some((t) => t.needs <= n && n <= t.until)).toBe(true);
-    for (const t of Object.values(PARTY_TALK).flat()) check(t.text.slice(0, 40), parse(t.text), []);
+    [...GUARDS, ...ELITES, ...REMATCH, ...FREED, ...WAKE, ...PEDDLER, ...CAMPSITE, ...TREASURE, ...Object.values(FIZZ), ...Object.values(HALL)].forEach((t) => check(t.slice(0, 40), parse(t), kinds));
+    for (const t of Object.values(PARTY_TALK).flatMap((l) => l ?? [])) check(t.slice(0, 40), parse(t), []);
     for (const [k, list] of Object.entries(LOOKS)) { expect(k in SCENERY, k).toBe(true); for (const t of list) check(k, parse(t), []); }
   });
 
   it('everybody in Lantern Row makes sense, whatever you know and whatever you did', () => {
-    const flags = ['hob', 'scarf', 'asked', 'told', 'kept', 'pip', 'crisp', 'ivy'];
+    const flags = ['hob', 'scarf', 'asked', 'told', 'kept', 'pip', 'with-fizz', 'ivy'];
     for (const v of Object.values(ROW)) {
       expect(readable(v.name)).toEqual([]);
       expect(art.has(`${v.key}-talk`) || art.has(v.key), v.key).toBe(true);
       check(v.name, parse(v.rest), [v.key]);
       const met = new Set<string>();
-      for (let n = 0; n < 2 ** flags.length; n++) for (const ever of [false, true]) {
+      for (let n = 0; n < 2 ** flags.length; n++) {
         const has = (f: string) => !!(n & (1 << flags.indexOf(f)));
-        const says = v.says({ now: (f) => !ever && has(f), ever: (f) => ever && has(f) });
+        const says = v.says({ now: has });
         expect(says.length, v.name).toBeGreaterThan(0);
         expect(new Set(says).size).toBe(says.length);
         for (const t of says) if (!met.has(t)) { met.add(t); check(v.name, parse(t), [v.key]); }
@@ -117,45 +116,54 @@ describe('story', () => {
     for (const t of looks) check(t.slice(0, 40), parse(t), []);
   });
 
-  const at = (region: number, phase: RunState['phase'], kind: 'battle' | 'boss' | null): RunState => {
-    const r = newRun({ seed: 3 });
-    r.region = region;
+  const story = (n: number, phase: RunState['phase']): RunState => {
+    const r = newRun({ mode: 'story', seed: 3 });
+    r.path = [0, 3, 5, 7, 8, 9].slice(0, n);
     r.phase = phase;
-    if (kind) { r.path = [r.map.find((n) => n.kind === kind)!.id]; }
     return r;
   };
-  it('tells the hunt in order over one long run', () => {
-    const seen: string[] = ['home', 'prologue', 'gate'];
-    for (let g = 0; g < 4; g++) {
-      for (const [phase, kind] of [['map', null], ['node', 'battle'], ['node', 'boss'], [g === 3 ? 'won' : 'reward', 'boss']] as const) {
-        const id = pendingScene(at(g, phase, kind), seen);
-        if (id) seen.push(id);
-      }
-      expect(feelings(seen)).toBe(g + 1);
-    }
-    expect(seen).toEqual(['home', 'prologue', 'gate', ...[0, 1, 2, 3].flatMap((g) => [`region-${g}`, `before-${g}`, `after-${g}`])]);
-    // Later wins and losses move on, and then there is peace.
-    expect(pendingScene(at(3, 'won', 'boss'), seen)).toBe('win-2');
-    expect(pendingScene(at(1, 'lost', 'battle'), seen)).toBe('late-1');
-    expect(pendingScene(at(3, 'won', 'boss'), ids)).toBeNull();
+  it('tells the first land in order', () => {
+    const seen = ['home', 'prologue', 'gate'];
+    const next = (r: RunState, id: string | null) => { expect(pendingScene(r, seen)).toBe(id); if (id) seen.push(id); };
+    next(story(0, 'map'), 'region-0');
+    next(story(0, 'map'), null);
+    next(story(1, 'node'), null);
+    next(story(1, 'map'), null);
+    next(story(5, 'map'), 'eve-0');
+    next(story(6, 'node'), 'before-0');
+    expect(feelings(seen)).toBe(0);
+    next(story(6, 'won'), 'after-0');
+    expect(feelings(seen)).toBe(1);
+    next(story(6, 'won'), null);
   });
-  it('says nothing new about a landlord already dealt with, and stays out of the daily', () => {
-    expect(pendingScene(at(0, 'map', null), ['after-0'])).toBeNull();
-    expect(pendingScene(at(0, 'node', 'boss'), ['after-0'])).toBeNull();
+  it('leaves two things to find in the ruins', () => {
+    const seen: string[] = [];
+    for (const n of [0, 1]) { const id = ruinScene(story(1, 'map'), seen)!; expect(id).toBe(`ruin-${n}`); seen.push(id); }
+    expect(ruinScene(story(1, 'map'), seen)).toBeNull();
+    expect(ruinScene(story(1, 'node'), [])).toBeNull();
+    expect(ruinScene(story(2, 'map'), [])).toBeNull();
+  });
+  it('has something to say by the fire after a bad day, once each', () => {
+    const r = story(0, 'map');
+    r.fell = true;
+    const seen: string[] = ['region-0'];
+    for (let i = 1; i <= 3; i++) { const id = pendingScene(r, seen)!; expect(id).toBe(`fire-${i}`); seen.push(id); }
+    expect(pendingScene(r, seen)).toBeNull();
+  });
+  it('stays out of the daily', () => {
     const d = newRun({ mode: 'daily', date: '2026-01-01' });
     expect(pendingScene(d, [])).toBeNull();
   });
-  it('leaves two things to find in the ruins of every country', () => {
-    const seen: string[] = [];
-    for (let g = 0; g < 4; g++) {
-      for (const n of [0, 1]) { const id = ruinScene(at(g, 'map', 'battle'), seen)!; expect(id).toBe(`ruin-${g * 2 + n}`); seen.push(id); }
-      expect(ruinScene(at(g, 'map', 'battle'), seen)).toBeNull();
-      expect(ruinScene(at(g, 'node', 'battle'), [])).toBeNull();
-    }
+  it('never lets anybody speak who has not turned up yet', () => {
+    // Before Fizz is found there is only Grudge, and the other three are still out there somewhere.
+    const said = (steps: Step[]) => new Set(flatten(steps).flatMap((s) => (s.do === 'say' ? [s.who] : [])));
+    const alone = ['home', 'prologue', 'gate', 'region-0', 'fire-1', 'fire-2', 'fire-3'];
+    for (const id of alone) expect([...said(SCENES[id].steps)].filter((w) => ['fizz', 'murmur', 'gloop', 'flaps'].includes(w)), id).toEqual([]);
+    for (const id of ids) expect([...said(SCENES[id].steps)].filter((w) => ['murmur', 'gloop', 'flaps'].includes(w)), id).toEqual([]);
+    for (const x of [...FOLK.map((f) => f.text + f.again), ...GUARDS, ...ELITES, ...FREED, ...WAKE, ...PARTY_TALK.grudge!]) expect(x, x.slice(0, 50)).not.toMatch(/\b(fizz|murmur|gloop|flaps)( \(|:)/);
   });
-  it('losing tells the fireside stories one at a time', () => {
-    const seen: string[] = [];
-    for (let i = 1; i <= 8; i++) { const id = pendingScene(at(0, 'lost', 'battle'), seen)!; expect(id).toBe(`fire-${i}`); seen.push(id); }
-    expect(pendingScene(at(0, 'lost', 'battle'), seen)).toBeNull();
+  it('has left the old story behind', () => {
+    const everything = JSON.stringify([SCENES, FOLK, GUARDS, ELITES, REMATCH, FREED, WAKE, PEDDLER, TREASURE, FIZZ, PARTY_TALK, LOOKS, VOICES, COMMON, EXCHANGES, CRIES, LORD, SEE, ARRIVE]);
+    expect(everything.match(/\b(evict\w*|landlord\w*|lease|catapult|lunchbox|clause nine|rent)\b/gi)).toBeNull();
   });
 });

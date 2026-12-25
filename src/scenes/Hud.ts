@@ -40,6 +40,7 @@ export class Hud extends Phaser.Scene {
   private bossTrail = 1;
   private chainLife = 0;
   private thrown = 0;
+  private pips!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('hud');
@@ -85,6 +86,7 @@ export class Hud extends Phaser.Scene {
     this.banner = text(this, SKY, 262, '', 2, C.cream0).setOrigin(0.5).setCenterAlign().setMaxWidth(340).setAlpha(0);
     this.info = text(this, 0, 578, '', 2, C.gold1);
     this.hintText = text(this, 0, 600, '', 2, C.cream1);
+    this.pips = this.add.graphics();
     this.tipBox = this.add.graphics().setDepth(5);
     this.tipText = text(this, 0, 0, '', 2, C.cream0).setDepth(6);
 
@@ -110,6 +112,9 @@ export class Hud extends Phaser.Scene {
   refreshCards(): void {
     const { sim, selected } = this.battle;
     this.cards.forEach((c, i) => {
+      const out = this.battle.out(i);
+      c.img.setAlpha(out ? 0.3 : 1);
+      c.label.setAlpha(out ? 0.3 : 1);
       const u = sim.ammo[i] as (typeof sim.ammo)[number] | undefined;
       const on = i === selected;
       c.bg.clear();
@@ -129,6 +134,9 @@ export class Hud extends Phaser.Scene {
     });
     const u = sim.ammo[selected];
     const x = CARD.x + Math.max(1, sim.ammo.length) * CARD.gap + 10;
+    // How many throws are left, whoever they belong to.
+    this.pips.clear();
+    if (sim.shared && u) for (let i = 0; i < sim.shared; i++) this.pips.fillStyle(num(C.ink)).fillRect(x + i * 20, 624, 15, 13).fillStyle(num(i < sim.throwsLeft ? C.gold1 : C.night1)).fillRect(x + 2 + i * 20, 626, 11, 9);
     this.info.setPosition(u ? x : 24, 578);
     this.hintText.setPosition(u ? x : 24, 600);
     if (u) {
@@ -136,7 +144,7 @@ export class Hud extends Phaser.Scene {
       this.info.setText(u.level === 3 ? def.evolved : def.name);
       this.hintText.setText(u.level === 3 ? def.evolvedHint : def.hint).setMaxWidth(Math.max(150, 940 - x));
     } else {
-      this.info.setText('OUT OF MONSTERS');
+      this.info.setText(sim.shared ? 'NO THROWS LEFT' : 'OUT OF MONSTERS');
       this.hintText.setText('Use the Demon Hand while the dust settles.').setMaxWidth(700);
     }
   }
@@ -191,7 +199,7 @@ export class Hud extends Phaser.Scene {
     const a = text(this, CX, 190, battle.title, 5, C.cream0).setOrigin(0.5);
     if (a.width > ARENA_W - 60) a.setFontSize(27);
     const n = battle.sim.foes.size;
-    const b = text(this, CX, 236, boss ? `${FOES[boss.kind].name} - ${FOES[boss.kind].hint}` : `${extra}${n} hero${n === 1 ? '' : 'es'} inside.`, 2, C.butter).setOrigin(0.5);
+    const b = text(this, CX, 236, boss ? FOES[boss.kind].hint : `${extra}${n} hero${n === 1 ? '' : 'es'} inside.`, 2, C.butter).setOrigin(0.5);
     for (const [o, from] of [[a, -500], [b, ARENA_W + 540]] as const) {
       o.x = from;
       this.tweens.chain({ targets: o, tweens: [{ x: CX, duration: 420, ease: 'Back.Out' }, { alpha: 0, duration: 300, delay: 1900 }], onComplete: () => o.destroy() });
@@ -238,10 +246,15 @@ export class Hud extends Phaser.Scene {
     g.fillStyle(num(C.ink)).fillRect(x - 6, y - 6, w + 12, h + 12).fillStyle(num(rim)).fillRect(x - 4, y - 4, w + 8, h + 8);
     return g.fillStyle(num(C.ink)).fillRect(x - 1, y - 1, w + 2, h + 2).fillStyle(num(C.night0)).fillRect(x, y, w, h);
   }
+  /** Everything on the glass fades with the picture behind it. */
+  leave(ms: number): void {
+    this.dropCoach();
+    this.tweens.add({ targets: this.cameras.main, alpha: 0, duration: ms });
+  }
   results(won: boolean, done: () => void): void {
     this.dropCoach();
     const { sim } = this.battle;
-    const crowns = won ? crownsFor(sim.wave, sim.ammo.length) : 0;
+    const crowns = won ? crownsFor(sim.wave, sim.throwsLeft) : 0;
     const shade = this.add.rectangle(CX, ARENA_H / 2, ARENA_W + 40, ARENA_H + 40, num(C.ink), 0.5).setAlpha(0).setInteractive().setDepth(40);
     this.tweens.add({ targets: shade, alpha: 1, duration: 200 });
     // Rubble keeps falling (and paying) behind the panel, so the numbers stay live.
@@ -253,7 +266,7 @@ export class Hud extends Phaser.Scene {
     };
     const parts: Phaser.GameObjects.GameObject[] = [
       this.frameBox(-190, -140, 380, 280, won ? C.gold1 : C.plum),
-      text(this, 0, -108, won ? 'LEASE RECLAIMED!' : 'STILL HOMELESS', 4, won ? C.gold1 : C.coral).setOrigin(0.5),
+      text(this, 0, -108, won ? 'IT CAME DOWN!' : 'IT IS STILL STANDING', 4, won ? C.gold1 : C.coral).setOrigin(0.5),
       ...row(-16, 'GOLD', () => sim.gold, C.gold1), ...row(8, 'BEST CHAIN', () => sim.bestChain, C.cream0),
       ...row(32, 'BLOCKS WRECKED', () => sim.broken, C.cream0), ...row(56, 'HAND FLINGS', () => sim.handFlings, C.lord0),
     ];

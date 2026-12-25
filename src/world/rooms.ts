@@ -2,7 +2,7 @@
 import { drawScenery, type Floor, type Scenery } from '../art/world';
 import { makeRng } from '../sim/rng';
 import type { SongName } from '../audio/song';
-import { HALL, LOOKS, type Folk } from '../story/folk';
+import { LOOKS, type Folk } from '../story/folk';
 import type { SetName } from '../story/script';
 
 /** The strip of ground you can walk on: y runs from 0 at the back to 100 at the front. */
@@ -88,15 +88,19 @@ export function setRoom(set: SetName, region: number): Room {
     room.things.push(thing('throne', 440, -6), thing('banner', 250, -10, { look: undefined }), thing('candles', 330, -4), thing('candles', 550, -4, { look: undefined }),
       thing('window', 660, -34, { look: LOOKS.window![1] }), thing('portrait', 830, -50), thing('column', 960), thing('shelf', 1090, -8, { look: LOOKS.shelf![1] }), thing('shelf', 1226, -8), thing('candles', 1330, -4, { look: undefined }),
       thing('cupboard', 1430, -6), thing('column', 1540, -8, { look: undefined }), thing('window', 1650, -34), thing('stove', 1780, -6), thing('door', 1950, -10), thing('column', 90, -8, { look: undefined }));
-    const at = { fizz: [720, 56], murmur: [1030, 34], gloop: [1330, 62], flaps: [1660, 40] } as const;
-    for (const [id, [x, y]] of Object.entries(at)) room.people.push({ id, key: '', name: '', pitch: 0, text: HALL[id as keyof typeof at], x, y, left: true });
     return room;
   }
-  if (set === 'bath') return { ...empty(3, 960, { floor: 'kitchen', indoors: true, song: 'tea' }), things: [thing('window', 200, -34), thing('candles', 330, -6), thing('shelf', 760, -8), thing('candles', 640, -6)] };
+  if (set === 'door') return { ...empty(3, 960, { floor: 'hall', indoors: true, song: 'tea' }), things: [thing('column', 90), thing('window', 230, -34), thing('candles', 370, -6), thing('portrait', 520, -50, { look: undefined }), thing('candles', 660, -6), thing('door', 820, -14)] };
   if (set === 'throne') return { ...empty(3, 960, { floor: 'hall', indoors: true, song: 'king' }), things: [thing('column', 90), thing('window', 230, -34), thing('banner', 380, -10), thing('window', 560, -34), thing('column', 860), thing('candles', 470, -4)] };
   if (set === 'gate') {
     const room = empty(3, 1500, { song: 'tea', anchor: 480 });
-    room.things.push(thing('gate', 230, -10, { look: '> Your own front gate, from the outside. It is a great deal bigger than you thought.' }), thing('statue', 560), thing('hedge', 720), thing('grave', 880, -4), thing('hedge', 1020), thing('lamp', 1150, -8, { look: LOOKS.lamp![0] }), thing('mailbox', 1290, -4), thing('topiary', 1400));
+    room.things.push(thing('opengate', 230, -10, { look: '> Your own front gate, from the outside. It is a great deal bigger than you thought. A long way back, you can see the door.' }), thing('hedge', 440), thing('grave', 590, -4),
+      thing('milestone', 680, -4, { look: `> It is only a rock. It has a B on it, cut very neatly.
+        gloam: Where did you find a stone, out here?
+        @wait 700
+        grudge: I had one that I could spare, my lord.
+        > You look at him. There is a piece gone from his side, about that size.` }), thing('hedge', 830), thing('statue', 990), thing('lamp', 1140, -8, { look: LOOKS.lamp![0] }),
+      thing('mailbox', 1290, -4, { look: '> It is so full that the lid has come off. The rain has got into the letters, and every one of them has run, except for the word at the top. It says "PLEASE".' }), thing('topiary', 1400));
     return room;
   }
   if (set === 'camp') return { ...empty(region, 960, { song: 'tea' }), things: [thing('tent', 760, -2), thing(region === 1 ? 'pine' : region === 2 ? 'crates' : region === 3 ? 'topiary' : 'oak', 150), thing('luggage', 640, 6)] };

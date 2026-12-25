@@ -72,4 +72,4 @@ export function drawFont(): { sheet: Px; chars: FontChar[] } {
 }
 
 /** The title, in chunky letters that look like they were flung there. */
-export const drawLogo = (text: string, scale: number): Px => drawBoneLogo([...text].map((ch) => trim(GLYPHS[ch])), scale);
+export const drawLogo = (text: string, scale: number): Px => drawBoneLogo([...text].map((ch) => (ch === ' ' ? { x: 0, w: 2, rows: [0, 0, 0, 0, 0, 0, 0] } : trim(GLYPHS[ch]))), scale);

@@ -3,6 +3,7 @@ import { MONSTERS, MONSTER_KINDS, type EngineKind, type Level, type MonsterKind,
 import { RELICS, RELIC_BY_ID } from '../sim/relics';
 import { makeRng } from '../sim/rng';
 import { makeMap, type MapNode } from './map';
+import { friends, storyMap } from './story';
 import { lockedMonsters, lockedRelics, rank } from './meta';
 
 export type Reward =
@@ -24,7 +25,8 @@ export type Phase = 'map' | 'node' | 'reward' | 'won' | 'lost';
 export interface RunState {
   v: 1;
   seed: number;
-  mode: 'normal' | 'daily' | 'endless';
+  /** The story, today's challenge, or a long random journey (only the checks still play those). */
+  mode: 'story' | 'normal' | 'daily' | 'endless';
   /** UTC date of a daily run. */
   date: string;
   ascension: number;
@@ -47,6 +49,12 @@ export interface RunState {
   shop: ShopStock | null;
   event: string | null;
   deedsEarned: number;
+  /** Castles each friend has helped to bring down. */
+  grown?: Record<string, number>;
+  /** The last battle was lost, and nobody has said anything about it yet. */
+  fell?: boolean;
+  /** Where you stood before the last battle. */
+  before?: RunState['at'];
   /** The last spot a story scene was told at, so one spot never tells two. */
   told?: string;
   /** The small map you are on. "key" says which stop it belongs to, and "home" is the map you go back to from a gate you have only looked at. */
@@ -142,14 +150,15 @@ export const utcDate = (now = new Date()): string => now.toISOString().slice(0, 
 
 export function newRun(o: NewRun = {}): RunState {
   const daily = o.mode === 'daily';
+  const story = o.mode === 'story';
   const date = daily ? o.date ?? utcDate() : '';
   const seed = daily ? hash('daily', date) : (o.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   const ascension = daily ? 0 : o.ascension ?? 0;
   const maxHearts = 5 + (daily ? 0 : rank('hearth')) - (ascension >= 2 ? 1 : 0);
   const r: RunState = {
-    v: 1, seed, mode: o.mode ?? 'normal', date, ascension, loop: 0, region: 0, map: makeMap(hash(seed, 'map', 0, 0)), path: [],
+    v: 1, seed, mode: o.mode ?? 'normal', date, ascension, loop: 0, region: 0, map: story ? storyMap() : makeMap(hash(seed, 'map', 0, 0)), path: [],
     phase: 'map', hearts: maxHearts, maxHearts, gold: daily ? 0 : [0, 120, 240, 400][rank('sofa')],
-    roster: START_ROSTER.map((kind) => ({ kind, level: 1 })), relics: [], engine: daily ? 'catapult' : o.engine ?? 'catapult',
+    roster: (story ? friends() : START_ROSTER).map((kind) => ({ kind, level: 1 })), relics: [], engine: daily ? 'catapult' : o.engine ?? 'catapult',
     seenPlaces: [], seenEvents: [], dealt: {},
     stats: { battles: 0, elites: 0, bosses: 0, floors: 0, kills: 0, blocks: 0, throws: 0, waves: 0, bestChain: 0, handFlings: 0, goldEarned: 0, heartsLost: 0, evolved: 0, merges: 0 },
     nonce: 0, pending: null, shop: null, event: null, deedsEarned: 0,
@@ -195,7 +204,8 @@ export function leaveNode(r: RunState): void {
   r.stats.floors++;
   r.phase = 'map';
   if (n?.kind !== 'boss') return;
-  if (r.region === 3) { r.phase = 'won'; return; }
+  // That is as far as the story has been told.
+  if (r.region === 3 || r.mode === 'story') { r.phase = 'won'; return; }
   openRegion(r, r.region + 1);
 }
 function openRegion(r: RunState, region: number): void {

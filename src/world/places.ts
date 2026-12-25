@@ -137,7 +137,7 @@ const HAND: Record<string, () => Place> = {
     s.grass(3, 7, 50, 15, 2).grass(7, 23, 40, 28, 2).grass(14, 15, 19, 24, 0).grass(33, 15, 38, 24, 0);
     s.road([[0, 11], [51, 11], [51, 12], [54, 12]]).road([[15, 13], [15, 24], [36, 24], [36, 32]]).road([[34, 0], [34, 11]]).road([[34, 13], [34, 24]], 2);
     s.exit('road', 'w', 12.5, 'road#row').exit('orchard', 'n', 35.5, 'orchard#row').exit('toll', 'e', 13.5, 'toll#row').exit('mill', 's', 37.5, 'mill#row');
-    s.house(4, 8, { w: 5, door: 3, paint: 'green', roof: 'thatch', wall: 'cream', lamp: true }, { see: SEE.knock });
+    s.house(4, 8, { w: 5, door: 3, paint: 'green', roof: 'thatch', wall: 'cream', lamp: true }, { see: SEE.shut });
     s.house(12, 8, { w: 7, door: 3, paint: 'red', roof: 'thatch', wall: 'cream', lamp: true, panes: [0.9, 5] }, { id: 'pardoe', to: 'pardoe#out' });
     s.house(23, 8, { w: 6, door: 2, paint: 'blue', roof: 'slate', wall: 'cream', lamp: true }, { id: 'nan', to: 'nan#out' });
     s.house(40, 8, { w: 7, door: 4, paint: 'plain', roof: 'tile', wall: 'stone', lamp: true, boarded: true }, { see: SEE.baker });
@@ -166,7 +166,7 @@ const HAND: Record<string, () => Place> = {
     const s = room('nan', 'The blue door', 14, 11, 'cosy', 'row#nan');
     s.prop('woolshelf', 3, 3.6, { ...see('wool'), solid: [62, 20] }).bit('pane', 5.8, 2.6, see('window')).prop('stove', 8.6, 3.6, see('nanstove')).prop('bed', 11.4, 4.7, { look: '> One bed. It has been made up for two, on the side that nobody sleeps on.', solid: [62, 50] });
     s.bit('rug', 6.6, 7.4, { flat: true }).prop('lantern', 5.2, 4, { ...see('nanlamp'), solid: [14, 12], glow: true });
-    s.soul('nan', ROW.nan, 6, 6.6, false).soul('ivy', ROW.ivyIn, 7.6, 6.6, true, (q) => q.now('told') || q.ever('told'));
+    s.soul('nan', ROW.nan, 6, 6.6, false).soul('ivy', ROW.ivyIn, 7.6, 6.6, true, (q) => q.now('told'));
     return s.done();
   },
   barn: () => {
@@ -202,7 +202,7 @@ const HAND: Record<string, () => Place> = {
     s.fill('~', 11, 24, 17, 28, 2).prop('jars', 17.6, 16, { scale: 1, solid: [24, 10], look: '> A row of jars, with a flower in each. She has labelled them "SUNDAY", "SUNDAY", "SUNDAY".' });
     s.prop('hay', 31, 21).prop('cart', 30.4, 24.6, { look: LOOKS.cart![0] }).prop('maple', 9.6, 23.4).bit('bush', 19.4, 28.6).prop('oak', 7.6, 6.4).bit('bush', 15.6, 5).prop('fence', 24.5, 30);
     s.p.sails = { x: 26.5 * SQ, y: 21.6 * SQ };
-    s.soul('ivy', ROW.ivy, 13.6, 17, true, (q) => !q.now('told') && !q.ever('told'));
+    s.soul('ivy', ROW.ivy, 13.6, 17, true, (q) => !q.now('told'));
     return s.done();
   },
 

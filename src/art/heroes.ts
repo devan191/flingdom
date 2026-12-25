@@ -426,21 +426,37 @@ function trim(p: Px): Px {
   return new Px(p.w, bottom - top + 1).blit(p, 0, -top);
 }
 
-// --- the evicted lord -----------------------------------------------------
+// --- Lord Gloam ---------------------------------------------------------
 
-export type LordPose = 'idle' | 'blink' | 'talk' | 'point' | 'cheer' | 'sulk' | 'cast';
+export type LordPose = 'idle' | 'blink' | 'talk' | 'point' | 'cheer' | 'sulk' | 'cast' | 'calm' | 'speak' | 'kneel' | 'sit' | 'doze';
 
 export const drawLord = (pose: LordPose): Px => grow(lord(pose));
+/** Up on the seat of a chair: the same picture, with room underneath. */
+export function drawLordSeated(pose: 'sit' | 'doze'): Px {
+  const all = drawLord(pose);
+  return new Px(all.w, all.h + 18).blit(all, 0, 0);
+}
+/** Head and collar, for beside the words. */
+export function drawLordFace(pose: LordPose): Px {
+  const all = lord(pose);
+  const o = new Px(33, 28);
+  const down = pose === 'sulk' ? 3 : pose === 'kneel' || pose === 'sit' || pose === 'doze' ? 7 : 0;
+  for (let y = 0; y < 28; y++) for (let x = 0; x < 33; x++) o.set(x, y, all.get(x, y + down));
+  return o;
+}
 function lord(pose: LordPose): Px {
   const p = new Px(36, 36);
   const skin = [C.lord0, C.lord1, C.lord1, C.lord2, C.lord3];
-  const y = pose === 'sulk' ? 3 : 0;
+  const kneel = pose === 'kneel';
+  const sat = pose === 'sit' || pose === 'doze';
+  const y = kneel || sat ? 7 : pose === 'sulk' ? 3 : 0;
   for (let j = 0; j < 14 - y; j++) {
     const half = 5 + j * 0.5;
     for (let i = -half; i <= half; i++) p.set(16 + i, 20 + y + j, Math.abs(i) > half - 2 ? C.imp1 : i > 1 ? C.imp3 : C.imp2);
   }
-  p.rect(12, 21 + y, 9, 11 - y, C.lord3).rect(13, 22 + y, 7, 3, C.night1).rect(15, 26, 3, 2, C.gold1);
-  p.rect(12, 32, 3, 2, C.ink).rect(18, 32, 3, 2, C.ink);
+  p.rect(12, 21 + y, 9, 11 - y, C.lord3).rect(13, 22 + y, 7, 3, C.night1).rect(15, kneel || sat ? 31 : 26, 3, 2, C.gold1);
+  if (sat) p.rect(12, 33, 3, 3, C.ink).rect(18, 33, 3, 3, C.ink);
+  else if (!kneel) p.rect(12, 32, 3, 2, C.ink).rect(18, 32, 3, 2, C.ink);
   for (let i = 0; i < 6; i++) p.ellipse(10 + i * 2.4, 21 + y + (i % 2), 1.6, 1.4, i % 2 ? C.cream1 : C.cream0);
   p.ball(16, 14 + y, 8, 7.2, skin);
   p.art(3, 11 + y, ['LL...', '.LLL.', '..LLL', '...LL'], { L: C.lord1 });
@@ -448,8 +464,13 @@ function lord(pose: LordPose): Px {
   p.art(5, 1 + y, ['c.....', 'cc....', 'cce...', '.cce..', '.ccee.', '..ceet', '...eet'], KEY);
   p.art(21, 1 + y, ['.....c', '....ce', '...cee', '..cee.', '.ceet.', 'ceet..', 'eet...'], KEY);
   p.art(12, 1 + y, ['y...y...y', 'yy.yyy.yY', 'yyyyyyyYY', 'yryybyyrY', 'YYYYYYYYY'], KEY);
-  if (pose === 'blink' || pose === 'sulk') p.rect(11, 14 + y, 4, 1, C.ink).rect(18, 14 + y, 4, 1, C.ink);
-  else {
+  const hollow = pose === 'calm' || pose === 'speak' || kneel || pose === 'sit';
+  if (pose === 'blink' || pose === 'sulk' || pose === 'doze') p.rect(11, 14 + y, 4, 1, C.ink).rect(18, 14 + y, 4, 1, C.ink);
+  // Nobody at home: heavy lids, level brows, and no teeth.
+  else if (hollow) {
+    p.rect(11, 13 + y, 4, 3, C.gold0).rect(18, 13 + y, 4, 3, C.gold0).rect(13, 13 + y + (kneel ? 1 : 0), 2, kneel ? 2 : 3, C.ink).rect(19, 13 + y + (kneel ? 1 : 0), 2, kneel ? 2 : 3, C.ink).rect(11, 12 + y, 4, 1, C.lord3).rect(18, 12 + y, 4, 1, C.lord3);
+    p.line(10, 10 + y, 13, 9 + y, C.lord3).line(22, 10 + y, 19, 9 + y, C.lord3).rect(11, 17 + y, 3, 1, C.lord2).rect(19, 17 + y, 3, 1, C.lord2);
+  } else {
     const iris = pose === 'cast' ? C.glow : C.gold0;
     p.rect(11, 11 + y, 4, 5, iris).rect(18, 11 + y, 4, 5, iris);
     if (pose === 'cast') p.rect(12, 12, 2, 3, W).rect(19, 12, 2, 3, W);
@@ -458,11 +479,16 @@ function lord(pose: LordPose): Px {
   }
   if (pose === 'cheer' || pose === 'point' || pose === 'cast' || pose === 'talk') p.rect(13, 17, 7, 4, C.ink).rect(14, 17, 1, 1, W).rect(18, 17, 1, 1, W).rect(15, 19, 3, 2, C.imp1);
   else if (pose === 'sulk') p.rect(14, 18 + y, 5, 1, C.ink).set(13, 19 + y, C.ink).set(19, 19 + y, C.ink).set(20, 16 + y, C.glass1).set(20, 17 + y, C.glass2);
+  else if (hollow) { if (pose === 'speak') p.rect(15, 18, 4, 3, C.ink).rect(16, 20, 2, 1, C.imp1); else p.rect(14, 19 + y, 5, 1, C.ink); }
+  else if (pose === 'doze') p.rect(14, 19 + y, 5, 1, C.ink);
   else p.rect(13, 18, 7, 1, C.ink).set(20, 17, C.ink).set(14, 19, W).set(18, 19, W);
   const arm = (x0: number, y0: number, x1: number, y1: number) => {
     p.line(x0, y0, x1, y1, C.lord1).line(x0, y0 + 1, x1, y1 + 1, C.lord2).rect(x1 - 1, y1 - 1, 3, 3, C.lord0);
   };
-  if (pose === 'point') { arm(21, 24, 31, 19); p.rect(32, 18, 3, 1, C.lord0); arm(10, 24, 7, 28); }
+  // Both hands out, and held very still.
+  if (kneel) { arm(21, 29, 30, 31); arm(20, 31, 28, 33); }
+  else if (sat) { arm(22, 29, 26, 31); arm(9, 29, 5, 31); }
+  else if (pose === 'point') { arm(21, 24, 31, 19); p.rect(32, 18, 3, 1, C.lord0); arm(10, 24, 7, 28); }
   else if (pose === 'cheer') { arm(22, 23, 30, 14); arm(9, 23, 3, 17); }
   else if (pose === 'cast') {
     arm(22, 23, 30, 15); arm(10, 24, 7, 28);

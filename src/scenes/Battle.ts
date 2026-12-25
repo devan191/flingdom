@@ -5,7 +5,7 @@ import { ARENA_H, ARENA_W, GRASS, GRAVITY, GROUND_Y, MAX_DRAG, PIVOT, PPM, RELEA
 import type { BattleSetup } from '../run/types';
 import { finishBattle } from '../run/flow';
 import { Battle as Sim, damageStage, launchSpeed, type Ball, type Block, type Entity, type Foe, type Shot, type SimEvent } from '../sim/battle';
-import { ENGINES, FOES, REGIONS, type MonsterKind } from '../sim/defs';
+import { ENGINES, FOES, REGIONS, type MonsterKind, type Unit } from '../sim/defs';
 import { save } from '../store';
 import { Chatter } from './chatter';
 import { DEPTH, Fx, text } from './fx';
@@ -90,6 +90,7 @@ export class Battle extends Phaser.Scene {
     this.voids = [];
     this.backs = [];
     this.trail = [];
+    this.missing = '';
     this.selected = this.acc = this.freeze = this.slowFor = this.clock = this.travel = this.slide = this.glee = 0;
     this.leaving = [];
     this.killsThisThrow = this.breaksThisThrow = 0;
@@ -232,7 +233,7 @@ export class Battle extends Phaser.Scene {
   }
 
   select(i: number): void {
-    if (this.moving || this.stage.busy || this.queued || i === this.selected || i >= this.sim.ammo.length) return;
+    if (this.moving || this.stage.busy || this.queued || i === this.selected || i >= this.sim.ammo.length || this.out(i)) return;
     this.selected = i;
     audio.click();
     this.hud.refreshCards();
@@ -266,7 +267,8 @@ export class Battle extends Phaser.Scene {
     // Abilities also emit events between steps, so always drain.
     for (const e of this.sim.drainEvents()) this.react(e);
 
-    if (this.queued && this.sim.canThrow && !this.stage.busy) this.fire(this.queued);
+    this.returning();
+    if (this.queued && this.sim.canThrow && !this.stage.busy && !this.out(this.selected)) this.fire(this.queued);
     this.aim = this.over ? null : this.drag ? this.lastAim : this.queued ?? (this.keyAim ? this.lastAim : null);
     this.stage.wind(this.aim ? this.aim.power : null, this.aim?.angle);
     this.stage.update(real);
@@ -312,7 +314,23 @@ export class Battle extends Phaser.Scene {
     });
   }
   private reload(): void {
-    this.stage.load(this.sim.ammo[this.selected] ?? null);
+    if (this.sim.shared && this.out(this.selected)) this.selected = Math.max(0, this.sim.ammo.findIndex((_, i) => !this.out(i)));
+    this.stage.load(this.out(this.selected) ? null : this.sim.ammo[this.selected] ?? null);
+    this.hud.refreshCards();
+  }
+  /** Whether somebody is still lying about in the rubble. */
+  out(i: number): boolean {
+    const u = this.sim.ammo[i] as Unit | undefined;
+    return !!u && this.sim.away(u.kind);
+  }
+  private missing = '';
+  /** When there are only a few friends, everybody comes back for another go. */
+  private returning(): void {
+    if (!this.sim.shared || this.over) return;
+    const now = this.sim.ammo.map((_, i) => (this.out(i) ? 1 : 0)).join('');
+    if (now === this.missing) return;
+    this.missing = now;
+    if (!this.stage.busy) this.reload();
   }
 
   private leadShot(): Shot | undefined {
@@ -790,7 +808,7 @@ export class Battle extends Phaser.Scene {
         this.keyAim = false;
         audio.crown(2);
         this.stage.pose('cheer', 2400);
-        this.hud.shout(e.left > 1 ? `STRONGHOLD DOWN! ${e.left} MORE BEHIND IT` : 'Stronghold down! One more behind it', C.gold1);
+        this.hud.shout(e.left > 1 ? `IT IS DOWN! ${e.left} MORE BEHIND IT` : 'It is down! One more behind it', C.gold1);
         break;
       case 'advance':
         this.setOff();
@@ -891,7 +909,7 @@ export class Battle extends Phaser.Scene {
     this.freeze = Math.max(this.freeze, boss ? 0.25 : e.last ? 0.12 : 0.04);
     this.fx.puff(e.x, e.y, boss ? 3 : 1.6);
     this.fx.ring(e.x, e.y, boss ? 140 : 32, C.cream0);
-    // The hero is not harmed, merely launched out of the lease.
+    // The hero is not harmed, merely launched out of the building.
     const s = this.add.image(e.x, e.y, `${e.kind}-panic`).setDepth(DEPTH.fx + 2);
     this.tweens.add({ targets: s, x: e.x + 60 + e.vx * 8, angle: 720, duration: 1400 });
     this.tweens.chain({ targets: s, onComplete: () => s.destroy(), tweens: [
@@ -900,7 +918,7 @@ export class Battle extends Phaser.Scene {
     ] });
     if (e.last) this.slowFor = boss ? 1.8 : 1.1;
     else if (!boss) this.stage.pose('cheer', 1100);
-    this.chatter.evicted(e);
+    this.chatter.out(e);
   }
   private onThrowDone(): void {
     if (this.over || this.moving) return;
@@ -932,12 +950,13 @@ export class Battle extends Phaser.Scene {
     if (won) audio.win();
     else audio.lose();
     const { sim } = this;
-    this.time.delayedCall(won ? 1600 : 1000, () => {
-      this.hud.results(won, () => finishBattle(this, {
-        won, hearts: Math.max(0, sim.hearts), gold: sim.gold, waves: sim.wave, throws: sim.throwsUsed,
-        bestChain: sim.bestChain, blocks: sim.broken, kills: sim.kills, handFlings: sim.handFlings,
-      }));
+    const done = () => finishBattle(this, {
+      won, hearts: Math.max(0, sim.hearts), gold: sim.gold, waves: sim.wave, throws: sim.throwsUsed,
+      bestChain: sim.bestChain, blocks: sim.broken, kills: sim.kills, handFlings: sim.handFlings,
     });
+    // The story simply goes on, once the dust has had a moment to settle.
+    if (this.setup.story) this.time.delayedCall(won ? 2400 : 1500, () => { this.hud.leave(won ? 900 : 1500); this.cameras.main.fadeOut(won ? 900 : 1500, 26, 16, 38).once('camerafadeoutcomplete', done); });
+    else this.time.delayedCall(won ? 1600 : 1000, () => this.hud.results(won, done));
   }
   get title(): string {
     return this.sim.blueprint.name;

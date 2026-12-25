@@ -20,6 +20,10 @@ export interface BattleOptions {
   /** More strongholds standing behind the first, attacked one after another. */
   further?: Blueprint[];
   roster: Unit[];
+  /** Throws in a wave, shared out however you like between the roster. Without it, everybody goes once. */
+  throws?: number;
+  /** How much more a boss can take than usual. With throws to spare, he needs it. */
+  stout?: number;
   mods?: Mods;
   engine?: EngineKind;
   hearts?: number; maxHearts?: number;
@@ -49,9 +53,12 @@ export class Battle {
   readonly stages: number;
   /** Seconds until the next stronghold comes into view, or null. */
   advanceIn: number | null = null;
-  /** Monsters still to throw this wave. */
+  /** Monsters still to throw this wave. With shared throws that is everybody, for as long as there are throws left. */
   ammo: Unit[];
   readonly roster: Unit[];
+  readonly shared: number;
+  private spare = 0;
+  private readonly stout: number;
   vortexes: Vortex[] = [];
   tunnels: Tunnel[] = [];
 
@@ -107,6 +114,8 @@ export class Battle {
     this.difficulty = o.difficulty ?? 1;
     this.rng = makeRng(o.seed ?? 1);
     this.roster = o.roster.map((u) => ({ ...u }));
+    this.shared = this.spare = o.throws ?? 0;
+    this.stout = o.stout ?? 1;
     this.ammo = o.roster.map((u) => ({ ...u }));
     this.hearts = o.hearts ?? 5;
     this.maxHearts = o.maxHearts ?? Math.max(5, this.hearts);
@@ -218,14 +227,29 @@ export class Battle {
 
   // --- throwing -----------------------------------------------------------
 
+  get throwsLeft(): number { return this.shared ? this.spare : this.ammo.length; }
+  get throwsMax(): number { return this.shared || this.roster.length; }
+  /** Still out there somewhere. Nobody can be thrown again before they are back. */
+  away(kind: MonsterKind): boolean {
+    if (!this.shared) return false;
+    if (this.tunnels.length && kind === 'mole') return true;
+    for (const s of this.shots.values()) if (s.kind === kind && !s.mini) return true;
+    return false;
+  }
+  private refill(): void {
+    this.ammo = this.roster.map((u) => ({ ...u }));
+    this.spare = this.shared;
+  }
+
   /** angle in radians with 0 = right and negative = up; power 0..1 */
   throwMonster(slot: number, angle: number, power: number): boolean {
-    if (!this.canThrow || slot < 0 || slot >= this.ammo.length) return false;
+    if (!this.canThrow || slot < 0 || slot >= this.ammo.length || this.away(this.ammo[slot].kind)) return false;
     // Throwing in a hurry does not let you skip the heroes' answer to the last one.
     if (this.heroTurnDue) this.heroTurn();
-    const first = this.ammo.length === this.roster.length;
-    const [unit] = this.ammo.splice(slot, 1);
-    const last = this.ammo.length === 0;
+    const first = this.throwsLeft === this.throwsMax;
+    const [unit] = this.shared ? [this.ammo[slot]] : this.ammo.splice(slot, 1);
+    if (this.shared && --this.spare === 0) this.ammo = [];
+    const last = this.throwsLeft === 0;
     const engine = ENGINES[this.engine];
     const boost = engine.power * (first ? this.mods.firstThrow : 1) * (last ? this.mods.lastThrow : 1);
     const speed = launchSpeed(power, this.mods.launch * engine.speed);
@@ -859,7 +883,12 @@ export class Battle {
     if (f.kind === 'alchemist') this.uncork((['blast', 'fire', 'frost', 'zap'] as const)[Math.floor(this.rng() * 4)], at);
     this.gainDread(9);
     if (this.mods.killBlast) this.explode(at.x, at.y, KEG_BLAST, 0.85, this.mods.killBlast);
-    if (this.mods.killRefund && this.ammo.length < this.roster.length && this.rng() < this.mods.killRefund) {
+    if (this.shared && this.mods.killRefund && this.spare < this.shared && this.rng() < this.mods.killRefund) {
+      const { spare } = this;
+      if (!this.ammo.length) this.refill();
+      this.spare = spare + 1;
+      this.emit({ t: 'refund', kind: this.ammo[0].kind, ...at });
+    } else if (!this.shared && this.mods.killRefund && this.ammo.length < this.roster.length && this.rng() < this.mods.killRefund) {
       const spent = [...this.roster];
       for (const u of this.ammo) spent.splice(spent.findIndex((x) => x.kind === u.kind && x.level === u.level), 1);
       const back = spent[Math.floor(this.rng() * spent.length)];
@@ -1253,7 +1282,7 @@ export class Battle {
     } else this.loseHeart();
     if ((this.outcome as Outcome) !== 'playing') return;
     this.wave++;
-    this.ammo = this.roster.map((u) => ({ ...u }));
+    this.refill();
     this.emit({ t: 'wave', n: this.wave });
   }
   private advance(): void {
@@ -1264,7 +1293,7 @@ export class Battle {
     this.pendingEchoes = [];
     this.stage++;
     this.turns = 0;
-    this.ammo = this.roster.map((u) => ({ ...u }));
+    this.refill();
     this.raise(this.queue.shift()!);
     this.emit({ t: 'advance', stage: this.stage });
   }
@@ -1314,7 +1343,7 @@ export class Battle {
     const body = this.world.createBody({ type: 'dynamic', position: new Vec2(m(x), m(y)), angularDamping: 2 });
     body.createFixture({ shape: new Box(m(def.w / 2), m(def.h / 2)), density: def.boss ? 0.42 : 0.55, friction: 0.8, restitution: 0.05 });
     // The walls give way more easily than they used to, so the people behind them have to be made of more.
-    const hp = def.hp * (1 + (this.difficulty - 1) * WRECK.grit);
+    const hp = def.hp * (1 + (this.difficulty - 1) * WRECK.grit) * (def.boss ? this.stout : 1);
     const foe: Foe = {
       type: 'foe', ...this.blank(body), kind, w: def.w, h: def.h, hp, maxHp: hp, shield: false,
       charge: kind === 'bombardier' ? 2 + (this.nextId % 2) : kind === 'captain' ? 2 : 3, phase: 0, dazed: false,

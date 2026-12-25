@@ -14,6 +14,12 @@ export interface BattleSetup {
   difficulty: number; // 1 = first battle, grows ~0.12 per floor
   kind: 'battle' | 'elite' | 'boss';
   roster: Unit[];
+  /** Throws in a wave, shared between everybody. Without it, each goes once. */
+  throws?: number;
+  /** How much more a boss can take than usual. */
+  stout?: number;
+  /** Part of the story: it ends by going back to it, not with a list of numbers. */
+  story?: boolean;
   engine: EngineKind;
   mods: Mods;
   relics: string[];

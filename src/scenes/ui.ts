@@ -377,8 +377,8 @@ export class RosterBar {
     const s = this.m.scene;
     const { roster } = run();
     const size = 54;
-    this.bits.push(label(s, 16, this.y + 8, 'YOUR', 2, C.cream2), label(s, 16, this.y + 30, 'MONSTERS', 2, C.cream2));
-    for (let i = 0; i < ROSTER_MAX; i++) {
+    this.bits.push(label(s, 16, this.y + 8, 'YOUR', 2, C.cream2), label(s, 16, this.y + 30, run().mode === 'story' ? 'FRIENDS' : 'MONSTERS', 2, C.cream2));
+    for (let i = 0; i < (run().mode === 'story' ? roster.length : ROSTER_MAX); i++) {
       const x = 128 + i * (size + 6);
       const u = roster[i];
       if (!u) {
@@ -510,6 +510,10 @@ let showing = false;
 export function toast(s: Phaser.Scene, title: string, body: string, icon = 'icon-trophy'): void {
   queue.push({ title, body, icon });
   if (!leaving.has(s)) flushToasts(s);
+}
+/** The same, but for whichever screen comes next. */
+export function tell(_s: Phaser.Scene, title: string, body: string, icon: string): void {
+  queue.push({ title: title.toUpperCase(), body, icon });
 }
 export function toastAchievements(s: Phaser.Scene, list: Achievement[], now = true): void {
   for (const a of list) queue.push({ title: a.name, body: `${a.text}. +2 DEEDS`, icon: 'medal' });

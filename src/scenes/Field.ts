@@ -7,25 +7,26 @@ import { audio } from '../audio/audio';
 import { VIEW_H, VIEW_W } from '../config';
 import { preview, route, visit } from '../run/flow';
 import { openEvent } from '../run/events';
+import { joins, signOf } from '../run/story';
 import { autosave, choices, enterNode, hash, here, leaveNode, type RunState } from '../run/state';
 import { proper } from '../run/wrap';
 import { save } from '../store';
 import { deal, hear, metOn } from '../story/deal';
-import { CAMPSITE, ELITES, EVICTED, FOLK, GUARDS, PEDDLER, REMATCH, STRANGER, TREASURE, type Folk } from '../story/folk';
+import { CAMPSITE, ELITES, FIZZ, FOLK, FREED, GUARDS, PEDDLER, REMATCH, TREASURE, WAKE, type Folk } from '../story/folk';
 import { parse, type Step } from '../story/parse';
 import { ARRIVE, SEE, type Quest } from '../story/row';
 import { CAST } from '../story/script';
-import { feelings, pendingScene, ruinScene } from '../story/when';
+import { pendingScene, ruinScene } from '../story/when';
 import { arrival, beyond, Ground, makePlace, ROW_ENDS, type Exit, type P, type Place, type Prop, type Side, type Soul, type Stop, type Way } from '../world/places';
 import { sizeOf, type Room } from '../world/rooms';
 import { Coach } from './coach';
 import { DUSK, reducedMotion } from './fx';
 import { ensureScenery, faceTexture, glow, groundTexture, portalTexture } from './textures';
-import { box, centred, go, label, pic } from './ui';
-import { DEEP, GAP, ROAD, ROAD_NOTE, TRAIL, World, type Actor, type Target } from './World';
+import { box, centred, go, label } from './ui';
+import { DEEP, GAP, ROAD, TRAIL, World, type Actor, type Target } from './World';
 
 const CLOSED = [
-  '> The road behind you has been closed. A notice says that regret is two gold.',
+  '> There is nothing back that way that needs you yet.',
   '> The snow has already filled in the way that you came.',
   '> Somebody has stacked crates across the way back. "NO RETURNS," they say.',
   '> The hedge has been grown across the path. It must have taken years, or a wizard.',
@@ -98,7 +99,9 @@ export class Field extends World {
   protected override pointed(p: Phaser.Input.Pointer): P { return { x: p.x - VIEW_W / 2 + this.eye.x, y: p.y - VIEW_H / 2 + this.eye.y }; }
   private at(p: P): P { return { x: p.x, y: p.y / DEEP }; }
   private get feet(): P { return { x: this.lord.x, y: this.fy(this.lord.y) }; }
-  protected override barTitle(r: RunState): string { return r.path.length || r.region ? super.barTitle(r) : this.place_.name; }
+  protected override barTitle(r: RunState): string { return r.mode === 'story' ? this.called : r.path.length || r.region ? super.barTitle(r) : this.place_.name; }
+  /** What this place is called, by the people who live near it. */
+  private get called(): string { return this.node !== null && this.r!.mode === 'story' ? signOf(this.node) : this.place_.name; }
 
   // --- building it ----------------------------------------------------------------
 
@@ -128,16 +131,25 @@ export class Field extends World {
     }
     for (const q of p.props) this.prop(q, dim);
   }
-  private shine(x: number, y: number, w: number, h: number, a: number, depth: number): void {
+  private shine(x: number, y: number, w: number, h: number, a: number, depth: number): Phaser.GameObjects.Image {
     const light = this.put(glow(this, x, y, w, h, num(C.gold1), a), depth);
     if (!reducedMotion()) this.tweens.add({ targets: light, alpha: a * 0.78, duration: 900 + Math.random() * 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    return light;
+  }
+  /** Puts out the last lantern. */
+  private douse = (): void => {};
+  protected override direct(verb: string, args: string[], find: (id: string) => Actor | undefined): Promise<void> | undefined {
+    if (verb === 'clear' && args[0] === 'lamp') return void this.douse();
+    return super.direct(verb, args, find);
   }
   private prop(q: Prop, dim: number = DUSK.near): Phaser.GameObjects.Sprite {
-    const s = this.place({ k: q.k, x: q.x, y: q.y / DEEP, scale: q.scale, flip: q.flip }).setDepth(q.flat ? -9.5e3 : q.y).setTint(dim);
-    if (q.glow) {
+    const his = q.look === SEE.orchard;
+    const s = this.place({ k: his && this.found ? 'outlantern' : q.k, x: q.x, y: q.y / DEEP, scale: q.scale, flip: q.flip }).setDepth(q.flat ? -9.5e3 : q.y).setTint(dim);
+    if (q.glow && !(his && this.found)) {
       const top = q.y - sizeOf(q.k).h * q.scale * (q.k === 'booth' ? 0.42 : 0.72);
-      this.shine(q.x + (q.k === 'lantern' ? 14 : 0), top, 130, 120, 0.5, q.y + 1);
-      this.shine(q.x, q.y, 260, 130, 0.26, -1e4);
+      const near = this.shine(q.x + (q.k === 'lantern' ? 14 : 0), top, 130, 120, 0.5, q.y + 1);
+      const far = this.shine(q.x, q.y, 260, 130, 0.26, -1e4);
+      if (his) this.douse = () => { near.setVisible(false); far.setVisible(false); s.setTexture(ensureScenery(this, 'outlantern').key); };
     }
     return s;
   }
@@ -146,7 +158,7 @@ export class Field extends World {
 
   private quest(): Quest {
     const r = this.r!;
-    return { now: (k) => `q/${k}` in r.dealt, ever: (k) => save.story.includes(`q/${k}`) && !(`new/${k}` in r.dealt) };
+    return { now: (k) => `q/${k}` in r.dealt };
   }
   protected override muster(): void {
     super.muster();
@@ -157,7 +169,7 @@ export class Field extends World {
     this.souls();
   }
   private souls(): void {
-    if (this.r!.mode === 'daily') return;
+    if (this.r!.mode !== 'story') return;
     const q = this.quest();
     for (const s of this.place_.souls) {
       const id = `soul-${s.id}`;
@@ -208,20 +220,21 @@ export class Field extends World {
         if (n.kind === 'treasure') this.put(this.add.sprite(p.goal.x, p.goal.y, 'keep-chest').setOrigin(0.5, 1).setScale(2), p.goal.y);
       }
       if (p.id === 'way' && n.kind === 'rest') this.fire(p.goal.x + 70, (p.goal.y + 6) / DEEP);
-      if (p.id === 'yard') this.evicted();
+      if (p.id === 'yard') this.freed();
     }
     this.signs();
     if (p.id === 'way' || p.id === 'gate') this.wayfarer(p.seats[0]);
   }
-  /** Those who used to live here, with their bags. */
-  private evicted(): void {
+  /** Whoever was living on the inside of those walls, sitting among what is left of them. */
+  private freed(): void {
     const r = this.r!;
-    const lines = [...EVICTED.any, ...EVICTED[r.region as 0 | 1 | 2 | 3]];
+    if (r.mode !== 'story') return;
     const foes = [...new Set(preview({ ...r, phase: 'node' }).blueprint.foes.map((f) => f.kind))].filter((k) => !FOES[k].boss).slice(0, 2);
     foes.forEach((key, i) => {
       const seat = this.place_.seats[i];
-      const text = deal(r, 'evicted', `${this.node}/${i}`, lines, (t) => t)!;
-      this.join({ id: `out${i}`, key, name: 'Somebody with no roof', pitch: 260 + i * 90, talk: text, ...this.at(seat), left: i > 0 });
+      const text = deal(r, 'freed', `${this.node}/${i}`, FREED, (t) => t, false);
+      if (!text) return;
+      this.join({ id: `out${i}`, key, name: 'Somebody from inside', pitch: 260 + i * 90, talk: text, ...this.at(seat), left: i > 0 });
       this.prop({ k: 'luggage', x: seat.x + (i ? 48 : -48), y: seat.y + 2, scale: 1 });
     });
     const id = ruinScene(r, save.story);
@@ -235,17 +248,15 @@ export class Field extends World {
   /** Somebody by the road, if there is anybody left you have not met. */
   private wayfarer(p: P | undefined): void {
     const r = this.r!;
-    if (r.mode === 'daily' || !p) return;
-    const n = feelings(save.story);
-    const list = FOLK[r.region].filter((f) => (f.needs ?? 0) <= n && n <= (f.until ?? 9));
-    const f = deal<Folk>(r, 'folk', `${this.node ?? 'start'}`, list, (t) => t.name + t.text, false);
+    if (r.mode !== 'story' || !p) return;
+    const f = deal<Folk>(r, 'folk', `${this.node ?? 'start'}`, FOLK, (t) => t.name + t.text, false);
     if (f) this.join({ id: 'folk', key: f.key, name: f.name, pitch: f.pitch, talk: f.text, ...this.at(p), left: true }).again = f.again;
   }
   private guard(kind: string, p: P): void {
     const r = this.r!;
     const kinds = this.setup!.blueprint.foes.map((f) => f.kind);
     const key: FoeKind = kind === 'boss' ? REGIONS[r.region].boss : kinds.find((k) => !FOES[k].boss && k !== 'goose') ?? kinds[0];
-    // The landlords do not stand at their own gates.
+    // The lords do not stand at their own gates.
     if (kind === 'boss') return;
     this.join({ id: 'goal', key, name: `A ${FOES[key].name.toLowerCase()} on guard`.replace(/^A (?=[aeio])/, 'An '), pitch: 200 + (hash(r.seed, this.node ?? 0) % 220), ...this.at(p), left: true });
   }
@@ -261,17 +272,14 @@ export class Field extends World {
       const at = e.side === 'e' ? { x: b.x - 126, y: b.y - 78 } : e.side === 'n' ? { x: b.x + 100, y: b.y + 140 } : { x: b.x + 100, y: b.y - 92 };
       const { key } = ensureScenery(this, 'sign');
       this.put(this.add.sprite(at.x, at.y, key).setOrigin(0.5, 1).setScale(2).setTint(DUSK.near), at.y);
-      const icon = this.put(pic(this, at.x - 4, at.y - 68, `node-${kind}`, 42), at.y + 1);
       const board = this.add.graphics();
-      const t = label(this, 0, 0, `${ROAD[kind]}\n${ROAD_NOTE[kind]}`, 2, C.gold0);
+      const t = label(this, 0, 0, r.mode === 'story' ? signOf(id) : ROAD[kind], 2, C.gold0);
       const w = t.width + 24;
-      box(board, 0, 0, w, 58, { edge: C.gold1 });
+      box(board, 0, 0, w, 36, { edge: C.wood1 });
       t.setPosition(12, 9);
       const x = Math.max(8, Math.min(this.ground.w - w - 8, at.x - w / 2));
-      const card = this.put(this.add.container(x, at.y - 156, [board, t]).setVisible(false), 2e5);
-      const rest = icon.scale;
-      if (!reducedMotion()) this.tweens.add({ targets: icon, y: icon.y - 6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-      this.cards.push({ at, show: (on) => { card.setVisible(on); icon.setScale(on ? rest * 1.25 : rest); } });
+      const card = this.put(this.add.container(x, at.y - 122, [board, t]).setVisible(false), 2e5);
+      this.cards.push({ at, show: (on) => void card.setVisible(on) });
     }
   }
 
@@ -285,8 +293,46 @@ export class Field extends World {
     this.business();
     this.greet();
     if (this.place_.id === 'road' && !save.story.includes('q/walked')) { this.note('walked', true); this.coach = new Coach(this, ['walk', 'talk', 'door']); }
+    if (r.fell) return void this.wake();
     autosave();
-    if (this.place_.first && r.mode !== 'daily' && !save.story.includes(`q/first-${this.place_.first}`)) void this.first();
+    if (this.place_.id === 'yard' && r.mode === 'story' && !this.found) return void this.latecomer();
+    if (this.place_.first && r.mode === 'story' && !save.story.includes(`q/first-${this.place_.first}`)) void this.first();
+  }
+  // --- somebody small, in the last lantern --------------------------------------------------
+
+  private get found(): boolean { return save.story.includes('q/with-fizz'); }
+  private async lantern_(): Promise<void> {
+    if (this.busy || this.leaving) return;
+    await this.act(parse(FIZZ.found), 'gloam');
+    this.fetch();
+    // The lamp is out now, so the orchard is a different picture.
+    this.keepPlace();
+    this.change();
+  }
+  /** You went right past him, so he had to run. */
+  private async latecomer(): Promise<void> {
+    await this.act(parse(FIZZ.late), 'gloam');
+    this.fetch();
+    const a = this.actors.get('fizz');
+    if (a && !this.party.includes(a)) this.party.push(a);
+    this.free();
+  }
+  private fetch(): void {
+    this.note('with-fizz', true);
+    joins(this.r!, 'fizz');
+    autosave();
+  }
+  /** It did not come down. Nobody makes a fuss about it. */
+  private async wake(): Promise<void> {
+    const r = this.r!;
+    r.fell = false;
+    const text = WAKE.find((t) => !metOn(r, t));
+    if (text) {
+      hear(r, text);
+      await this.act(parse(text), 'gloam');
+    }
+    this.free();
+    autosave();
   }
   private async first(): Promise<void> {
     this.note(`first-${this.place_.first}`, true);
@@ -480,7 +526,12 @@ export class Field extends World {
     if (this.goalOpen && p.goal) out.push({ x: p.goal.x, y: (p.goal.y + 10) / DEEP, reach: 100, rank: 4, top: p.goal.y - 100, act: () => void this.arriveAt() });
     for (const d of p.doors) out.push({ x: d.x, y: d.y / DEEP, reach: 46, rank: 2, top: d.y - 104, act: () => this.through(d.to, true) });
     for (const l of p.looks) out.push({ x: l.x, y: l.y / DEEP, reach: l.reach, rank: 1, top: l.top, act: () => void this.read(l.x, l.text) });
-    for (const q of p.props) if (q.look) { const s = sizeOf(q.k); out.push({ x: q.x, y: (q.y + 6) / DEEP, reach: s.w * q.scale * 0.5 + 24, rank: 1, top: q.y - s.h * q.scale, act: () => void this.read(q.x, q.look!) }); }
+    for (const q of p.props) if (q.look) {
+      const s = sizeOf(q.k);
+      const lamp = q.look === SEE.orchard && this.r!.mode === 'story';
+      const act = () => void (lamp && !this.found ? this.lantern_() : this.read(q.x, lamp ? FIZZ.after : q.look!));
+      out.push({ x: q.x, y: (q.y + 6) / DEEP, reach: s.w * q.scale * 0.5 + 24, rank: 1, top: q.y - s.h * q.scale, act });
+    }
     return out;
   }
   private async read(x: number, text: string): Promise<void> {
@@ -515,34 +566,43 @@ export class Field extends World {
     const r = this.r!;
     if (!this.goalOpen || this.busy || this.leaving || this.node === null) return;
     const { kind } = r.map[this.node];
-    const say = async (pack: string, list: readonly string[]) => { const t = deal(r, pack, String(this.node), list, (x) => x)!; hear(r, t); await this.act(parse(t), 'goal'); };
+    // The next thing they have to say, and nothing at all once it has all been said.
+    const say = async (list: readonly string[], shuffle = false) => {
+      const left = list.filter((t) => !metOn(r, t));
+      const t = left[shuffle ? hash(r.seed, 'say', this.node!, r.stats.battles) % left.length : 0];
+      if (!t) return;
+      hear(r, t);
+      await this.act(parse(t), 'goal');
+    };
     if (isFort(kind)) {
+      r.before = { ...this.spot(r), by: 'in', x: undefined, y: undefined };
       this.keepPlace();
       if (!this.settle(this.node)) return;
       r.at = { key: keyOf(r), room: `gate@${this.node}/${this.spotBy()}`, by: 'in', home: `gate@${this.node}/e` };
       if (pendingScene(r, save.story)) { this.leaving = true; r.at = undefined; return route(this); }
       const g = this.actors.get('goal');
       if (g) { this.showEmote(g, 'alarm'); audio.hero('gasp', g.pitch); }
-      if (kind === 'boss') { this.landlord(); await this.act(parse(REMATCH[r.region]), 'goal'); } else if (kind === 'elite') await say('elite', ELITES);
-      else await say('guard', GUARDS[r.region]);
+      if (r.mode === 'story') {
+        if (kind === 'boss') { this.lordOfIt(); await say(REMATCH); } else if (kind === 'elite') await say(ELITES);
+        else await say(GUARDS, true);
+      }
       r.at = undefined;
       return this.battle();
     }
-    if (r.mode !== 'daily' && !r.shop && !(kind === 'event' && r.phase !== 'node')) {
-      if (kind === 'shop') await say('moss', PEDDLER);
-      if (kind === 'rest') await say('camp', CAMPSITE);
-      if (kind === 'treasure') await say('case', TREASURE);
-      if (kind === 'event') await say('odd', STRANGER);
+    if (r.mode === 'story' && !r.shop) {
+      if (kind === 'shop') await say(PEDDLER);
+      if (kind === 'rest') await say(CAMPSITE);
+      if (kind === 'treasure') await say(TREASURE);
     }
     this.keepPlace();
     this.leaving = true;
     visit(this);
   }
   private spotBy(): string { return /\/(\w)$/.exec(this.r!.at?.room ?? '')?.[1] ?? 'e'; }
-  private landlord(): void {
+  private lordOfIt(): void {
     const r = this.r!;
     const p = this.place_.goal!;
-    this.join({ id: 'goal', key: REGIONS[r.region].boss, name: CAST[(['reginald', 'appraiser', 'escrow', 'aldous'] as const)[r.region]].name, pitch: 200, ...this.at(p), left: true });
+    this.join({ id: 'goal', key: REGIONS[r.region].boss, name: CAST.reginald.name, pitch: CAST.reginald.pitch, ...this.at(p), left: true });
   }
 
   /** Development only: strides on, stopping now and then to look at something. */

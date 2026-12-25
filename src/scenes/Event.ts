@@ -65,7 +65,7 @@ export class Rest extends Phaser.Scene {
     new TopBar(m);
     new RosterBar(m, 478);
     centred(this, VIEW_W / 2, 62, 'CAMPFIRE', 4, C.gold1);
-    centred(this, VIEW_W / 2, 108, 'The landlord is close. One good thing before morning.', 2, C.cream1);
+    centred(this, VIEW_W / 2, 108, 'It is not far now. One good thing before morning.', 2, C.cream1);
     r.roster.slice(0, 6).forEach((u, i) => {
       const p = pic(this, VIEW_W / 2 + (i % 2 ? 1 : -1) * (78 + Math.floor(i / 2) * 62), 186, u.level === 3 ? `${u.kind}3-idle` : `${u.kind}-idle`, 48);
       this.tweens.add({ targets: p, y: 182, duration: 520, yoyo: true, repeat: -1, delay: i * 110 });

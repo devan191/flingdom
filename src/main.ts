@@ -39,7 +39,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [Title, Opening, World, Field, Battle, Hud, Reward, Shop, Event, Rest, Summary, Camp, Codex, Settings, Help],
 });
-game.canvas?.setAttribute('aria-label', 'Grame, the game');
+game.canvas?.setAttribute('aria-label', 'The Knock, the game');
 
 // Handles for poking at the game from the console while developing.
 if (import.meta.env.DEV) void import('./dev').then(({ devTools }) => Object.assign(window, { game, save, dev: devTools(game) }));

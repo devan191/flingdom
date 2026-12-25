@@ -1,12 +1,13 @@
 /** Moves between scenes according to the state of the run. */
 import type Phaser from 'phaser';
 import { makeSiege } from '../levels/index';
-import { go, toastAchievements } from '../scenes/ui';
+import { go, tell, toastAchievements } from '../scenes/ui';
 import { pendingScene } from '../story/when';
 import { markSeen, persist, save } from '../store';
 import { applyBattle, checkAchievements, openPending } from './progress';
 import { battleSetup } from './setup';
-import { autosave, here, newRun, run, setRun, type NewRun, type RunState } from './state';
+import { lost, opened, won, type News } from './story';
+import { autosave, heal, here, leaveNode, newRun, run, setRun, type NewRun, type RunState } from './state';
 import type { BattleResult } from './types';
 
 /** A seed from the address bar, e.g. ?seed=1234 or ?seed=grumpy, to share a run. */
@@ -28,6 +29,7 @@ export function route(scene: Phaser.Scene): void {
   const spot = `${r.loop}/${r.region}/${r.path.length}/${r.phase}`;
   const id = r.told === spot ? null : pendingScene(r, save.story);
   if (id) r.told = spot;
+  if (id?.startsWith('fire')) r.fell = false;
   autosave();
   if (id) return go(scene, 'world', { scene: id });
   if (r.phase === 'won' || r.phase === 'lost') return go(scene, 'summary');
@@ -39,6 +41,9 @@ export function route(scene: Phaser.Scene): void {
 export function visit(scene: Phaser.Scene): void {
   const r = run();
   const kind = here(r)!.kind;
+  const story = r.mode === 'story';
+  if (story && kind === 'treasure') { news(scene, opened(r)); return route(scene); }
+  if (story && kind === 'rest') { heal(r, r.maxHearts); leaveNode(r); return route(scene); }
   if (kind === 'treasure') { openPending(r, null); autosave(); return go(scene, 'reward'); }
   if (kind === 'shop' || kind === 'event' || kind === 'rest') return go(scene, kind);
   fight(scene);
@@ -57,14 +62,20 @@ export function fight(scene: Phaser.Scene): void {
 /** What you would be up against, without starting anything. */
 export const preview = (r: RunState) => battleSetup(r, makeSiege);
 
+const news = (scene: Phaser.Scene, list: News[]) => list.forEach((n) => tell(scene, n.title, n.body, n.icon));
+
 /** The battle scene calls this once, when its closing moments are over. */
 export function finishBattle(scene: Phaser.Scene, result: BattleResult): void {
   const r = run();
   if (r.phase !== 'node') return route(scene);
   save.taught = true;
+  if (r.mode === 'story' && !result.won) {
+    lost(r);
+    return route(scene);
+  }
   const { blueprint, further } = battleSetup(r, makeSiege);
   for (const { id } of [blueprint, ...further]) if (!r.seenPlaces.includes(id)) r.seenPlaces.push(id);
-  applyBattle(r, result);
+  if (r.mode === 'story') { applyBattle(r, result); news(scene, won(r, result)); } else applyBattle(r, result);
   toastAchievements(scene, checkAchievements(r, result), false);
   route(scene);
 }

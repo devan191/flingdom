@@ -66,10 +66,10 @@ export const EVENTS: GameEvent[] = [
       { label: 'SWIM', hint: 'Free, but damp', act: (r, g) => { if (g() < 0.5) { r.gold += 90; return { text: 'You find 90 gold on the riverbed. People throw coins at this troll?' }; } return { text: 'You arrive wet, cold and with your principles intact.' }; } },
     ] },
   { id: 'inspector', title: 'HEALTH AND SAFETY', art: 'bailiff-idle',
-    text: 'An inspector waves a clipboard at your catapult. "Where are the seatbelts?"',
+    text: 'An inspector waves a clipboard at your monsters. "Where are the seatbelts?"',
     options: [
       { label: 'BRIBE THE INSPECTOR', hint: 'Lose 120 gold, gain a relic', ...gold(120), act: (r, g) => { pay(r, 120); return { text: `The clipboard closes. A "confiscated item" changes hands: ${giveRelic(r, g)}.` }; } },
-      { label: 'DEMONSTRATE THE CATAPULT', hint: 'Elite battle, elite reward', act: () => ({ text: 'The inspector lands on a nearby fortress. Its owners are furious.', fight: true }) },
+      { label: 'GIVE A DEMONSTRATION', hint: 'Elite battle, elite reward', act: () => ({ text: 'The inspector lands on a nearby fortress. Its owners are furious.', fight: true }) },
       { label: 'FILL IN THE FORMS', hint: 'Nothing happens. Slowly.', act: () => ({ text: 'Forty pages later you are a certified projectile operator.' }) },
     ] },
   { id: 'well', title: 'THE WISHING WELL', art: 'coin-0',
@@ -186,7 +186,7 @@ export const EVENTS: GameEvent[] = [
         }
         return { text: n ? `Zap! ${n} of your monsters crackle with new power.` : 'Zap! Everyone is fine. Your crown is not.' };
       } },
-      { label: 'WAIT IT OUT', hint: 'Heal 1 heart', act: (r) => { heal(r, 1); return { text: 'You all hide under the catapult and play cards.' }; } },
+      { label: 'WAIT IT OUT', hint: 'Heal 1 heart', act: (r) => { heal(r, 1); return { text: 'You all hide under Grudge and play cards.' }; } },
     ] },
   { id: 'recruit', title: 'A HERO WITH DOUBTS', art: 'squire-idle',
     text: 'A young squire sits on a rock. "Is it always this much paperwork?"',

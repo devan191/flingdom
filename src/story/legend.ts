@@ -1,17 +1,17 @@
-/** The story as people tell it. It plays before anything else, and it is wrong in one important way. */
-export type Page = 'edge' | 'giant' | 'march' | 'heart' | 'nest' | 'windows' | 'dark';
-export const LEGEND: { page: Page; line: string }[] = [
+/** The story as people tell it. It plays before anything else, and it leaves one person out. */
+export type Page = 'edge' | 'giant' | 'march' | 'heart' | 'away' | 'windows' | 'dark';
+export const LEGEND: { page: Page; line: string; knock?: true }[] = [
   { page: 'edge', line: 'At the edge of the world, where the road runs out, there was a castle.' },
-  { page: 'edge', line: 'And in the castle lived the most terrible lord that anybody had ever heard of.' },
-  { page: 'giant', line: 'They said that he was as tall as a storm. They said that he once shouted at the sun, and it set.' },
-  { page: 'march', line: 'So the kings sent heroes. A hundred of them, with swords.' },
-  { page: 'march', line: 'Every one of them was home by morning. Not one of them would ever say why.' },
-  { page: 'heart', line: 'Then something happened to him that no sword could have done.' },
-  { page: 'heart', line: 'It hurt too much to keep. So one night, in the rain, he took out his heart.' },
-  { page: 'nest', line: 'He hid it in a needle. The needle in an egg. The egg in a duck. The duck in a hare. The hare in an iron chest.' },
-  { page: 'nest', line: 'And then he forgot where he had put it. That was the idea.' },
-  { page: 'windows', line: 'One by one, the lights went out. Nobody came to the door any more, and he never asked why.' },
-  { page: 'windows', line: 'That was a hundred years ago.' },
-  { page: 'dark', line: 'That is how they tell it.' },
-  { page: 'dark', line: 'They leave out the part about the tea.' },
+  { page: 'edge', line: 'A demon was king there. He knew all of his people by name.' },
+  { page: 'giant', line: 'The other kings told stories about him. They said that he was as tall as a storm.' },
+  { page: 'march', line: 'So they sent heroes to kill him. A hundred of them, with swords.' },
+  { page: 'march', line: 'Ninety-nine came home by morning, and would not say why. The last one never came home at all.' },
+  { page: 'heart', line: 'Many years later, the demon king lost somebody.' },
+  { page: 'heart', line: 'It hurt too much to carry. So he called his oldest servant, and he said, "Take it out."' },
+  { page: 'away', line: 'The servant carried it away in the rain. It was so heavy that it broke.' },
+  { page: 'away', line: 'He hid the pieces a long way apart, and he promised never to say where.' },
+  { page: 'windows', line: 'One by one, the lights went out. People came to the door, and knocked, and nobody answered.' },
+  { page: 'windows', line: 'After a while, they stopped coming.' },
+  { page: 'dark', line: 'That was a hundred years ago.' },
+  { page: 'dark', line: 'Tonight, somebody knocked.', knock: true },
 ];

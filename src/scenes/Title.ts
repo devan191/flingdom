@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { C } from '../art/palette';
+import { CAST, company } from '../story/script';
 import { audio } from '../audio/audio';
 import { VIEW_W } from '../config';
 import { route, startRun } from '../run/flow';
 import { affordable } from '../run/progress';
-import { dropRun, parkRun, resumeRun, savedRun, utcDate, type Slot } from '../run/state';
-import { save } from '../store';
+import { parkRun, resumeRun, savedRun, utcDate, type Slot } from '../run/state';
+import { save, startOver } from '../store';
 import { LONE_WINDOW } from '../art/gloom';
 import { flashOn, reducedMotion } from './fx';
 import { buildTextures, ensureGloom, ensureScenery } from './textures';
@@ -44,7 +45,9 @@ export class Title extends Phaser.Scene {
     const { key } = ensureScenery(this, 'grave');
     this.add.image(196, 440, key).setOrigin(0.5, 1).setScale(2).setTint(0x8c82ac).setDepth(4);
     this.lord = this.add.image(122, 441, 'lord-sulk').setOrigin(0.5, 1).setScale(2).setTint(0x7a6d9c).setDepth(5);
-    for (const [k, px, py] of [['golem', 40, 462], ['ghost', 262, 448], ['imp', 300, 464], ['slime', 336, 474]] as const) this.add.image(px, py, `${k}-idle`).setOrigin(0.5, 1).setScale(1.5).setFlipX(px > 150).setTint(0x4a4268).setDepth(4);
+    // Whoever has been found so far sits with him.
+    const spots = { golem: [40, 462], ghost: [262, 448], imp: [300, 464], slime: [336, 474], bat: [226, 380] } as Record<string, [number, number]>;
+    for (const [k, px, py] of company(save.story).map((w) => [CAST[w].key, ...spots[CAST[w].key]] as const)) this.add.image(px, py, `${k}-idle`).setOrigin(0.5, 1).setScale(1.5).setFlipX(px > 150).setTint(0x4a4268).setDepth(4);
     for (const [y, a, ms] of [[452, 0.1, 26000], [482, 0.14, 19000], [512, 0.18, 14000]]) {
       const mist = this.add.ellipse(VIEW_W / 2, y, 1500, 46, 0x6b5a94, a).setDepth(6);
       if (!reducedMotion()) this.tweens.add({ targets: mist, x: VIEW_W / 2 + 190, duration: ms, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
@@ -77,55 +80,49 @@ export class Title extends Phaser.Scene {
 
   private open(m: Menu): void {
     opened = true;
-    const logo = this.add.image(VIEW_W / 2, 100, 'logo').setDepth(12).setAlpha(0);
+    const logo = this.add.image(VIEW_W / 2, 142, 'logo').setDepth(12).setAlpha(0);
     this.tweens.add({ targets: logo, alpha: 1, duration: reducedMotion() ? 1 : 1800 });
     // Now and then, one of the letters gives something away.
-    this.tear = { x: VIEW_W / 2 - logo.width / 2 + 208, y: 150, from: 150 };
-    centred(this, VIEW_W / 2, 184, 'He hid his heart where grief could not find it.\nA hundred years later, neither can he.', 2, '#d6cbe6');
+    this.tear = { x: VIEW_W / 2 - logo.width / 2 + 6 + 10 * 35, y: 172, from: 172 };
 
     parkRun();
-    const hasRun = !!savedRun('run');
-    // Until somebody has seen the story begin, that is what the big button does, whatever else they have played.
-    if (!save.story.includes('legend')) this.firstTime(m, hasRun);
-    else this.menu(m, hasRun);
+    // Until somebody has seen the story begin, that is all there is to do.
+    if (!save.story.includes('legend')) this.firstTime(m);
+    else this.menu(m, !!savedRun('run'));
+  }
+  private begin(): void {
+    startOver();
+    go(this, 'opening');
   }
 
-  private firstTime(m: Menu, hasRun: boolean): void {
-    const begin = () => go(this, 'opening');
-    const b = button(m, VIEW_W / 2 - 150, 264, 300, 60, { label: 'BEGIN', scale: 3, onPress: () => {
-      if (hasRun) confirm(m, 'BEGIN THE STORY?', 'It starts from the very beginning. The run that you left half finished will be abandoned.', 'BEGIN', () => { dropRun('run'); begin(); });
-      else begin();
-    } });
-    m.setFocus(b.item);
-    let y = 334;
-    if (hasRun) { button(m, VIEW_W / 2 - 150, y, 300, 48, { label: 'CONTINUE OLD RUN', onPress: () => { if (resumeRun('run')) route(this); } }); y += 56; }
-    button(m, VIEW_W / 2 - 150, y, 300, 48, { label: 'HOW TO PLAY', onPress: () => openHelp(this) });
-    button(m, VIEW_W / 2 - 100, y + 58, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
+  private firstTime(m: Menu): void {
+    const x = VIEW_W / 2 - 150;
+    m.setFocus(button(m, x, 264, 300, 60, { label: 'BEGIN', scale: 3, onPress: () => this.begin() }).item);
+    button(m, x, 334, 300, 48, { label: 'HOW TO PLAY', onPress: () => openHelp(this) });
+    button(m, VIEW_W / 2 - 100, 392, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
   }
 
   private menu(m: Menu, hasRun: boolean): void {
     const x = VIEW_W / 2 - 150;
-    const fresh = () => (save.runs > 0 ? go(this, 'camp') : startRun(this));
     const resume = (slot: Slot) => { if (resumeRun(slot)) route(this); };
-    const start = () => {
-      if (hasRun) confirm(m, 'START OVER?', 'Your current run will be abandoned.', 'START OVER', () => { dropRun('run'); fresh(); });
-      else fresh();
-    };
     let y = 244;
     if (hasRun) {
       m.setFocus(button(m, x, y, 300, 52, { label: 'CONTINUE', scale: 3, onPress: () => resume('run') }).item);
       y += 58;
     }
-    const b = button(m, x, y, 300, hasRun ? 44 : 56, { label: 'NEW RUN', scale: hasRun ? 2 : 3, tone: hasRun ? 'quiet' : 'plain', onPress: start });
+    const b = button(m, x, y, 300, hasRun ? 44 : 56, { label: hasRun ? 'START AGAIN' : 'BEGIN', scale: hasRun ? 2 : 3, tone: hasRun ? 'quiet' : 'plain', onPress: () => {
+      if (hasRun) confirm(m, 'START AGAIN?', 'The story goes back to the very beginning, and everybody in it forgets that they have met you.', 'START AGAIN', () => this.begin());
+      else this.begin();
+    } });
     if (!hasRun) m.setFocus(b.item);
     y += hasRun ? 50 : 62;
     const best = save.daily[utcDate()];
     const daily = savedRun('dailyRun');
-    button(m, x, y, 300, 44, { label: daily ? 'CONTINUE DAILY' : best ? `DAILY: BEST ${best}` : 'DAILY SUMMONS', icon: 'icon-daily', iconSize: 26, onPress: () => {
+    button(m, x, y, 300, 44, { label: daily ? 'CONTINUE DAILY' : best ? `DAILY: BEST ${best}` : 'DAILY CHALLENGE', icon: 'icon-daily', iconSize: 26, onPress: () => {
       const today = () => startRun(this, { mode: 'daily' });
       if (!daily) today();
       else if (daily.date === utcDate()) resume('dailyRun');
-      else confirm(m, 'AN OLDER SUMMONS', "You never finished it. Starting today's will replace it.", "START TODAY'S", today, { label: 'FINISH IT', act: () => resume('dailyRun') });
+      else confirm(m, 'AN OLDER ONE', "You never finished it. Starting today's will replace it.", "START TODAY'S", today, { label: 'FINISH IT', act: () => resume('dailyRun') });
     } });
     y += 50;
     const home = button(m, x, y, 147, 44, { label: 'HOME', icon: 'deed', iconSize: 26, onPress: () => go(this, 'camp') });
@@ -133,7 +130,7 @@ export class Title extends Phaser.Scene {
     button(m, x + 153, y, 147, 44, { label: 'CODEX', icon: 'icon-codex', iconSize: 26, onPress: () => go(this, 'codex') });
     button(m, 756, 8, 146, 44, { label: 'HOW TO PLAY', tone: 'quiet', onPress: () => openHelp(this) });
     button(m, 908, 8, 46, 44, { icon: 'icon-gear', iconSize: 28, tone: 'quiet', onPress: () => openSettings(this) });
-    if (save.bestScore) label(this, 14, 516, `BEST SCORE ${save.bestScore}   WINS ${save.wins}`, 2, C.cream2);
+    if (Object.keys(save.daily).length) label(this, 14, 516, `BEST DAILY ${Math.max(0, ...Object.values(save.daily))}`, 2, C.cream2);
   }
 
   override update(_t: number, ms: number): void {

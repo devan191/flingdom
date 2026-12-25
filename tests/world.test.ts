@@ -34,7 +34,7 @@ describe('the road', () => {
     for (const f of ['hall', 'kitchen'] as const) expect(drawWall(f).data.every(Boolean)).toBe(true);
   });
   it('has a stage for every kind of scene', () => {
-    for (const s of ['hall', 'bath', 'gate', 'camp', 'arrive', 'boss', 'ruin', 'throne'] as SetName[]) for (let g = 0; g < 4; g++) sound(`${s} ${g}`, setRoom(s, g));
+    for (const s of ['hall', 'door', 'gate', 'camp', 'arrive', 'boss', 'ruin', 'throne'] as SetName[]) for (let g = 0; g < 4; g++) sound(`${s} ${g}`, setRoom(s, g));
   });
   it('draws every page of the opening', () => {
     for (const k of PICTURE_NAMES) expect(drawPicture(k).data.some(Boolean), k).toBe(true);
@@ -50,9 +50,11 @@ describe('the road', () => {
       for (const kind of ['shop', 'rest', 'event', 'treasure', 'start'] as const) places.push([`way ${region} ${seed} ${by} ${ways} ${kind}`, makePlace('way@1', { region, seed, by, ways, kind })]);
     }
   }
-  it('lets you walk from any way in to everything on every map', () => {
+  // In quarters, because there are a great many of them.
+  it.each([0, 1, 2, 3])('lets you walk from any way in to everything on every map (%i)', (part) => {
     const wrong: string[] = [];
     places.forEach(([name, p], n) => {
+      if (n % 4 !== part) return;
       const g = new Ground(p);
       const ins = [...p.exits, ...p.doors].map((q) => ({ id: q.id, ...arrival(p, q.id) }));
       if (new Set(p.cells.map((l) => l.length)).size !== 1) wrong.push(`${name}: ragged`);
@@ -110,20 +112,17 @@ describe('the road', () => {
       expect(bare, name).toBe(0);
     }
   });
-  it('never lets the same person turn up twice in one run', () => {
+  it('never lets the same person turn up twice on one journey', () => {
     save.heard = [];
     for (const seed of [1, 2, 3]) {
-      const r = newRun({ seed });
+      const r = newRun({ mode: 'story', seed });
       const met: string[] = [];
-      for (let region = 0; region < 4; region++) {
-        r.region = region;
-        for (let spot = 0; spot < 12; spot++) {
-          const f = deal(r, 'folk', String(spot), FOLK[region], (t) => t.name + t.text, false);
-          if (f) { met.push(f.name); expect(deal(r, 'folk', String(spot), FOLK[region], (t) => t.name + t.text, false)).toBe(f); }
-        }
+      for (let spot = 0; spot < 12; spot++) {
+        const f = deal(r, 'folk', String(spot), FOLK, (t) => t.name + t.text, false);
+        if (f) { met.push(f.name); expect(deal(r, 'folk', String(spot), FOLK, (t) => t.name + t.text, false)).toBe(f); }
       }
       expect(new Set(met).size).toBe(met.length);
-      expect(met.length).toBeGreaterThan(40);
+      expect(met.length).toBe(FOLK.length);
     }
   });
   it('says something new for as long as there is anything new to say', () => {

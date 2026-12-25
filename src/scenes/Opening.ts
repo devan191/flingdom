@@ -63,6 +63,7 @@ export class Opening extends Phaser.Scene {
     this.full = wrap(beat.line, 760, 2);
     this.shown = 0;
     this.t = 0;
+    if (beat.knock) this.time.delayedCall(500, () => audio.knock());
     this.second = this.page?.name === beat.page;
     if (!this.second) this.turn(beat.page);
   }
@@ -155,43 +156,41 @@ export class Opening extends Phaser.Scene {
         lord.setTexture(out > 0.1 ? 'lord-idle' : 'lord-sulk').setScale(3, 3 + (still ? 0 : Math.sin(t * 1.4) * 0.03));
       };
     }
-    if (name === 'nest') {
+    if (name === 'away') {
       this.picture(root, 'night').setTint(0x77709a);
-      // The words arrive in this order, and so do the things.
-      const cues = ['needle.', 'an egg', 'a duck', 'a hare', 'iron chest'].map((w) => Math.max(0, wrap(LEGEND[this.i].line, 760, 2).replace(/\n/g, ' ').indexOf(w)));
-      const things = ['needle', 'egg', 'duck', 'hare', 'chest'].map((k, i) => {
-        const x = VIEW_W / 2 + (i - 2) * 158;
-        const halo = light(this, x, TOP + 206, 200, 200, num(C.gold1), 0.3).setScale(0);
-        const o = this.add.image(x, TOP + 206, `keep-${k}`).setScale(0);
+      this.picture(root, 'hill').setTint(0x8f88ad);
+      const rain = g();
+      const drops = Array.from({ length: 90 }, () => ({ x: Math.random() * VIEW_W, y: Math.random() * LH * S, s: 0.7 + Math.random() * 0.7 }));
+      const who = this.add.image(0, 0, 'golem-idle').setOrigin(0.5, 1).setScale(2).setTint(num('#07050d')).setTintMode(Phaser.TintModes.FILL).setFlipX(true);
+      root.add(who);
+      const red = num(C.imp1);
+      // Four pieces, and four places a long way from each other.
+      const bits = [[96, 92], [300, 58], [560, 104], [842, 70]].map(([x, y]) => {
+        const halo = light(this, 0, 0, 150, 130, red, 0.4);
+        const o = this.add.image(0, 0, 'heart-on').setScale(1.5);
         root.add([halo, o]);
-        return { o, halo, x, on: false };
+        return { o, halo, x, y: TOP + y };
       });
-      const heart = this.add.image(VIEW_W / 2, TOP + 206, 'heart-on').setScale(3).setAlpha(0);
+      const heart = this.add.image(0, 0, 'heart-on').setScale(2.5);
       root.add(heart);
-      const dots = g();
-      let shut = 0;
+      let far = 0;
+      let broke = false;
       return (t, dt) => {
-        if (!this.second) {
-          dots.clear();
-          things.forEach((q, i) => {
-            if (!q.on && this.shown >= cues[i]) { q.on = true; audio.tink(); this.tweens.add({ targets: q.o, scale: 3, duration: still ? 1 : 420, ease: 'Back.Out' }); this.tweens.add({ targets: q.halo, scale: 1.6, duration: 500 }); }
-            if (q.on && i) for (let k = 0; k < 3; k++) dots.fillStyle(num(C.gold2), 0.5 + 0.4 * Math.sin(t * 4 - k)).fillRect(q.x - 90 + k * 10, TOP + 205, 4, 4);
-            q.o.y = TOP + 206 + (still ? 0 : Math.sin(t * 1.6 + i) * 4);
-          });
-          return;
-        }
-        // Then each goes inside the next, and the lid comes down.
-        dots.clear();
-        const was = shut;
-        shut = Math.min(1, shut + dt / 2.2);
-        this.tweens.killTweensOf(things.map((q) => q.o));
-        things.forEach((q, i) => { const u = Math.min(1, Math.max(0, shut * 1.5 - i * 0.1)); const e = u * u * (3 - 2 * u); q.o.setPosition(q.x + (VIEW_W / 2 - q.x) * e, TOP + 206).setScale(i < 4 ? 3 * (1 - e) : 3 + e * 2); q.halo.setPosition(q.o.x, q.o.y).setAlpha(0.3 * (i < 4 ? 1 - e : 1)); });
-        if (was < 0.9 && shut >= 0.9) { audio.slam(); if (!still) this.cameras.main.shake(140, 0.004); }
-        // Something in there is still going.
-        const last = things[4];
-        if (shut >= 1 && !still) { const p = Math.max(0, Math.sin(t * 3.2)) ** 8; last.o.setScale(5 + p * 0.25); last.halo.setScale(2.6 + p * 0.7); }
-        // And away it sinks, out of anybody's reach.
-        if (this.t > 3.2) { const f = Math.min(1, (this.t - 3.2) / 3); last.o.setAlpha(1 - f); last.halo.setAlpha(0.3 * (1 - f)); }
+        rain.clear().fillStyle(0x9a9ad8, 0.3);
+        for (const d of drops) { if (!still) { d.y = (d.y + dt * 420 * d.s) % (LH * S); } rain.fillRect(Math.round(d.x), Math.round(TOP + d.y), 1, 9); }
+        const at = 800 - Math.min(t, 5.2) * 72;
+        const y = TOP + hillAt(at / S) * S + 2;
+        who.setPosition(at, y - (t < 5.2 && !still ? Math.abs(Math.sin(t * 3)) * 3 : 0));
+        const beat = still ? 0 : Math.max(0, Math.sin(t * 3.4)) ** 6;
+        if (!broke && (t > 3.6 || this.second)) { broke = true; audio.heart(false); if (!still) this.cameras.main.shake(120, 0.003); }
+        heart.setVisible(!broke).setPosition(at, y - 62).setScale(2.5 + beat * 0.4);
+        if (broke) far = Math.min(1, far + dt / (this.second ? 2.6 : 9));
+        const u = far * far * (3 - 2 * far);
+        bits.forEach((q, i) => {
+          const [bx, by] = [at + (i - 1.5) * 13, y - 60 + (i % 2) * 9];
+          q.o.setVisible(broke).setPosition(bx + (q.x - bx) * u, by + (q.y - by) * u).setScale(1.5 - u * 0.7).setAngle((i - 1.5) * 22);
+          q.halo.setPosition(q.o.x, q.o.y).setAlpha(broke ? 0.4 * (0.6 + beat * 0.4) : i ? 0 : 0.7);
+        });
       };
     }
     if (name === 'windows') {

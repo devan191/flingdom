@@ -1,3 +1,4 @@
+import { drawKeepsake } from './keepsakes';
 import { makeRng } from '../sim/rng';
 import { C } from './palette';
 import { Px, bayer } from './px';
@@ -39,6 +40,16 @@ type Draw = (frame: number) => Px;
 interface Def { draw: Draw; /** Frames, for things that move by themselves. */ frames?: number }
 const still = (draw: () => Px): Def => ({ draw });
 
+/** The front gate, with the bars down or up. */
+const frontGate = (up: boolean) => px(150, 150, (p) => { for (const x of [4, 108]) { wall(p, x, 34, 38, 115, ROYAL, x); for (let k = 0; k < 4; k++) p.rect(x - 2 + k * 11, 25, 8, 10, C.royal1).rect(x - 2 + k * 11, 25, 2, 10, C.royal0); roof(p, x + 19, 1, 24, 22, [C.blue1, C.blue2, C.blue3]); lit(p, x + 15, 58, 8, 12); lit(p, x + 15, 90, 8, 12); } wall(p, 42, 52, 66, 97, ROYAL); for (let k = 0; k < 6; k++) p.rect(42 + k * 12, 44, 7, 8, C.royal1); p.ball(75, 98, 24, 24, [C.ink]).rect(51, 98, 49, 51, C.ink); 
+  if (up) {
+    // A long way back, somebody has left a door open.
+    for (let y = 118; y < 149; y++) for (let x = 51; x < 100; x++) if (bayer(x, y) < (y - 112) / 60 && Math.abs(x - 75) < 5 + (y - 118) * 0.7) p.set(x, y, C.gold3);
+    p.rect(70, 104, 11, 15, C.gold1).rect(72, 105, 7, 14, C.gold0).ball(75, 104, 5, 4, [C.gold0, C.gold1]);
+  }
+  for (let x = 54; x < 98; x += 7) p.rect(x, 78, 3, up ? 10 : 71, C.wood2).rect(x, 78, 1, up ? 10 : 71, C.wood0);
+  if (!up) for (const y of [100, 124]) p.rect(51, y, 49, 3, C.steel2);
+ p.rect(66, 58, 18, 12, C.gold1).rect(68, 60, 14, 8, C.blue2); });
 export const SCENERY = {
   // --- the Toll Marches ---
   oak: still(() => px(92, 104, (p, r) => { slab(p, 40, 58, 12, 44, WOOD.slice(1)); p.line(46, 70, 28, 54, C.wood2).line(47, 70, 29, 54, C.wood2).line(48, 66, 66, 50, C.wood3).rect(35, 98, 22, 4, C.wood3); crown(p, r, 46, 36, 34, LEAF, 11); }, 5)),
@@ -76,11 +87,12 @@ export const SCENERY = {
   statue: still(() => px(50, 96, (p) => { slab(p, 8, 68, 34, 26, ROYAL); p.rect(5, 65, 40, 4, C.royal0).rect(13, 76, 24, 8, C.gold2).rect(15, 78, 20, 1, C.gold0).rect(15, 81, 14, 1, C.gold0); slab(p, 16, 34, 18, 31, STEEL); p.ball(25, 26, 8, 8, STEEL).rect(17, 16, 3, 6, C.steel1).rect(31, 16, 3, 6, C.steel1); p.rect(33, 38, 12, 4, C.steel1).rect(42, 18, 2, 24, C.steel0); for (let j = 0; j < 26; j++) p.rect(11 - j * 0.1, 38 + j, 6, 1, C.steel2); p.rect(26, 25, 5, 4, C.coral); })),
   hedge: still(() => px(70, 34, (p, r) => { slab(p, 2, 8, 66, 25, [C.aur2, C.deep2, C.deep1]); for (let k = 0; k < 90; k++) p.rect(3 + r() * 62, 5 + r() * 26, 2, 2, r() < 0.4 ? C.aur1 : r() < 0.5 ? C.aur2 : C.deep1); for (let k = 0; k < 8; k++) p.ball(7 + k * 8, 12 + (k % 3) * 6, 2.4, 2.4, [C.pink, C.imp1, C.imp2]); }, 8)),
   banner: { frames: 4, draw: (f) => px(36, 92, (p) => { slab(p, 4, 2, 3, 88, GOLD); p.rect(2, 1, 32, 3, C.gold2); for (let j = 0; j < 46; j++) { const o = Math.round(Math.sin(j / 7 + f * 1.57) * (j / 22)); for (let i = 0; i < 24; i++) if (j < 38 || Math.abs(i - 12) > (j - 38) * 1.4) p.set(8 + i + o, 5 + j, i < 3 || i > 20 ? C.gold1 : (i + o) % 9 < 4 ? C.blue1 : C.blue2); } p.ball(20, 24, 6, 6, GOLD); }) },
-  gate: still(() => px(150, 150, (p) => { for (const x of [4, 108]) { wall(p, x, 34, 38, 115, ROYAL, x); for (let k = 0; k < 4; k++) p.rect(x - 2 + k * 11, 25, 8, 10, C.royal1).rect(x - 2 + k * 11, 25, 2, 10, C.royal0); roof(p, x + 19, 1, 24, 22, [C.blue1, C.blue2, C.blue3]); lit(p, x + 15, 58, 8, 12); lit(p, x + 15, 90, 8, 12); } wall(p, 42, 52, 66, 97, ROYAL); for (let k = 0; k < 6; k++) p.rect(42 + k * 12, 44, 7, 8, C.royal1); p.ball(75, 98, 24, 24, [C.ink]).rect(51, 98, 49, 51, C.ink); for (let x = 54; x < 98; x += 7) p.rect(x, 78, 3, 71, C.wood2).rect(x, 78, 1, 71, C.wood0); for (const y of [100, 124]) p.rect(51, y, 49, 3, C.steel2); p.rect(66, 58, 18, 12, C.gold1).rect(68, 60, 14, 8, C.blue2); })),
+  gate: still(() => frontGate(false)),
+  opengate: still(() => frontGate(true)),
   // --- indoors ---
   throne: still(() => px(74, 104, (p) => { for (let j = 0; j < 62; j++) { const q = 14 + Math.min(12, j * 0.35); p.rect(37 - q, 10 + j, q * 2, 1, j < 3 ? C.gold1 : C.lord3).rect(37 - q, 10 + j, 3, 1, C.gold1).rect(37 + q - 3, 10 + j, 3, 1, C.gold2); } p.rect(18, 24, 38, 42, C.imp3).rect(21, 27, 32, 38, C.imp2); for (const [x, y] of [[28, 34], [44, 34], [36, 44], [28, 54], [44, 54]]) p.rect(x, y, 2, 2, C.gold1); for (const s of [23, 50]) p.art(s - 2, 0, ['..k..', '.kkk.', '.kkk.', 'kkkkk', 'kkkkk', '.kkk.'], { k: C.gold1 }).rect(s, 5, 3, 10, C.gold2); p.ball(37, 8, 7, 6, GOLD).rect(33, 6, 2, 3, C.ink).rect(39, 6, 2, 3, C.ink); p.ball(37, 72, 24, 8, [C.lord0, C.lord1, C.lord2, C.lord3]); p.rect(33, 70, 9, 2, C.lord3); for (const x of [6, 58]) slab(p, x, 58, 10, 42, [C.lord2, C.lord3, C.night0]).rect(x - 2, 56, 14, 5, C.gold1); p.rect(16, 80, 42, 20, C.night0).rect(16, 80, 42, 2, C.gold2).rect(4, 99, 66, 4, C.gold2); })),
   column: still(() => px(34, 132, (p) => { slab(p, 7, 10, 20, 112, ROYAL); for (const x of [12, 17, 21]) p.rect(x, 14, 1, 104, C.royal3); p.rect(3, 4, 28, 7, C.royal0).rect(1, 0, 32, 5, C.royal1).rect(4, 120, 26, 5, C.royal0).rect(1, 125, 32, 6, C.royal2); })),
-  window: still(() => px(48, 88, (p) => { p.ball(24, 24, 22, 23, [C.royal0, C.royal1, C.royal2]).rect(2, 24, 45, 60, C.royal1); p.ball(24, 24, 18, 19, [C.deep1]).rect(6, 24, 37, 56, C.deep1); for (let k = 0; k < 24; k++) p.set(8 + ((k * 17) % 33), 10 + ((k * 29) % 64), k % 3 ? C.lord0 : W); p.ball(30, 26, 8, 8, [W, C.cream0, C.cream1]); p.rect(23, 5, 2, 76, C.royal3).rect(6, 30, 37, 2, C.royal3).rect(6, 56, 37, 2, C.royal3).rect(0, 81, 48, 5, C.royal0); }, 1, false)),
+  window: { frames: 3, draw: (f) => px(48, 88, (p) => { p.ball(24, 24, 22, 23, [C.royal0, C.royal1, C.royal2]).rect(2, 24, 45, 60, C.royal1); p.ball(24, 24, 18, 19, [C.deep1]).rect(6, 24, 37, 56, C.deep1); for (let k = 0; k < 18; k++) { const [x, y] = [9 + ((k * 17) % 31), 12 + ((k * 29 + f * 21) % 62)]; if (y > 26 || Math.abs(x - 24) < 11) p.rect(x, y, 1, 5, k % 3 ? C.royal1 : C.lord0); } for (let k = 0; k < 9; k++) p.rect(8 + ((k * 13) % 32), 70 + ((k * 7) % 9), 1, 1, C.lord0); p.rect(23, 5, 2, 76, C.royal3).rect(6, 30, 37, 2, C.royal3).rect(6, 56, 37, 2, C.royal3).rect(0, 81, 48, 5, C.royal0); }, 1, false) },
   portrait: still(() => px(50, 60, (p) => { p.rect(0, 0, 50, 60, C.gold2).rect(2, 2, 46, 56, C.gold1).rect(5, 5, 40, 50, C.night0).rect(7, 7, 36, 46, C.dirt1); slab(p, 12, 34, 13, 19, [C.lord1, C.lord2, C.lord3]).ball(18, 26, 7, 7, [C.lord0, C.lord1, C.lord2]).rect(12, 16, 2, 5, C.cream1).rect(23, 16, 2, 5, C.cream1).rect(15, 25, 2, 2, C.gold0).rect(20, 25, 2, 2, C.gold0); slab(p, 27, 36, 11, 17, [C.wood1, C.wood2, C.wood3]).rect(26, 34, 13, 3, C.imp1); for (let k = 0; k < 9; k++) p.line(26 + k, 20 + (k % 4), 38 - k * 0.5, 33 - (k % 3) * 2, k % 2 ? C.cream1 : C.ink); })),
   candles: { frames: 2, draw: (f) => px(30, 70, (p) => { p.rect(14, 22, 3, 42, C.gold2).rect(14, 22, 1, 42, C.gold0).rect(7, 63, 17, 5, C.gold2).rect(3, 24, 24, 3, C.gold1); for (const x of [2, 13, 24]) p.rect(x, 14, 4, 10, C.cream0).rect(x + 3, 14, 1, 10, C.cream2).ball(x + 2, 9 - f, 2, 4 + f, [C.gold0, C.gold1, C.imp0]); }) },
   cupboard: still(() => px(58, 82, (p) => { slab(p, 3, 6, 52, 72, [C.wood1, C.wood2, C.wood3]); p.rect(0, 2, 58, 6, C.wood1).rect(0, 2, 58, 1, C.wood0).rect(3, 76, 52, 5, C.wood3); for (const x of [8, 31]) p.rect(x, 13, 19, 58, C.wood3).rect(x + 2, 15, 15, 54, C.wood1).rect(x + 2, 15, 3, 54, C.wood0).rect(x + 4, 18, 11, 22, C.wood2).rect(x + 4, 44, 11, 22, C.wood2); p.line(12, 36, 46, 48, C.steel1).line(12, 48, 46, 36, C.steel2).ball(29, 43, 6, 6, GOLD).rect(28, 42, 2, 4, C.ink); })),
@@ -88,6 +100,18 @@ export const SCENERY = {
   shelf: still(() => px(66, 92, (p, r) => { slab(p, 1, 1, 64, 90, [C.wood1, C.wood3, C.wood3]); for (let j = 0; j < 4; j++) { p.rect(5, 6 + j * 21, 56, 17, C.night0); let x = 6; while (x < 57) { const w = 3 + Math.floor(r() * 4); const h = 10 + r() * 6; if (r() < 0.85) p.rect(x, 23 + j * 21 - h, w, h, [C.imp2, C.blue2, C.slime3, C.gold2, C.lord2, C.cream3][Math.floor(r() * 6)]).rect(x, 25 + j * 21 - h, w, 1, C.gold1); x += w + 1; } p.rect(3, 23 + j * 21, 60, 3, C.wood1); } }, 14)),
   stove: { frames: 2, draw: (f) => px(62, 76, (p) => { slab(p, 4, 34, 54, 40, [C.steel2, C.steel3, C.night0]); p.rect(2, 32, 58, 4, C.steel2).rect(14, 46, 30, 18, C.ink).rect(16, 48, 26, 14, C.imp2); for (let k = 0; k < 5; k++) p.ball(20 + k * 5, 59 - ((k + f) % 2) * 3, 3, 4, [C.gold0, C.gold1, C.imp0, C.imp1]); p.rect(44, 0, 9, 33, C.steel3); p.ball(24, 25, 11, 8, [C.coral, C.imp1, C.imp2]).rect(22, 14, 5, 4, C.gold1).line(34, 24, 40, 18, C.imp2).line(34, 25, 41, 18, C.imp1); for (let a = 0; a < 12; a++) p.rect(24 + Math.cos(3.3 + a * 0.24) * 11, 20 + Math.sin(3.3 + a * 0.24) * 10, 1, 1, C.ink); }) },
   door: still(() => px(58, 92, (p) => { p.ball(29, 29, 28, 28, ROYAL).rect(1, 29, 57, 62, C.royal1).ball(29, 30, 22, 22, [C.wood1, C.wood2, C.wood3]).rect(7, 30, 45, 61, C.wood2); for (let x = 7; x < 52; x += 9) p.rect(x, 14, 1, 77, C.wood3); for (const y of [36, 70]) p.rect(7, y, 45, 5, C.steel3).rect(7, y, 45, 1, C.steel1); p.ball(43, 58, 3, 3, GOLD); })),
+  /** The same door, for the first time in a hundred years. */
+  opendoor: { frames: 3, draw: (f) => px(94, 92, (p, r) => {
+    p.ball(65, 29, 28, 28, ROYAL).rect(37, 29, 57, 62, C.royal1).ball(65, 30, 22, 22, [C.night0]).rect(43, 30, 45, 61, C.night0);
+    for (let y = 62; y < 91; y++) for (let x = 43; x < 88; x++) if (bayer(x, y) < (y - 58) / 60) p.set(x, y, C.deep1);
+    for (let k = 0; k < 22; k++) { const [x, y] = [44 + r() * 42, 12 + ((r() * 74 + f * 25) % 74)]; if (Math.hypot(x - 65, Math.min(0, y - 30)) < 21) p.rect(x, y, 1, 5, C.royal0); }
+    // The door itself, folded back against the wall.
+    for (let x = 0; x < 37; x++) { const top = 14 + (37 - x) * 0.32; p.rect(x, top, 1, 92 - top - (37 - x) * 0.05, x % 7 === 6 ? C.wood3 : C.wood2).set(x, top, C.wood1); }
+    for (const y of [38, 70]) p.rect(0, y, 37, 3, C.steel3).rect(0, y, 37, 1, C.steel2);
+    p.ball(5, 57, 2.4, 2.4, [C.gold0, C.gold1, C.gold2]);
+  }) },
+  /** Bram's, on the floor beside him. */
+  bluelamp: still(() => drawKeepsake('lantern')),
   table: still(() => px(66, 50, (p) => { slab(p, 6, 24, 6, 24, WOOD.slice(1)); slab(p, 54, 24, 6, 24, WOOD.slice(1)); p.rect(1, 18, 64, 7, C.wood1).rect(1, 18, 64, 2, C.wood0); p.ball(22, 12, 5, 5, [W, C.cream0, C.cream2]).rect(16, 7, 12, 3, C.dirt0).rect(27, 10, 3, 1, C.cream1).rect(29, 10, 1, 5, C.cream1).ball(42, 12, 5, 5, [C.coral, C.imp1, C.imp2]).rect(36, 7, 12, 3, C.dirt0).rect(47, 10, 3, 1, C.imp0).rect(49, 10, 1, 5, C.imp0); })),
   // --- anywhere ---
   wagon: still(() => px(112, 90, (p) => { for (let x = 8; x < 92; x++) { const h = 40 - Math.abs(x - 50) ** 2 * 0.013; const c = Math.floor((x - 8) / 12) % 2 ? [C.lord0, C.lord1, C.lord2] : [C.cream0, C.cream1, C.cream2]; p.rect(x, 52 - h, 1, h, c[1]).rect(x, 52 - h, 1, 6, c[0]).rect(x, 46, 1, 6, c[2]); } slab(p, 6, 50, 88, 20, WOOD); p.rect(6, 50, 88, 2, C.wood0).rect(6, 60, 88, 1, C.wood3).rect(92, 56, 18, 3, C.wood2); p.rect(28, 22, 32, 28, C.ink).rect(30, 24, 28, 26, C.night1); for (const [x, c] of [[34, C.imp1], [42, C.glass1], [50, C.gold1]] as const) p.ball(x, 42, 3, 4, [W, c, c]).rect(x - 1, 35, 2, 4, C.cream1); p.ball(44, 27, 4, 5, [C.gold0, C.gold1, C.imp0]); for (const x of [24, 76]) { p.ellipse(x, 74, 13, 13, C.wood3).ellipse(x, 74, 10, 10, C.wood1).ellipse(x, 74, 8, 8, C.wood3); for (let a = 0; a < 4; a++) p.line(x - Math.cos(a * 0.785) * 9, 74 - Math.sin(a * 0.785) * 9, x + Math.cos(a * 0.785) * 9, 74 + Math.sin(a * 0.785) * 9, C.wood0); p.ball(x, 74, 2.5, 2.5, GOLD); } })),
@@ -96,9 +120,32 @@ export const SCENERY = {
   grave: still(() => px(38, 46, (p) => { p.ball(19, 16, 14, 14, STONE).rect(5, 16, 29, 28, C.cream3).rect(5, 16, 6, 28, C.cream2).rect(27, 16, 7, 28, C.cream4); p.rect(11, 18, 15, 1, C.night1).rect(13, 22, 11, 1, C.night1).rect(12, 26, 13, 1, C.night1); p.ball(9, 42, 5, 4, LEAF).ball(29, 43, 5, 3, LEAF); p.rect(18, 36, 1, 7, C.grass2).ball(18, 34, 3, 3, [C.pink, C.coral, C.imp1]); p.rect(5, 30, 29, 3, C.imp1).rect(28, 32, 5, 9, C.imp2); })),
   tent: still(() => px(100, 72, (p) => { for (let j = 0; j < 66; j++) { const q = 3 + j * 0.68; for (let i = -q; i <= q; i++) p.set(50 + i, 4 + j, Math.floor((i / q + 1) * 4) % 2 ? (i > 0 ? C.cream2 : C.cream1) : i > 0 ? C.imp2 : C.imp1); } for (let j = 0; j < 40; j++) { const q = j * 0.32; p.rect(50 - q, 30 + j, q * 2, 1, j > 25 ? C.gold2 : C.night0); } p.rect(49, 0, 2, 5, C.wood1); })),
   rubble: still(() => px(110, 44, (p, r) => { for (let row = 0; row < 3; row++) for (let k = 0; k < 9 - row * 3; k++) { const s = 8 + r() * 8; const x = 4 + row * 17 + k * 11.5 + r() * 5; const y = 42 - row * 11 - s; const ramp = [STONE, WOOD.slice(1), STONE, [C.cream1, C.cream2, C.cream3]][Math.floor(r() * 4)]; p.rect(x - 1, y - 1, s * 1.35 + 2, s + 2, C.ink); slab(p, Math.round(x), Math.round(y), Math.round(s * 1.35), Math.round(s), ramp); } p.line(30, 20, 62, 4, C.wood2).line(30, 21, 62, 5, C.wood3).line(78, 28, 92, 12, C.wood2).rect(2, 41, 106, 2, C.cream4); }, 17)),
+  // The only piece of a corridor that is left: papered on one side, with a boat on it, and plain stone on the other.
+  paperwall: still(() => px(84, 78, (p, r) => {
+    for (let x = 3; x < 81; x++) {
+      const top = Math.round(8 + Math.abs(x - 40) * 0.16 + (Math.floor(x / 9) % 3) * 4);
+      for (let y = top; y < 76; y++) p.set(x, y, y > 66 ? (y === 67 ? C.wood1 : C.wood2) : x % 14 < 2 ? C.gold3 : y < top + 2 ? C.cream4 : x > 70 ? C.gold2 : C.cream2);
+    }
+    for (let y = 20; y < 62; y += 12) for (let x = 9; x < 78; x += 14) if (p.get(x, y)) p.rect(x, y, 3, 3, C.coral).set(x + 1, y + 1, C.gold0);
+    for (let k = 0; k < 5; k++) slab(p, 3 + (k % 2) * 70 + r() * 3, 26 + k * 8, 8, 6, STONE);
+    p.rect(12, 20, 30, 24, C.ink).rect(13, 21, 28, 22, C.wood1).rect(15, 23, 24, 18, C.blue0).rect(15, 34, 24, 7, C.blue2).rect(17, 36, 8, 1, C.blue0).rect(29, 38, 7, 1, C.blue0);
+    p.rect(21, 33, 13, 3, C.wood2).rect(23, 36, 9, 1, C.wood3).rect(27, 24, 1, 9, C.wood3);
+    for (let k = 0; k < 8; k++) p.rect(28, 25 + k, 1 + k * 0.8, 1, C.imp1);
+    p.rect(24, 30, 2, 3, C.lord2).set(24, 29, C.cream0).line(23, 30, 21, 28, C.lord2);
+  }, 5)),
+  wallback: still(() => px(84, 78, (p, r) => {
+    for (let row = 0; row < 8; row++) for (let k = 0; k < 6; k++) {
+      const [x, y] = [3 + k * 13 + (row % 2) * 6, 67 - row * 8];
+      if (y < 8 + Math.abs(x - 38) * 0.2 + r() * 6 || x > 72) continue;
+      slab(p, x, y, 12, 7, r() < 0.2 ? [C.cream1, C.cream2, C.cream3] : STONE);
+    }
+    p.ball(10, 72, 8, 4, LEAF).ball(66, 73, 9, 3, LEAF);
+  }, 9)),
   mailbox: still(() => px(26, 44, (p) => { slab(p, 11, 18, 4, 25, WOOD.slice(1)); p.ball(13, 10, 11, 9, [C.blue0, C.blue1, C.blue2]).rect(2, 10, 23, 9, C.blue1).rect(2, 10, 5, 9, C.blue0).rect(19, 10, 6, 9, C.blue2).rect(6, 11, 12, 1, C.ink).rect(23, 4, 2, 9, C.imp1).rect(23, 3, 5, 4, C.imp1); })),
   // --- a village after dark, and the insides of houses ---
   lantern: still(() => px(22, 66, (p) => { slab(p, 9, 16, 4, 48, WOOD.slice(1)); p.rect(6, 62, 10, 3, C.wood3).rect(11, 12, 8, 2, C.wood2); p.rect(12, 14, 10, 13, C.ink).rect(13, 16, 8, 9, C.gold1).rect(15, 17, 4, 7, C.gold0).rect(16, 19, 2, 4, W); })),
+  // The same one, with nobody in it.
+  outlantern: still(() => px(22, 66, (p) => { slab(p, 9, 16, 4, 48, WOOD.slice(1)); p.rect(6, 62, 10, 3, C.wood3).rect(11, 12, 8, 2, C.wood2); p.rect(12, 14, 10, 13, C.ink).rect(13, 16, 8, 9, C.night1).rect(15, 23, 4, 2, C.night0).rect(20, 15, 2, 11, C.gold3).rect(21, 16, 1, 9, C.gold2); })),
   bar: still(() => px(16, 76, (p) => { slab(p, 3, 60, 10, 15, STONE); for (let k = 0; k < 8; k++) p.rect(6, 4 + k * 7, 4, 7, k % 2 ? C.imp1 : W).rect(9, 4 + k * 7, 1, 7, k % 2 ? C.imp2 : C.cream2); p.ball(8, 3, 3, 3, [C.gold0, C.gold1, C.gold2]); })),
   bed: still(() => px(64, 58, (p) => { slab(p, 2, 6, 60, 14, WOOD.slice(1)); p.rect(4, 16, 56, 32, C.cream1).rect(8, 14, 20, 11, W).rect(8, 22, 20, 3, C.cream2).rect(35, 14, 20, 11, W).rect(35, 22, 20, 3, C.cream2); for (let y = 27; y < 48; y++) for (let x = 4; x < 60; x++) p.set(x, y, (Math.floor(x / 8) + Math.floor(y / 7)) % 2 ? C.blue1 : (Math.floor(x / 8) % 2 ? C.imp2 : C.cream3)); p.rect(4, 27, 56, 2, C.cream0); slab(p, 2, 46, 60, 10, WOOD.slice(1)); })),
   rug: still(() => px(104, 44, (p) => { p.ellipse(52, 22, 50, 20, C.imp3).ellipse(52, 22, 46, 18, C.imp2).ellipse(52, 22, 38, 14, C.gold3).ellipse(52, 22, 35, 12, C.imp2).ellipse(52, 22, 20, 7, C.imp3); })),

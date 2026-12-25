@@ -2,7 +2,7 @@ import type { FoeKind, MonsterKind } from '../sim/defs';
 
 /**
  * start: a stronghold comes into view. incoming: a monster is in the air and getting closer. miss: it hit nothing.
- * feeble: it hit very little. crash: it hit a lot, and they lived. loss: somebody else was evicted. last: nobody else is left.
+ * feeble: it hit very little. crash: it hit a lot, and they lived. loss: somebody else has been thrown out. last: nobody else is left.
  * held: in the Demon Hand. bell: ears ringing.
  */
 export type Mood = 'start' | 'idle' | 'incoming' | 'miss' | 'feeble' | 'crash' | 'hurt' | 'loss' | 'last' | 'held' | 'fire' | 'bell';
@@ -10,8 +10,8 @@ type Voice = Partial<Record<Mood, string[]>>;
 
 /** Anybody might say these. */
 export const COMMON: Record<Mood, string[]> = {
-  start: ['He found us. Everybody look busy.', 'Is that him? He looked taller on the poster.', 'Lock the door! What do you mean, he has a catapult?'],
-  idle: ['I gave up a perfectly good job in turnips for this.', 'My mother thinks I work in a bank.', 'The brochure said "quiet neighbourhood".', 'Is it me, or is the floor leaning?', 'Who keeps leaving gunpowder in the hallway?'],
+  start: ['He found us. Everybody look busy.', 'Is that him? He looked taller on the poster.', 'Lock the door! What do you mean, he is not coming in by the door?'],
+  idle: ['I gave up a perfectly good job in turnips for this.', 'My mother thinks I work in a bank.', 'The brochure said "quiet neighbourhood".', 'Is it me, or is the floor leaning?', 'Who keeps leaving gunpowder in the hallway?', 'The wall by my bed has gone very quiet.', 'It is much warmer over here, by this wall. I never like to ask.'],
   incoming: ['Something is coming! It has a face!', 'Is it getting bigger, or closer?', 'Duck! No, not the goose. DUCK!', 'Everyone away from the windows!', 'Not here not here not here not here...', 'Oh no, that one looks happy about it.', 'Heads down! Hold on to something!'],
   miss: ['We are over here, dear.', 'I had my eyes shut. Is it over?', 'Ha! I was never worried. I was crouching for fun.', 'Lovely throw. Wrong county.', 'Should we stand closer together for you?'],
   feeble: ['That will buff right out.', 'Was that the attack, or did somebody shut a door?', 'I have had worse from pigeons.'],
@@ -26,7 +26,7 @@ export const COMMON: Record<Mood, string[]> = {
 
 export const VOICES: Record<FoeKind, Voice> = {
   squire: {
-    start: ['Is that the Demon Lord, sir? He waved at me!', 'First day on the job. Nobody mentioned a catapult.'],
+    start: ['Is that the Demon Lord, sir? He waved at me!', 'First day on the job. Nobody mentioned HIM.'],
     idle: ['They gave me a spear. Nobody has said which end.', 'If I last the week, I get a chair.', 'Is it true he has no heart? That is the saddest thing I ever heard.', 'I wrote home about you, sir! Only nice things!', 'Do we get paid extra for falling?'],
     incoming: ['Sir? Sir! It is coming this way, sir!', 'Do I catch it? Am I meant to catch it?'],
     miss: ['Good effort, sir! I mean, boo!', 'You nearly had us! Aim a bit to the, um. Never mind.', 'I was so scared, and then I was so bored.'],
@@ -47,7 +47,7 @@ export const VOICES: Record<FoeKind, Voice> = {
   },
   archer: {
     start: ['See that little crown? I could hit it from here. I just want you to know that.'],
-    idle: ['I never miss. I sometimes hit other things.', 'I name all my arrows. This one is called Sorry.', 'Wind from the west. Excuses from the catapult.', 'It is all in the eyebrows, you know.', 'You are meant to close one eye. Not both.'],
+    idle: ['I never miss. I sometimes hit other things.', 'I name all my arrows. This one is called Sorry.', 'Wind from the west. Excuses from the hill.', 'It is all in the eyebrows, you know.', 'You are meant to close one eye. Not both.'],
     incoming: ['I see it. I have it. I do NOT have it!', 'Big target, slow arc... why are my hands shaking?'],
     miss: ['I would offer you lessons, but I am enjoying this.', 'Technically, you hit the horizon.', 'Aim for the building. The large thing. With all of us in it.'],
     feeble: ['Close! In the sense that we are both outdoors.'],
@@ -56,7 +56,7 @@ export const VOICES: Record<FoeKind, Voice> = {
   },
   priest: {
     start: ['Bless this house. Quickly, if you would.'],
-    idle: ['I forgave you this morning. It saves time.', 'I prayed for a quiet posting. I believe this is a test.', 'You are always welcome on Sundays, my son. Leave the catapult outside.', 'The roof fund has never looked so urgent.', 'Let us have a moment of silence. Starting with that goose.'],
+    idle: ['I forgave you this morning. It saves time.', 'I prayed for a quiet posting. I believe this is a test.', 'You are always welcome on Sundays, my son. Leave the rock outside.', 'The roof fund has never looked so urgent.', 'Let us have a moment of silence. Starting with that goose.'],
     incoming: ['Lead us not into the path of that thing!', 'Now would be a wonderful time for a miracle!'],
     miss: ['A miracle! A small, funny one.', 'Somebody up there likes us. I would not say the same for you.', 'Let us all pray for his aim. No, on second thoughts, do not.'],
     crash: ['And the walls came tumbling... yes, thank you, we have all read it.'],
@@ -92,13 +92,13 @@ export const VOICES: Record<FoeKind, Voice> = {
     last: ['EVERYONE HAS GONE VERY QUIET! SAME AS ALWAYS!'],
   },
   bailiff: {
-    start: ['This is your formal notice. Please duck.'],
-    idle: ['Clause four: no flinging before noon.', 'All breakages will be itemised.', 'I have carried this eviction for years. She had lovely handwriting.', 'Your deposit is not looking at all healthy.', 'I must have read clause nine a hundred times. It is not even about the rent.'],
+    start: ['I have a form here for everything but this.'],
+    idle: ['There is a form for screaming. It is the pink one.', 'All breakages will be itemised.', 'I filed a report about the noise in the walls. It came back stamped "PIPES".', 'Two copies, please. One for us, and one for the damp.', 'I only write it down. I do not have to think about it.'],
     incoming: ['I object! I object! I OBJECT!', 'Is that thing INSURED?'],
-    miss: ['Let the record show that nothing happened.', 'I shall file that one under "weather".', 'Missing us is a breach of contract. Probably. Let me check.'],
-    crash: ['That is coming out of your deposit! ALL of that is coming out of your deposit!'],
+    miss: ['Let the record show that nothing happened.', 'I shall file that one under "weather".', 'I shall put it with all the others.'],
+    crash: ['My filing! Thirty years! It was in ORDER!'],
     hurt: ['Assault! And battery! And stationery!'], held: ['I will need this in writing!'],
-    last: ['Perhaps we might look again at the terms.'],
+    last: ['There is nobody left to sign for me.'],
   },
   goose: {
     start: ['Honk.'], idle: ['Honk.', 'Honk?', '(It is staring at you.)', 'Honk. Honk honk.', 'Hisssss.'],
@@ -118,7 +118,7 @@ export const VOICES: Record<FoeKind, Voice> = {
   },
   jester: {
     start: ['Oh, a full house tonight! Not for long!'],
-    idle: ['Knock, knock. No? You normally knock so hard.', 'I used to collect taxes. The jokes were crueller.', 'What has two horns and no home? Take your time.', 'I do birthdays, weddings and sieges.', 'Tough crowd. Small, purple crowd.'],
+    idle: ['Is anybody laughing? No? Just the wall, then.', 'I used to collect taxes. The jokes were crueller.', 'What has two horns and no shoes? Take your time.', 'I do birthdays, weddings and sieges.', 'Tough crowd. Small, purple crowd.'],
     incoming: ['Ooh, a volunteer from the audience!', 'I did ask for a bigger entrance. This is on me.'],
     miss: ['Two stars. Lovely arc, no plot.', 'And they call ME the fool!', 'Encore! No, honestly, do exactly that again.'],
     feeble: ['A light touch. Too light. I am almost insulted.'],
@@ -128,7 +128,7 @@ export const VOICES: Record<FoeKind, Voice> = {
   },
   bard: {
     start: ['Oh, gather round and hear my song / of how this should not take us long!'],
-    idle: ['What rhymes with "repossessed"? Oh: "depressed". Perfect.', 'There once was a lord with a crown, / whose castle kept on falling down...', 'This next one is about rent.', 'I know an old tea song. Funny thing, nobody remembers who wrote it.', 'Any requests? No? Then here are nine more verses.'],
+    idle: ['What rhymes with "demon lord"? Oh: "bored". Perfect.', 'There once was a lord with a crown, / whose castle kept on falling down...', 'This next one is about a lady, and a hill.', 'I know an old tea song. Funny thing, nobody remembers who wrote it.', 'Any requests? No? Then here are nine more verses.'],
     incoming: ['It rises! It wheels! It is heading for ME! / And nothing whatever will rhyme with... oh, flee!'],
     miss: ['He flung it with all of his might, / and it landed in Tuesday. Good night!', 'Oh, woe! Oh, grief! Oh, what a shame! / He has the arm. He lacks the aim.', 'It soared! It sang! It missed the lot! / A lovely view is all he got.'],
     crash: ['That was a very percussive middle section!'],
@@ -145,7 +145,7 @@ export const VOICES: Record<FoeKind, Voice> = {
     last: ['No witnesses. At last, the big bottle.'],
   },
   taxman: {
-    start: ['Anything to declare? The catapult, for instance?'],
+    start: ['Anything to declare? The golem, for instance?'],
     idle: ['There is a levy on horns now. It is per horn.', 'I take only a little each turn. You will hardly notice. You will notice.', 'Is that crown a business expense?', 'You declared four monsters. I have counted more.', 'Death and me, friend. Death and me.'],
     incoming: ['That had better be deductible.', 'Is it too late to declare it an act of God?'],
     miss: ['That grass was listed. I am adding it to your bill.', 'Monsters wasted: one. Dignity: also one.', 'A total loss. I shall allow it.'],
@@ -164,8 +164,8 @@ export const VOICES: Record<FoeKind, Voice> = {
     last: ['The light is with me. Is anybody else?'],
   },
   reginald: {
-    start: ['Behold! A fortress with legs! Well. Wheels. Behold the wheels!'],
-    idle: ['Left a bit! No, the fortress, not you!', 'This lunchbox came with your castle. Solid iron. Keeps a sandwich terribly cold.', 'I shall be upon you by teatime! Do you have a teatime?', 'Funny thing. The lunchbox has started thumping. Ham does not normally do that.', 'Nobody told me it does not have brakes.'],
+    start: ['Behold! A fortress with legs! Do mind the legs!'],
+    idle: ['Left a bit! No, the fortress, not you!', 'This bell came with the river, you know. Not a peep out of it now!', 'I shall be upon you by teatime! Do you have a teatime?', 'Funny thing. The bell has started to swing. There is no wind.', 'Nobody told me it does not have brakes.'],
     incoming: ['Full steam ahead! Wait. Backwards! Full steam BACKWARDS!', 'I say, is that chap going to stop?'],
     miss: ['You missed a castle! A moving one, I grant you, but still!', 'We are getting closer, and you are still missing! Marvellous!', 'Try shutting the other eye, old thing!'],
     feeble: ['You chipped the paint! That is going on the form!'],
@@ -175,7 +175,7 @@ export const VOICES: Record<FoeKind, Voice> = {
   },
   archmage: {
     start: ['One demon lord. Used. Some wear. I shall open the bidding at four gold.'],
-    idle: ['Gravity is only a suggestion. In here, it is mine.', 'Everything has a price. The hare is not for sale. I have not decided why.', 'Your crown is plated, you know.', 'I valued your feelings, for the record. The scales did not move.', 'Lot forty: one hare. Nervous. It ticks at night.'],
+    idle: ['Gravity is only a suggestion. In here, it is mine.', 'Everything has a price. I have a list. You are quite near the bottom.', 'Your crown is plated, you know.', 'I valued your feelings, for the record. The scales did not move.', 'Lot forty: one demon. No reserve.'],
     incoming: ['You are throwing your own staff at me? How very telling.', 'Mind the cabinets. MIND THE CABINETS!'],
     miss: ['Worthless. I mean that professionally.', 'I moved the ground a little. Did you like that?', 'Depreciating rather quickly, are we not?'],
     feeble: ['Minor damage. Sentimental value: nil.'],
@@ -195,7 +195,7 @@ export const VOICES: Record<FoeKind, Voice> = {
   },
   king: {
     start: ['Who is it? We are having our breakfast.'],
-    idle: ['It is a very good chair. It creaks like somebody sighing.', 'We found the egg in the pantry. It is warm. It has been warm for days.', 'Great-grandmother used to tell us about a monster who lived here. She told it so fondly.', 'It is an awfully big castle, for one.', 'Is it true that you sat here for a hundred years? Did nobody knock?'],
+    idle: ['It is a very good chair. It creaks like somebody sighing.', 'There are two cups in the cupboard. We have only ever needed the one.', 'Great-grandmother used to tell us about a monster who lived here. She told it so fondly.', 'It is an awfully big castle, for one.', 'Is it true that you sat here for a hundred years? Did nobody knock?'],
     incoming: ['Guards! Oh. Yes. You threw them out.', 'Is that one yours? It is waving at us.'],
     miss: ['Oh, hard luck! Sorry. We are supposed to laugh. Ha. Ha.', 'We felt a breeze. It was rather nice.', 'Is this what you do all day? It does look fun.'],
     feeble: ['Careful. Some of this is yours.'],
@@ -208,7 +208,7 @@ export const VOICES: Record<FoeKind, Voice> = {
 
 /** Little scenes for two. The first hero opens, the second answers, and so on. */
 export const EXCHANGES: { a?: FoeKind; b?: FoeKind; lines: string[] }[] = [
-  { a: 'squire', b: 'bailiff', lines: ['Sir? Are we the baddies?', 'We are the paperwork.', '...I think that might be worse.'] },
+  { a: 'squire', b: 'bailiff', lines: ['Sir? What is in the walls?', 'Form nine.', 'What does form nine say?', 'It says "do not ask".'] },
   { a: 'squire', b: 'knight', lines: ['Have you ever won one of these, sir?', 'Define "won".'] },
   { a: 'squire', b: 'mage', lines: ['Can you really see the future?', 'Yes.', 'Am I in it?', 'Briefly.'] },
   { a: 'knight', b: 'archer', lines: ['Real warriors fight up close.', 'Real warriors keep all their teeth.'] },
@@ -227,21 +227,22 @@ export const EXCHANGES: { a?: FoeKind; b?: FoeKind; lines: string[] }[] = [
   { a: 'archer', b: 'mage', lines: ['I bet I could hit his crown from here.', 'I already know how this bet ends.'] },
   { b: 'goose', lines: ['Who let the goose up here?', 'Honk.', 'I am so sorry. Madam.'] },
   { a: 'goose', lines: ['Honk?', 'I am not emotionally ready for this goose.'] },
-  { lines: ['Why does he want this place back so badly?', 'I heard there is a chair.', 'Just a chair?', 'He sat in it for a hundred years. I would want it back too.'] },
-  { lines: ['Have you read clause nine?', 'Nobody has read clause nine.', 'The bailiff has. He cried.'] },
-  { lines: ['They say he feels nothing at all.', 'He looks fairly cross to me.', 'Yes. That is new.'] },
+  { lines: ['Do you ever hear it? In the wall?', 'No.', 'I have not said what.'] },
+  { lines: ['What did the Lady do, exactly?', 'She died.', 'Before that.', '...Nobody ever says.'] },
+  { lines: ['He has brought a golem.', 'We have plenty of golems.', 'Yes. I think that is why he has brought it.'] },
+  { lines: ['They say that he feels nothing at all.', 'He looks sorry to me.', 'Do not tell me that. I have to shoot at him.'] },
   { lines: ['I miss my bed.', 'Your bed went past the window a minute ago.'] },
   { lines: ['Whose turn is it to be brave?', 'I did Tuesday.'] },
-  { lines: ['When we get thrown out, do we land on something soft?', 'It is in the contract. "Haystack or better."', 'Who writes these contracts?', 'Somebody kind, I think.'] },
+  { lines: ['Do the ones he throws out get hurt?', 'They all got up again. I counted.', 'So why is everybody so frightened of him?', '...I do not know. I was told to be.'] },
   { lines: ['Do you smell slime?', 'I was hoping that was slime.'] },
 ];
 
-/** What the monsters shout on their way out of the bucket. */
+/** What the monsters shout as they go. */
 export const CRIES: Record<MonsterKind, string[]> = {
   slime: ['Gloop!', 'GLOOOOOP!', 'Gloop? ...Gloop.'],
   imp: ['Best! Day! EVER!', 'Tell my pillow I love iiiit!', 'I am going to be a CRATER!', 'Watch me! Are you watching? WATCH ME!'],
   ghost: ['Hmm hm HMMMM!', '(It is humming. Quite fast.)'],
-  golem: ['I would like it noted that I am doing this under protest.', 'Mind the paintwork, my lord.', 'Forty years of service. And here we are.'],
+  golem: ['Stand away from the wall, please.', 'For you, my lord.', 'I beg your pardon, sirs.', 'Mind your heads.'],
   bat: ['I can see EVERYTHING! It is all getting CLOSER!', 'Eyes shut, ears open, here we goooo!'],
   cinder: ['Is anybody cold? You will not be!', 'Warm regards!'],
   frost: ['Chill out!', 'Brr. Brrr! BRRRRR!'],
@@ -255,29 +256,19 @@ export const CRIES: Record<MonsterKind, string[]> = {
 /** Lord Gloam, on the ground. The more of his heart he has back, the more there is to hear in it. */
 export const LORD = {
   kill: [
-    ['One fewer.', 'Out.', 'Next.', 'I felt nothing. As usual.', 'Goodbye, {NAME}. Whoever you were.'],
-    ['OUT of my HOUSE!', 'And do NOT come back, {NAME}!', 'Evicted! See how YOU like it!', 'Mind the gap! No, do not! FALL in it!'],
-    ['Out you go, {NAME}! ...That was a haystack, was it not? Tell me it was a haystack.', 'Is {NAME} moving? Oh. Good. Waving. That is a rude wave.', 'Evicted! Gently! Fairly gently!'],
-    ['Ha! Did you see {NAME} bounce?', 'Forwarding address: DOWN! Ha ha!', 'Take your hat, {NAME}! No? Then I am keeping it!'],
-    ['Good form, {NAME}! Same time next week?', 'Mind how you land, {NAME}. There will be tea.', 'Out you go! Leave your coat, it is only for the afternoon!'],
+    ['Mind the step, {NAME}.', 'That is one more outside.', 'I hope that you brought your coat, {NAME}.', 'Good evening, {NAME}.', 'Ought I to have felt something, just then?'],
+    ['OUT! All of you, OUT!', 'You could HEAR them, {NAME}!', 'Go HOME, {NAME}! Go home and TELL somebody!'],
   ],
   miss: [
-    ['I missed. It does not matter. Nothing does.', 'The ground needed that.'],
-    ['That was the WIND! I will have WORDS with the wind!', 'Stop laughing! I can SEE you laughing!', 'Who MOVED it? Somebody MOVED it!'],
-    ['Did they land all right? Somebody go and look.', 'I am not nervous. My hand always does that.'],
-    ['Ha! All right. That was dreadful. Again!', 'I was aiming at the grass. It knows why.'],
-    ['Wren could not aim either. It ran in the family. Both of us.', 'Nobody saw that. ...Everybody saw that.'],
+    ['That was a field. I am sorry, field.', 'I used to be better at this.', 'Grudge? Are you all right over there?'],
+    ['Stop LAUGHING! There are people in there!', 'AGAIN!', 'I will do it ONE STONE AT A TIME, then!'],
   ],
   crash: [
-    ['I believe I used to live in that bit.', 'It fell down. Things do.'],
-    ['YES! And the OTHER one!', 'That was MY wall, and I will knock it down if I LIKE!'],
-    ['Oh, careful! There are people in there!', 'That was rather a lot of it. Is everyone all right?'],
-    ['Beautiful! Did you hear it go? Like a dropped piano!', 'I never liked that wing. Ha!'],
-    ['We will build it again. With more windows.', 'She would have loved that one.'],
+    ['Can you hear them? They have stopped.', 'There. They will have some air now.', 'It looked a good deal more solid than it was.'],
+    ['And the NEXT one!', 'That was somebody\'s BACK you were leaning on!'],
   ],
   boss: {
-    reginald: ['That is my chest! Why do I care that it is my chest?'], archmage: ['Put the hare down. Slowly. It is frightened.'],
-    captain: ['Captain. That is a duck.'], king: ['Put down the spoon, and get out of my chair.'],
+    reginald: ['There are nine of them in there. I counted, last night.'],
   } as Partial<Record<FoeKind, string[]>>,
 };
 

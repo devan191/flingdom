@@ -298,3 +298,28 @@ describe('relics', () => {
     }
   });
 });
+
+describe('shared throws', () => {
+  const start = (roster: Unit[], throws = 5) => battle({ blueprint: plain((q) => keep(q, 0, 3)), roster, throws });
+  it('lets one friend go again, once he has come back', () => {
+    const b = start([unit('golem')]);
+    expect([b.throwsLeft, b.throwsMax]).toEqual([5, 5]);
+    expect(b.throwMonster(0, -0.3, 0.8)).toBe(true);
+    expect(b.throwsLeft).toBe(4);
+    expect(b.away('golem')).toBe(true);
+    expect(b.throwMonster(0, -0.3, 0.8)).toBe(false);
+    run(b, 14);
+    expect(b.away('golem')).toBe(false);
+    expect(b.throwMonster(0, -0.3, 0.8)).toBe(true);
+    expect(b.throwsLeft).toBe(3);
+  });
+  it('costs a heart when they are all gone, and gives five more', () => {
+    const b = start([unit('golem'), unit('imp')], 2);
+    const hearts = b.hearts;
+    // Straight up the hill behind them, so that nobody is hurt and nothing comes down.
+    for (let n = 0; n < 2; n++) { expect(b.throwMonster(n, -1.5, 0.2)).toBe(true); run(b, 12); }
+    run(b, 6);
+    expect(b.hearts).toBe(hearts - 1);
+    expect(b.throwsLeft).toBe(2);
+  });
+});

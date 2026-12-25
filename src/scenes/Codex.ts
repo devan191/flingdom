@@ -19,12 +19,12 @@ function entries(tab: number): Entry[] {
     const base = { color: RARITY_COLOR[d.rarity] };
     return [
       { ...base, icon: `${k}-idle`, known: seen.monsters.includes(k), name: d.name, lines: `${d.ability}: ${d.hint}`, hint: 'Somewhere out there, waiting to be thrown.' },
-      { ...base, icon: `${k}3-idle`, known: seen.evolved.includes(k), name: d.evolved, lines: `${d.ability}: ${d.evolvedHint}`, hint: seen.monsters.includes(k) ? `Train ${d.name} to level 3 to find out.` : 'One mystery at a time.' },
+      { ...base, icon: `${k}3-idle`, known: seen.evolved.includes(k), name: d.evolved, lines: `${d.ability}: ${d.evolvedHint}`, hint: seen.monsters.includes(k) ? `${d.name} has some growing to do.` : 'One mystery at a time.' },
     ];
   });
-  if (tab === 1) return FOE_KINDS.map((k) => ({ icon: `${k}-idle`, known: seen.foes.includes(k), name: FOES[k].name, lines: `${FOES[k].hint}\nHEALTH ${FOES[k].hp}   WORTH ${FOES[k].value} GOLD`, color: FOES[k].boss ? C.gold1 : C.blue0, hint: 'You have not evicted one of these yet.' }));
-  if (tab === 2) return RELICS.map((x) => ({ icon: `relic-${x.id}`, known: seen.relics.includes(x.id), name: x.name, lines: x.text, color: RARITY_COLOR[x.rarity], hint: 'Still lost. Probably in a hero\'s cupboard.' }));
-  if (tab === 4) return [{ id: 'legend' as const, icon: 'heart-on', name: 'HOW THEY TELL IT' }, ...MEMORIES].map(({ id, icon, name }) => ({ icon, known: save.story.includes(id), name, lines: 'Press to remember it again.', color: C.lord0, hint: id.startsWith('fire') ? 'Told by the fire, after a bad day.' : 'You have a feeling there was something here.', scene: id }));
+  if (tab === 1) return FOE_KINDS.map((k) => ({ icon: `${k}-idle`, known: seen.foes.includes(k), name: FOES[k].name, lines: `${FOES[k].hint}\nHEALTH ${FOES[k].hp}   WORTH ${FOES[k].value} GOLD`, color: FOES[k].boss ? C.gold1 : C.blue0, hint: 'You have not met one of these yet.' }));
+  if (tab === 2) return RELICS.map((x) => ({ icon: `relic-${x.id}`, known: seen.relics.includes(x.id), name: x.name, lines: x.text, color: RARITY_COLOR[x.rarity], hint: 'Still lost. Somebody will have it in a cupboard.' }));
+  if (tab === 4) return [{ id: 'legend' as const, icon: 'heart-on', name: 'HOW THEY TELL IT' }, ...MEMORIES].map(({ id, icon, name }) => ({ icon, known: save.story.includes(id) || save.remembered.includes(id), name, lines: 'Press to remember it again.', color: C.lord0, hint: id.startsWith('fire') ? 'Told by the fire, after a bad day.' : 'You have a feeling there was something here.', scene: id }));
   return ACHIEVEMENTS.map((a) => ({ icon: 'medal', known: save.achievements.includes(a.id), name: a.name, lines: a.text, color: C.gold1, hint: a.text }));
 }
 
