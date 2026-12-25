@@ -40,7 +40,13 @@ const BLEED = 0.2;
 /** Seconds that a walking fortress walks for, each time it is its turn. */
 const STRIDE = 1.7;
 /** Collision groups, for the edges of the picture and the people who mind them. */
-const [BOSS, WALL] = [2, 4];
+/** Bosses and wards, which have to stay in the picture; the edges of it; and everybody else, who may run off to the right. */
+const [KEPT, WALL, FOLK] = [2, 4, 8];
+/** Nobody gets closer to you than this. Any nearer, and there would be no way to throw anything at them. */
+const NEAR = FORT_X - 70;
+/** A walking castle comes a good deal closer, so there is less room, but never less than somebody lying down. */
+const NEAR_WALKER = PIVOT.x + 85;
+const WALKER_STOPS = NEAR_WALKER + 66;
 
 export class Battle {
   readonly world: World;
@@ -88,6 +94,8 @@ export class Battle {
   time = 0;
   /** Gravity multiplier for the next throw (the Appraiser meddles with it). */
   gravityFactor = 1;
+  /** The same, for the throw that is in the air now. */
+  private pull = 1;
   /** Seconds until the next wave starts by itself, or null. */
   waveTimer: number | null = null;
   held: Entity | null = null;
@@ -95,6 +103,9 @@ export class Battle {
   private readonly difficulty: number;
   private readonly rng: () => number;
   private readonly ground: Body;
+  /** The line in front of the launcher. */
+  private readonly fence: Body;
+  private near = NEAR;
   private readonly queue: Blueprint[];
   private spots: At[] = [];
   private chassis: Block | null = null;
@@ -139,11 +150,14 @@ export class Battle {
     this.ground = this.world.createBody({ type: 'static', position: new Vec2(m(1000), m(GROUND_Y + 100)) });
     this.ground.createFixture({ shape: new Box(m(4000), m(100)), friction: 0.9, restitution: 0.05 });
 
-    // The edges of the picture. Only a boss minds them, so that he can never be somewhere you cannot see.
-    for (const x of [-20, ARENA_W + 20]) {
-      this.world.createBody({ type: 'static', position: new Vec2(m(x), 0) })
-        .createFixture({ shape: new Box(m(24), m(3000)), friction: 0, filterCategoryBits: WALL, filterMaskBits: BOSS });
-    }
+    // Whoever has to be beaten can never be somewhere you cannot see, or cannot hit.
+    const wall = (x: number, stops: number) => {
+      const b = this.world.createBody({ type: 'static', position: new Vec2(m(x), 0) });
+      b.createFixture({ shape: new Box(m(24), m(3000)), friction: 0, filterCategoryBits: WALL, filterMaskBits: stops });
+      return b;
+    };
+    this.fence = wall(this.near - 24, KEPT | FOLK);
+    wall(ARENA_W + 20, KEPT);
 
     this.world.on('pre-solve', (c) => this.preSolve(c));
     this.world.on('begin-contact', (c) => this.beginContact(c));
@@ -161,6 +175,8 @@ export class Battle {
     this.chassis = null;
     this.lift = this.march = 0;
     this.retreat = false;
+    this.near = plan.special === 'walker' ? NEAR_WALKER : NEAR;
+    this.fence.setPosition(new Vec2(m(this.near - 24), 0));
     this.gravityFactor = 1;
     this.sturdy = this.stout > 1 && plan.foes.some((f) => FOES[f.kind].boss) ? 3.2 : 1;
     const built = plan.pieces.map((p) => this.place(p));
@@ -262,6 +278,8 @@ export class Battle {
   /** angle in radians with 0 = right and negative = up; power 0..1 */
   throwMonster(slot: number, angle: number, power: number): boolean {
     if (!this.canThrow || slot < 0 || slot >= this.ammo.length || this.away(this.ammo[slot].kind)) return false;
+    // What you aimed with is what you get, even if he changes it as you let go.
+    this.pull = this.gravityFactor;
     // Throwing in a hurry does not let you skip the heroes' answer to the last one.
     if (this.heroTurnDue) this.heroTurn();
     const first = this.throwsLeft === this.throwsMax;
@@ -288,7 +306,7 @@ export class Battle {
     const def = MONSTERS[unit.kind];
     const radius = mini ? def.radius * 0.65 : def.radius + unit.level - 1;
     const s = this.addShot(unit.kind, unit.level, RELEASE.x, RELEASE.y, Math.cos(angle) * speed, Math.sin(angle) * speed, radius, mini, boost);
-    s.body.setGravityScale(this.gravityFactor);
+    s.body.setGravityScale(this.pull);
     this.emit({ t: 'launch', kind: unit.kind, echo, x: RELEASE.x, y: RELEASE.y });
   }
 
@@ -1232,8 +1250,8 @@ export class Battle {
     } else if (this.march > 0) {
       this.march -= STEP;
       // Ease in and out so the towers sway but mostly stay up.
-      v = -3.6 * Math.sin(Math.min(1, Math.max(0, this.march / STRIDE)) * Math.PI);
-      if (left < PIVOT.x + 100) {
+      v = -3.1 * Math.sin(Math.min(1, Math.max(0, this.march / STRIDE)) * Math.PI);
+      if (left < WALKER_STOPS) {
         this.march = 0;
         this.retreat = true;
         this.emit({ t: 'engineHit', x: PIVOT.x, y: PIVOT.y });
@@ -1345,7 +1363,18 @@ export class Battle {
   private sweep(): void {
     const right = Math.max(this.width, ARENA_W) + 260;
     // Nobody has to be hunted for past the edge of the picture. Out is out.
-    const out = Math.max(this.width, ARENA_W) + 14;
+    const out = Math.max(this.width + 14, ARENA_W - 6);
+    for (const e of this.solids()) {
+      const ward = e.type === 'block' && e.mat === 'ward';
+      if (e === this.held || !(ward || e.type === 'foe')) continue;
+      // The fence holds them. This is for anything that is ever squeezed through it.
+      const q = pos(e.body);
+      const x = q.x < this.near ? this.near + e.w / 2 + 2 : q.x > ARENA_W && (ward || FOES[(e as Foe).kind].boss) ? ARENA_W - e.w / 2 - 8 : null;
+      if (x === null) continue;
+      e.body.setTransform(new Vec2(m(x), m(Math.min(q.y, GROUND_Y - Math.max(e.w, e.h) / 2))), 0);
+      e.body.setLinearVelocity(new Vec2(0, 0));
+      e.body.setAwake(true);
+    }
     for (const e of [...this.entities()]) {
       const q = pos(e.body);
       if (e.type === 'foe' && e !== this.held ? q.x > -14 && q.x < out && q.y < 300 : q.x > -120 && q.x < right && q.y < 300) continue;
@@ -1371,7 +1400,7 @@ export class Battle {
       type: mat === 'chassis' ? 'kinematic' : 'dynamic', position: new Vec2(m(x), m(y)), angle, angularDamping: 0.4,
       linearDamping: mat === 'balloon' ? 0.8 : 0,
     });
-    for (const hull of hulls(shape, w, h)) body.createFixture({ shape: hull, density: def.density, friction: def.friction, restitution: def.restitution });
+    for (const hull of hulls(shape, w, h)) body.createFixture({ shape: hull, density: def.density, friction: def.friction, restitution: def.restitution, ...(mat === 'ward' ? { filterCategoryBits: KEPT } : {}) });
     const hp = def.toughness * WRECK.frail * Math.sqrt(m(w) * m(h)) * (1 + (this.difficulty - 1) * 0.25) * this.sturdy;
     const block: Block = { type: 'block', ...this.blank(body), mat, w, h, shape, hp, maxHp: hp, flag, look, home: { x: 0, y: 0, a: 0 }, loose: false, rest: 0, lasts: Infinity };
     this.settleIn(block);
@@ -1382,7 +1411,7 @@ export class Battle {
   private addFoe(kind: FoeKind, x: number, y: number): void {
     const def = FOES[kind];
     const body = this.world.createBody({ type: 'dynamic', position: new Vec2(m(x), m(y)), angularDamping: 2 });
-    body.createFixture({ shape: new Box(m(def.w / 2), m(def.h / 2)), density: def.boss ? 0.42 : 0.55, friction: 0.8, restitution: 0.05, ...(def.boss ? { filterCategoryBits: BOSS } : {}) });
+    body.createFixture({ shape: new Box(m(def.w / 2), m(def.h / 2)), density: def.boss ? 0.42 : 0.55, friction: 0.8, restitution: 0.05, filterCategoryBits: def.boss ? KEPT : FOLK });
     // The walls give way more easily than they used to, so the people behind them have to be made of more.
     const hp = def.hp * (1 + (this.difficulty - 1) * WRECK.grit) * (def.boss ? this.stout : 1);
     const foe: Foe = {

@@ -24,6 +24,10 @@ export const PIVOT = { x: 130, y: GROUND_Y - 34 };
 export const ARM_LENGTH = 54;
 export const RELEASE = { x: PIVOT.x + 6, y: PIVOT.y - ARM_LENGTH };
 
+/** As far down and as far up as the launcher will aim. Down matters: it is how you throw hard at somebody close by. */
+export const AIM_DOWN = 0.62;
+export const AIM_UP = -1.5;
+
 export const MIN_SPEED = 14;
 export const MAX_SPEED = 47;
 /** Drag distance (in game pixels) that gives full power. */

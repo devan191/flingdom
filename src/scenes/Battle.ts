@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { C, num } from '../art/palette';
 import { audio } from '../audio/audio';
-import { ARENA_H, ARENA_W, FORT_W, FORT_X, GRASS, GRAVITY, GROUND_Y, MAX_DRAG, PIVOT, PPM, RELEASE, STEP, VIEW_H, VIEW_W } from '../config';
+import { AIM_DOWN, AIM_UP, ARENA_H, ARENA_W, FORT_W, FORT_X, GRASS, GRAVITY, GROUND_Y, MAX_DRAG, PIVOT, PPM, RELEASE, STEP, VIEW_H, VIEW_W } from '../config';
 import type { BattleSetup } from '../run/types';
 import { finishBattle } from '../run/flow';
 import { Battle as Sim, damageStage, launchSpeed, type Ball, type Block, type Entity, type Foe, type Shot, type SimEvent } from '../sim/battle';
@@ -183,7 +183,7 @@ export class Battle extends Phaser.Scene {
       const dy = this.drag.y - ((e.clientY - box.top) * ARENA_H) / box.height;
       const power = Math.min(1, Math.hypot(dx, dy) / MAX_DRAG);
       if (Math.floor(power * 16) !== Math.floor(this.lastAim.power * 16)) audio.creak(power);
-      const angle = power > 0.02 ? clamp(Math.atan2(dy, Math.max(dx, 0.01)), -1.5, 0.3) : this.lastAim.angle;
+      const angle = power > 0.02 ? clamp(Math.atan2(dy, Math.max(dx, 0.01)), AIM_UP, AIM_DOWN) : this.lastAim.angle;
       this.lastAim = { angle, power };
     };
     const release = () => {
@@ -226,7 +226,7 @@ export class Battle extends Phaser.Scene {
       const push = { arrowright: 0.02, arrowleft: -0.02 }[key];
       if (turn || push) {
         this.keyAim = true;
-        this.lastAim = { angle: clamp(this.lastAim.angle + (turn ?? 0), -1.5, 0.3), power: clamp(this.lastAim.power + (push ?? 0), 0.1, 1) };
+        this.lastAim = { angle: clamp(this.lastAim.angle + (turn ?? 0), AIM_UP, AIM_DOWN), power: clamp(this.lastAim.power + (push ?? 0), 0.1, 1) };
         audio.creak(this.lastAim.power);
       } else if (key === ' ' && !e.repeat) {
         if (this.sim.tappable) this.sim.useAbility(this.pointer());

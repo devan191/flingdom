@@ -291,6 +291,16 @@ describe('waves and outcomes', () => {
     expect(b.canThrow).toBe(false);
     expect(b.grab({ x: block.x * PPM, y: block.y * PPM })).toBe(false);
   });
+  it('a throw flies the way that it was aimed, even in a hurry', () => {
+    const b = battle({ blueprint: { ...plain(() => {}, 'archmage', 600), special: 'gravity' }, throws: 5, roster: [unit('slime'), unit('golem')] });
+    b.throwMonster(0, -1.45, 0);
+    for (let i = 0; i < 600 && !b.canThrow; i++) run(b, STEP);
+    (b as unknown as { heroTurnDue: boolean }).heroTurnDue = true;
+    const aimed = b.gravityFactor;
+    expect(b.throwMonster(1, -0.5, 0.5)).toBe(true);
+    expect(b.gravityFactor).not.toBe(aimed);
+    expect([...b.shots.values()].find((s) => s.kind === 'golem')!.body.getGravityScale()).toBe(aimed);
+  });
   it('wards protect a boss', () => {
     const b = battle({ blueprint: plain((q) => q.add('ward', 0, 0, 16, 24), 'archmage', 60), roster: [unit('imp', 3)] });
     b.throwMonster(0, -0.1, 0.72);
