@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A retro physics roguelite about an evicted demon lord, enormous fortresses and some very throwable monsters.",
+  "description": "Unwept: a story about a demon lord who hid his heart, told by walking, talking and knocking down castles.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

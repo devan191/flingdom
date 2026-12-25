@@ -2,7 +2,8 @@ import type { MonsterKind } from '../sim/defs';
 import { C } from './palette';
 import { Px } from './px';
 
-export type MonsterFrame = 'idle' | 'blink' | 'fly' | 'mini' | 'phase';
+/** ready: about to be thrown and loving it. hurt: just met a wall. happy: the wall lost. */
+export type MonsterFrame = 'idle' | 'blink' | 'fly' | 'mini' | 'phase' | 'ready' | 'hurt' | 'happy';
 type R = readonly string[];
 const W = '#ffffff';
 
@@ -241,6 +242,24 @@ const DRAW: Record<MonsterKind, (p: Px, f: MonsterFrame, evo: boolean, ramp: R) 
   },
 };
 
+/** Where each face keeps its eyes: left x, right x, top, width, height, and what colour a squint is drawn in. */
+const EYES: Record<MonsterKind, [lx: number, rx: number, y: number, w: number, h: number, squint: string]> = {
+  slime: [8, 16, 11, 4, 6, C.ink], imp: [8, 16, 12, 4, 4, C.ink], ghost: [8, 16, 8, 3, 6, C.ink], golem: [7, 17, 12, 4, 4, C.ink],
+  bat: [8, 15, 11, 5, 5, C.ink], cinder: [5, 13, 11, 5, 6, C.ink], frost: [8, 16, 11, 4, 5, C.ink], zapp: [7, 15, 9, 5, 5, C.ink],
+  gulp: [8, 16, 7, 4, 4, C.gold0], mole: [8, 15, 11, 5, 5, C.ink], bones: [7, 15, 9, 5, 6, C.gold0], mimic: [8, 16, 10, 4, 4, C.gold0],
+};
+function express(p: Px, kind: MonsterKind, f: 'ready' | 'hurt' | 'happy', ramp: R): void {
+  const [lx, rx, y, w, h, c] = EYES[kind];
+  if (f === 'ready') {
+    // Heavy lids slanting towards the middle: pure determination.
+    for (let i = 0; i <= w; i++) { const d = Math.round((i / w) * 2.4); p.rect(lx + i, y - 1, 1, 1 + d, ramp[3]).set(lx + i, y + d, C.ink); p.rect(rx + w - 1 - i, y - 1, 1, 1 + d, ramp[3]).set(rx + w - 1 - i, y + d, C.ink); }
+    return;
+  }
+  const mid = y + Math.floor(h / 2);
+  if (f === 'hurt') p.line(lx, mid - 2, lx + 3, mid, c).line(lx, mid + 2, lx + 3, mid, c).line(rx + 3, mid - 2, rx, mid, c).line(rx + 3, mid + 2, rx, mid, c);
+  else for (const x of [lx, rx]) p.set(x, mid + 1, c).set(x + 1, mid, c).set(x + 2, mid, c).set(x + 3, mid + 1, c).set(x + 1, mid - 1, c).set(x + 2, mid - 1, c);
+}
+
 function drawMini(kind: MonsterKind): Px {
   const p = new Px(18, 18);
   const ramp = kind === 'gulp' ? [C.lord1, C.lord2, C.lord3, C.night0] : RAMPS[kind][0];
@@ -262,7 +281,10 @@ function drawMini(kind: MonsterKind): Px {
 export function drawMonster(kind: MonsterKind, frame: MonsterFrame, evolved = false): Px {
   if (frame === 'mini') return drawMini(kind);
   const body = new Px(28, 28);
-  DRAW[kind](body, frame, evolved, RAMPS[kind][evolved ? 1 : 0]);
+  const ramp = RAMPS[kind][evolved ? 1 : 0];
+  const mood = frame === 'ready' || frame === 'hurt' || frame === 'happy' ? frame : null;
+  DRAW[kind](body, mood ? (mood === 'ready' ? 'idle' : 'blink') : frame, evolved, ramp);
+  if (mood) express(body, kind, mood, ramp);
   const p = new Px(evolved ? 34 : 30, evolved ? 34 : 30).blit(body, evolved ? 3 : 1, evolved ? 3 : 1);
   p.outline(frame === 'phase' ? C.glass1 : C.ink);
   // Evolved monsters carry a glowing rim so they read at a glance.

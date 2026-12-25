@@ -24,6 +24,12 @@ export interface Block extends EntityBase {
   look?: string;
   hp: number; maxHp: number;
   flag: boolean;
+  /** Where it was built, relative to a moving fortress's chassis (metres, radians). */
+  home: { x: number; y: number; a: number };
+  /** Knocked out of place: weakened, and on its way to becoming dust. */
+  loose: boolean;
+  /** Seconds this loose piece has lain still, and how long it lasts. Ruins last forever. */
+  rest: number; lasts: number;
 }
 export interface Foe extends EntityBase {
   type: 'foe';
@@ -64,7 +70,7 @@ export type SimEvent =
   | ({ t: 'launch'; kind: MonsterKind; echo: boolean } & At)
   | ({ t: 'impact'; force: number; mat: Material | 'ground' | 'foe' } & At)
   | { t: 'crack'; id: number; mat: Material }
-  | ({ t: 'break'; mat: Material; w: number; h: number; angle: number; vx: number; vy: number; split: boolean; eaten: boolean } & At)
+  | ({ t: 'break'; mat: Material; w: number; h: number; angle: number; vx: number; vy: number; split: boolean; eaten: boolean; /** Fell to dust by itself. */ crumbled: boolean } & At)
   | ({ t: 'explode'; r: number } & At)
   | ({ t: 'ability'; kind: MonsterKind; level: Level; r: number } & At)
   | ({ t: 'solid' } & At)

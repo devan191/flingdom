@@ -47,7 +47,7 @@ export class Reward extends Phaser.Scene {
     const evolved = r.stats.evolved;
     const got = takeReward(r, q);
     if (!got.ok) {
-      pickUnit(m, 'NO ROOM! WHO LEAVES?', 'YOUR CART ONLY FITS 8 MONSTERS.', () => true, (i) => { takeReward(r, q, i); this.next(); });
+      pickUnit(m, 'NO ROOM! WHO LEAVES?', 'Your cart only fits 8 monsters.', () => true, (i) => { takeReward(r, q, i); this.next(); });
       return;
     }
     if (r.stats.evolved > evolved) {

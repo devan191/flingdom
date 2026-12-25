@@ -1,7 +1,8 @@
+import { drawBoneLogo } from './gloom';
 import { C } from './palette';
 import { Px } from './px';
 
-/** Hand-drawn 5x7 capitals: seven rows of five bits each. */
+/** Hand-drawn 5x7 letters: rows of five bits each. Lowercase tails hang two rows lower. */
 const GLYPHS: Record<string, number[]> = {
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14],
   D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16],
@@ -23,6 +24,16 @@ const GLYPHS: Record<string, number[]> = {
   '&': [12, 18, 20, 8, 21, 18, 13], '"': [10, 10, 0, 0, 0, 0, 0], '*': [0, 17, 10, 4, 10, 17, 0],
   ';': [0, 12, 12, 0, 12, 4, 8], '=': [0, 0, 31, 0, 31, 0, 0], '<': [2, 4, 8, 16, 8, 4, 2], '>': [8, 4, 2, 1, 2, 4, 8],
   '[': [14, 8, 8, 8, 8, 8, 14], ']': [14, 2, 2, 2, 2, 2, 14], '#': [10, 10, 31, 10, 31, 10, 10], '$': [4, 15, 20, 14, 5, 30, 4],
+  a: [0, 0, 14, 1, 15, 17, 15], b: [16, 16, 30, 17, 17, 17, 30], c: [0, 0, 14, 17, 16, 17, 14],
+  d: [1, 1, 15, 17, 17, 17, 15], e: [0, 0, 14, 17, 31, 16, 14], f: [6, 8, 28, 8, 8, 8, 8],
+  g: [0, 0, 15, 17, 17, 17, 15, 1, 14], h: [16, 16, 30, 17, 17, 17, 17], i: [4, 0, 4, 4, 4, 4, 4],
+  j: [2, 0, 2, 2, 2, 2, 2, 2, 12], k: [16, 16, 18, 20, 24, 20, 18], l: [8, 8, 8, 8, 8, 8, 4],
+  m: [0, 0, 26, 21, 21, 21, 21], n: [0, 0, 30, 17, 17, 17, 17], o: [0, 0, 14, 17, 17, 17, 14],
+  p: [0, 0, 30, 17, 17, 17, 30, 16, 16], q: [0, 0, 15, 17, 17, 17, 15, 1, 1], r: [0, 0, 22, 24, 16, 16, 16],
+  s: [0, 0, 15, 16, 14, 1, 30], t: [8, 8, 28, 8, 8, 8, 6], u: [0, 0, 17, 17, 17, 17, 15],
+  v: [0, 0, 17, 17, 17, 10, 4], w: [0, 0, 17, 17, 21, 21, 10], x: [0, 0, 17, 10, 4, 10, 17],
+  y: [0, 0, 17, 17, 17, 17, 15, 1, 14], z: [0, 0, 31, 2, 4, 8, 31],
+  '~': [0, 0, 8, 21, 2, 0, 0],
   _: [0, 0, 0, 0, 0, 0, 31], '|': [4, 4, 4, 4, 4, 4, 4], '@': [14, 17, 23, 21, 23, 16, 14],
 };
 
@@ -41,18 +52,18 @@ export const FONT_HEIGHT = 9;
 
 /** White letters with an ink outline baked in; tint the text to colour it. */
 export function drawFont(): { sheet: Px; chars: FontChar[] } {
-  const sheet = new Px(128, 64);
-  const chars: FontChar[] = [{ code: 32, x: 126, y: 62, w: 1, h: 1, advance: 4 }];
+  const sheet = new Px(128, 128);
+  const chars: FontChar[] = [{ code: 32, x: 126, y: 126, w: 1, h: 1, advance: 4 }];
   let cx = 0;
   let cy = 0;
   for (const [ch, rows] of Object.entries(GLYPHS)) {
     const g = trim(rows);
-    const cell = new Px(g.w + 2, FONT_HEIGHT);
+    const cell = new Px(g.w + 2, rows.length + 2);
     rows.forEach((bits, j) => {
       for (let i = 0; i < g.w; i++) if ((bits >> (4 - g.x - i)) & 1) cell.set(i + 1, j + 1, '#ffffff');
     });
     cell.outline(C.ink, true);
-    if (cx + cell.w > 124) { cx = 0; cy += FONT_HEIGHT + 1; }
+    if (cx + cell.w > 124) { cx = 0; cy += FONT_HEIGHT + 3; }
     sheet.blit(cell, cx, cy);
     chars.push({ code: ch.charCodeAt(0), x: cx, y: cy, w: cell.w, h: cell.h, advance: g.w + 1 });
     cx += cell.w + 1;
@@ -61,28 +72,4 @@ export function drawFont(): { sheet: Px; chars: FontChar[] } {
 }
 
 /** The title, in chunky letters that look like they were flung there. */
-export function drawLogo(text: string, scale: number): Px {
-  const hop = [2, -3, 1, -2, 3, -1, 2, -4];
-  const glyphs = [...text].map((ch) => trim(GLYPHS[ch]));
-  const width = glyphs.reduce((s, g) => s + (g.w + 1) * scale, 0);
-  const face = new Px(width + 16, 7 * scale + 24);
-  const ramp = [C.gold0, C.gold0, C.gold1, C.gold1, C.gold2, C.gold2, C.coral];
-  let x = 6;
-  glyphs.forEach((g, n) => {
-    const y = 8 + hop[n % hop.length];
-    g.rows.forEach((bits, j) => {
-      for (let i = 0; i < g.w; i++) {
-        if (!((bits >> (4 - g.x - i)) & 1)) continue;
-        face.rect(x + i * scale, y + j * scale, scale, scale, ramp[j]);
-        if (!(j && (g.rows[j - 1] >> (4 - g.x - i)) & 1)) face.rect(x + i * scale, y + j * scale, scale, 1, C.cream0);
-      }
-    });
-    x += (g.w + 1) * scale;
-  });
-  const out = new Px(face.w, face.h);
-  for (let d = 6; d >= 1; d--) {
-    for (let j = 0; j < face.h; j++) for (let i = 0; i < face.w; i++) if (face.get(i, j)) out.set(i, j + d, d > 4 ? C.imp3 : C.imp2);
-  }
-  out.blit(face, 0, 0);
-  return out.outline(C.ink, true).outline(C.ink);
-}
+export const drawLogo = (text: string, scale: number): Px => drawBoneLogo([...text].map((ch) => trim(GLYPHS[ch])), scale);

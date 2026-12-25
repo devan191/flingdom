@@ -1,7 +1,7 @@
 /** The save file. Private browsing can refuse storage, so failures are ignored. */
 import type { RunState } from './run/state';
 
-export interface Settings { music: number; fx: number; shake: boolean; flash: boolean; speed: 1 | 1.5 | 2 }
+export interface Settings { music: number; fx: number; shake: boolean; flash: boolean; speed: 1 | 1.5 | 2; /** How much everybody talks during a battle: 0 not at all, 1 now and then, 2 constantly. */ chatter: 0 | 1 | 2 }
 export interface Save {
   version: 2;
   muted: boolean;
@@ -32,7 +32,7 @@ const KEY = 'flingdom.save.v2';
 
 export function blankSave(): Save {
   return {
-    version: 2, muted: false, settings: { music: 0.7, fx: 0.9, shake: true, flash: true, speed: 1 },
+    version: 2, muted: false, settings: { music: 0.7, fx: 0.9, shake: true, flash: true, speed: 1, chatter: 1 },
     introSeen: false, taught: false, deeds: 0, upgrades: {}, ascension: 0, engine: 'catapult', runs: 0, wins: 0,
     bestScore: 0, bestLoop: 0, daily: {}, achievements: [], story: [], feats: [],
     seen: { monsters: [], evolved: [], foes: [], relics: [], places: [] },
@@ -69,6 +69,7 @@ export function parseSave(json: string | null): Save {
       s.run = null;
     }
     if (![1, 1.5, 2].includes(s.settings.speed)) s.settings.speed = 1;
+    if (![0, 1, 2].includes(s.settings.chatter)) s.settings.chatter = 1;
     if (!['catapult', 'ballista', 'cannon'].includes(s.engine)) s.engine = 'catapult';
     s.settings.music = Math.min(1, Math.max(0, s.settings.music));
     s.settings.fx = Math.min(1, Math.max(0, s.settings.fx));

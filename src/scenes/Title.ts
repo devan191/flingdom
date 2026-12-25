@@ -1,25 +1,28 @@
 import Phaser from 'phaser';
 import { C } from '../art/palette';
 import { audio } from '../audio/audio';
-import { HORIZON, VIEW_W } from '../config';
+import { VIEW_W } from '../config';
 import { route, startRun } from '../run/flow';
 import { affordable } from '../run/progress';
 import { dropRun, parkRun, resumeRun, savedRun, utcDate, type Slot } from '../run/state';
-import { MONSTER_KINDS } from '../sim/defs';
 import { save } from '../store';
-import { reducedMotion } from './fx';
-import { buildTextures } from './textures';
-import { backdrop, button, centred, confirm, enter, go, label, openSettings, pic, type Menu } from './ui';
-
-interface Flyer { img: Phaser.GameObjects.Image; vx: number; vy: number; spin: number }
+import { LONE_WINDOW } from '../art/gloom';
+import { flashOn, reducedMotion } from './fx';
+import { buildTextures, ensureGloom, ensureScenery } from './textures';
+import { button, centred, confirm, enter, go, label, openHelp, openSettings, type Menu } from './ui';
 
 /** The opening screen is only for a freshly loaded page. */
 let opened = false;
 
 export class Title extends Phaser.Scene {
-  private flyers: Flyer[] = [];
-  private wait = 1.2;
+  private drops: { x: number; y: number; s: number }[] = [];
+  private rain!: Phaser.GameObjects.Graphics;
+  private light!: Phaser.GameObjects.Rectangle;
+  private storm!: Phaser.GameObjects.Rectangle;
+  private tear: { x: number; y: number; from: number } | null = null;
   private lord!: Phaser.GameObjects.Image;
+  private t = 0;
+  private bolt = 9;
 
   constructor() {
     super('title');
@@ -27,19 +30,34 @@ export class Title extends Phaser.Scene {
 
   create(): void {
     buildTextures(this);
-    this.flyers = [];
-    this.wait = 1.2;
-    backdrop(this, 0, 0);
+    this.t = 0;
+    this.bolt = 9;
+    this.tear = null;
     const m = enter(this, 'title');
-    const lord = this.add.image(70, HORIZON + 2, 'lord-idle').setOrigin(0.5, 1).setScale(2).setDepth(8);
-    this.lord = lord;
+    this.add.image(0, 0, ensureGloom(this)).setOrigin(0).setDepth(0);
+    this.storm = this.add.rectangle(VIEW_W / 2, 270, VIEW_W, 540, 0xb9b4ff, 0).setDepth(1);
+    // The one light still burning up there.
+    const { x, y, w, h } = LONE_WINDOW;
+    this.light = this.add.rectangle(x + w / 2, y + h / 2, w, h, 0xffcf3f).setDepth(2);
+    this.add.ellipse(x + w / 2, y + h / 2, 60, 70, 0xffb03f, 0.1).setDepth(2);
+    // Whoever has nowhere else to be, sitting with the one who will not leave.
+    const { key } = ensureScenery(this, 'grave');
+    this.add.image(196, 440, key).setOrigin(0.5, 1).setScale(2).setTint(0x8c82ac).setDepth(4);
+    this.lord = this.add.image(122, 441, 'lord-sulk').setOrigin(0.5, 1).setScale(2).setTint(0x7a6d9c).setDepth(5);
+    for (const [k, px, py] of [['golem', 40, 462], ['ghost', 262, 448], ['imp', 300, 464], ['slime', 336, 474]] as const) this.add.image(px, py, `${k}-idle`).setOrigin(0.5, 1).setScale(1.5).setFlipX(px > 150).setTint(0x4a4268).setDepth(4);
+    for (const [y, a, ms] of [[452, 0.1, 26000], [482, 0.14, 19000], [512, 0.18, 14000]]) {
+      const mist = this.add.ellipse(VIEW_W / 2, y, 1500, 46, 0x6b5a94, a).setDepth(6);
+      if (!reducedMotion()) this.tweens.add({ targets: mist, x: VIEW_W / 2 + 190, duration: ms, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    this.rain = this.add.graphics().setDepth(7);
+    this.drops = Array.from({ length: 150 }, () => ({ x: Math.random() * 1100, y: Math.random() * 540, s: 0.5 + Math.random() }));
     if (opened || !audio.waiting) this.open(m);
     else this.hold(m);
   }
 
   /** Browsers keep a page silent until it is pressed, so the title waits to arrive with its music. */
   private hold(m: Menu): void {
-    const hint = centred(this, VIEW_W / 2, 170, 'PRESS ANYTHING TO START', 4, C.gold1).setAlpha(0);
+    const hint = centred(this, VIEW_W / 2, 250, 'Press any key', 3, C.cream1).setAlpha(0);
     this.tweens.add({ targets: hint, alpha: 1, delay: 350, duration: 450, ...(reducedMotion() ? {} : { yoyo: true, repeat: -1, hold: 500 }) });
     const start = () => {
       stop();
@@ -59,11 +77,11 @@ export class Title extends Phaser.Scene {
 
   private open(m: Menu): void {
     opened = true;
-    const logo = this.add.image(VIEW_W / 2, -80, 'logo').setDepth(12);
-    // Whole-number scale keeps the lettering crisp.
-    logo.setScale(Math.max(1, Math.floor(620 / logo.width)));
-    this.tweens.add({ targets: logo, y: 108, duration: reducedMotion() ? 1 : 900, ease: 'Bounce.Out' });
-    centred(this, VIEW_W / 2, 182, 'THE HEROES REPOSSESSED YOUR CASTLE.\nFLING EVERYTHING UNTIL THEY GIVE IT BACK.', 2, C.cream0);
+    const logo = this.add.image(VIEW_W / 2, 100, 'logo').setDepth(12).setAlpha(0);
+    this.tweens.add({ targets: logo, alpha: 1, duration: reducedMotion() ? 1 : 1800 });
+    // Now and then, one of the letters gives something away.
+    this.tear = { x: VIEW_W / 2 - logo.width / 2 + 208, y: 150, from: 150 };
+    centred(this, VIEW_W / 2, 184, 'He hid his heart where grief could not find it.\nA hundred years later, neither can he.', 2, '#d6cbe6');
 
     parkRun();
     const hasRun = !!savedRun('run');
@@ -72,9 +90,10 @@ export class Title extends Phaser.Scene {
   }
 
   private firstTime(m: Menu): void {
-    const b = button(m, VIEW_W / 2 - 150, 270, 300, 64, { label: 'PLAY', scale: 4, tone: 'main', onPress: () => go(this, 'story', { id: 'prologue', then: 'start' }) });
+    const b = button(m, VIEW_W / 2 - 150, 274, 300, 60, { label: 'BEGIN', scale: 3, onPress: () => go(this, 'world', { scene: 'home' }) });
     m.setFocus(b.item);
-    button(m, VIEW_W / 2 - 100, 350, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
+    button(m, VIEW_W / 2 - 150, 346, 300, 48, { label: 'HOW TO PLAY', onPress: () => openHelp(this) });
+    button(m, VIEW_W / 2 - 100, 404, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
   }
 
   private menu(m: Menu, hasRun: boolean): void {
@@ -82,15 +101,15 @@ export class Title extends Phaser.Scene {
     const fresh = () => (save.runs > 0 ? go(this, 'camp') : startRun(this));
     const resume = (slot: Slot) => { if (resumeRun(slot)) route(this); };
     const start = () => {
-      if (hasRun) confirm(m, 'START OVER?', 'YOUR CURRENT RUN WILL BE ABANDONED.', 'START OVER', () => { dropRun('run'); fresh(); });
+      if (hasRun) confirm(m, 'START OVER?', 'Your current run will be abandoned.', 'START OVER', () => { dropRun('run'); fresh(); });
       else fresh();
     };
     let y = 244;
     if (hasRun) {
-      m.setFocus(button(m, x, y, 300, 52, { label: 'CONTINUE', scale: 3, tone: 'main', onPress: () => resume('run') }).item);
+      m.setFocus(button(m, x, y, 300, 52, { label: 'CONTINUE', scale: 3, onPress: () => resume('run') }).item);
       y += 58;
     }
-    const b = button(m, x, y, 300, hasRun ? 44 : 56, { label: 'NEW RUN', scale: hasRun ? 2 : 3, tone: hasRun ? 'plain' : 'main', onPress: start });
+    const b = button(m, x, y, 300, hasRun ? 44 : 56, { label: 'NEW RUN', scale: hasRun ? 2 : 3, tone: hasRun ? 'quiet' : 'plain', onPress: start });
     if (!hasRun) m.setFocus(b.item);
     y += hasRun ? 50 : 62;
     const best = save.daily[utcDate()];
@@ -99,39 +118,39 @@ export class Title extends Phaser.Scene {
       const today = () => startRun(this, { mode: 'daily' });
       if (!daily) today();
       else if (daily.date === utcDate()) resume('dailyRun');
-      else confirm(m, 'AN OLDER SUMMONS', "YOU NEVER FINISHED IT. STARTING TODAY'S WILL REPLACE IT.", "START TODAY'S", today, { label: 'FINISH IT', act: () => resume('dailyRun') });
+      else confirm(m, 'AN OLDER SUMMONS', "You never finished it. Starting today's will replace it.", "START TODAY'S", today, { label: 'FINISH IT', act: () => resume('dailyRun') });
     } });
     y += 50;
     const home = button(m, x, y, 147, 44, { label: 'HOME', icon: 'deed', iconSize: 26, onPress: () => go(this, 'camp') });
     if (affordable()) home.root.add(this.add.rectangle(136, 10, 10, 10, 0xffcf3f).setStrokeStyle(2, 0x1a1026));
     button(m, x + 153, y, 147, 44, { label: 'CODEX', icon: 'icon-codex', iconSize: 26, onPress: () => go(this, 'codex') });
+    button(m, 756, 8, 146, 44, { label: 'HOW TO PLAY', tone: 'quiet', onPress: () => openHelp(this) });
     button(m, 908, 8, 46, 44, { icon: 'icon-gear', iconSize: 28, tone: 'quiet', onPress: () => openSettings(this) });
     if (save.bestScore) label(this, 14, 516, `BEST SCORE ${save.bestScore}   WINS ${save.wins}`, 2, C.cream2);
   }
 
   override update(_t: number, ms: number): void {
-    if (reducedMotion()) return;
     const dt = Math.min(ms, 50) / 1000;
-    this.wait -= dt;
-    if (this.wait <= 0) {
-      this.wait = 1.7;
-      const kind = MONSTER_KINDS[Math.floor(Math.random() * MONSTER_KINDS.length)];
-      this.lord.setTexture('lord-point');
-      this.time.delayedCall(500, () => this.lord.setTexture('lord-idle'));
-      this.flyers.push({ img: pic(this, 110, HORIZON - 70, `${kind}-fly`, 999).setScale(2).setDepth(7), vx: 330 + Math.random() * 190, vy: -330 - Math.random() * 130, spin: 3 + Math.random() * 6 });
+    this.t += dt;
+    // Somebody up there keeps nearly falling asleep.
+    this.light.setAlpha(0.72 + Math.sin(this.t * 2.1) * 0.12 + Math.sin(this.t * 7.3) * 0.08);
+    this.lord.setScale(2, 2 + Math.sin(this.t * 1.5) * 0.025);
+    const g = this.rain.clear();
+    if (reducedMotion()) return;
+    for (const d of this.drops) {
+      d.x -= 110 * d.s * dt;
+      d.y += 640 * d.s * dt;
+      if (d.y > 540) { d.y = -14; d.x = Math.random() * 1100; }
+      g.fillStyle(0x8f86c0, 0.16 + d.s * 0.16).fillRect(Math.round(d.x), Math.round(d.y), d.s > 1 ? 2 : 1, 8 + d.s * 8);
     }
-    this.flyers = this.flyers.filter((f) => {
-      f.vy += 420 * dt;
-      f.img.x += f.vx * dt;
-      f.img.y += f.vy * dt;
-      f.img.rotation += f.spin * dt;
-      if (f.img.x < VIEW_W + 40 && f.img.y < HORIZON - 14) return true;
-      if (f.img.x < VIEW_W + 40 && this.textures.exists('puff-0')) {
-        const p = this.add.sprite(f.img.x, HORIZON - 12, 'puff-0').setScale(2).setDepth(7);
-        p.play('puff').once('animationcomplete', () => p.destroy());
-      }
-      f.img.destroy();
-      return false;
-    });
+    if (this.tear) {
+      const w = this.tear;
+      const at = this.t % 7;
+      if (at > 4) { const f = at - 4; w.y = w.from + (f < 1 ? f * 5 : 5 + (f - 1) ** 2 * 190); if (w.y < 540) g.fillStyle(0xcfe6ff, 0.95).fillRect(w.x, w.y, 4, 7).fillRect(w.x + 1, w.y - 3, 2, 3); }
+    }
+    this.bolt -= dt;
+    if (this.bolt < 0) this.bolt = 13 + Math.random() * 14;
+    // Lightning too far away to hear.
+    this.storm.setAlpha(flashOn() && this.bolt < 0.5 ? (Math.sin(this.bolt * 34) > 0 ? 0.16 : 0.03) * (this.bolt * 2) : 0);
   }
 }

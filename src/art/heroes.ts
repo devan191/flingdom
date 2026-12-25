@@ -9,8 +9,11 @@ const KEY: Record<string, string> = {
   r: C.imp1, R: C.imp2, x: C.wood2, X: C.wood3, g: C.grass1, j: C.grass2, l: C.grass0, a: C.glass1, A: C.glass2, z: C.glass3, V: C.lord2, v: C.lord3, o: C.imp0,
 };
 
-export type FoePose = 'idle' | 'blink' | 'talk' | 'laugh' | 'panic';
-export const FOE_POSES: FoePose[] = ['idle', 'blink', 'talk', 'laugh', 'panic'];
+/** worry: watching something come over. sad: just lost a friend. dizzy: rang like a bell. */
+export type FoePose = 'idle' | 'blink' | 'talk' | 'laugh' | 'panic' | 'worry' | 'sad' | 'dizzy';
+export const FOE_POSES: FoePose[] = ['idle', 'blink', 'talk', 'laugh', 'panic', 'worry', 'sad', 'dizzy'];
+const drop = (p: Px, x: number, y: number) => p.rect(x, y, 1, 2, C.glass1).rect(x + 1, y + 2, 1, 2, C.glass0).set(x, y + 2, C.glass1);
+const cross = (p: Px, x: number, y: number, c: string) => p.line(x, y, x + 3, y + 3, c).line(x + 3, y, x, y + 3, c);
 
 /** A face twelve wide and ten tall with its top left corner at x, y. */
 function face(p: Px, x: number, y: number, pose: FoePose, eye: string = C.ink): Px {
@@ -22,6 +25,22 @@ function face(p: Px, x: number, y: number, pose: FoePose, eye: string = C.ink): 
   if (pose === 'laugh') {
     for (const e of [x + 1, x + 7]) p.set(e, y + 4, eye).set(e + 1, y + 3, eye).set(e + 2, y + 3, eye).set(e + 3, y + 4, eye);
     return p.rect(x + 3, y + 6, 6, 1, C.ink).rect(x + 3, y + 7, 6, 3, C.ink).rect(x + 4, y + 6, 4, 1, W).rect(x + 4, y + 9, 4, 1, C.imp1);
+  }
+  if (pose === 'worry') {
+    p.rect(x + 1, y + 2, 4, 4, W).rect(x + 7, y + 2, 4, 4, W).rect(x + 1, y + 2, 2, 2, eye).rect(x + 7, y + 2, 2, 2, eye);
+    p.line(x, y + 1, x + 4, y - 1, C.hair).line(x + 7, y - 1, x + 11, y + 1, C.hair);
+    drop(p, x + 12, y);
+    return p.rect(x + 5, y + 8, 3, 2, C.ink);
+  }
+  if (pose === 'sad') {
+    p.rect(x + 2, y + 4, 2, 2, eye).rect(x + 7, y + 4, 2, 2, eye).line(x, y + 3, x + 4, y + 1, C.hair).line(x + 7, y + 1, x + 11, y + 3, C.hair);
+    p.rect(x + 2, y + 6, 1, 3, C.glass1).rect(x + 8, y + 6, 1, 4, C.glass1);
+    return p.rect(x + 4, y + 9, 5, 1, C.ink).set(x + 3, y + 10, C.ink).set(x + 9, y + 10, C.ink);
+  }
+  if (pose === 'dizzy') {
+    cross(p, x + 1, y + 2, eye); cross(p, x + 7, y + 2, eye);
+    for (let i = 0; i < 7; i++) p.set(x + 3 + i, y + 8 + (i % 2), C.ink);
+    return p;
   }
   if (pose === 'blink') p.rect(x + 1, y + 5, 3, 1, eye).rect(x + 7, y + 5, 3, 1, eye);
   else p.rect(x + 2, y + 3, 2, 3, eye).rect(x + 7, y + 3, 2, 3, eye).set(x + 2, y + 3, W).set(x + 7, y + 3, W);
@@ -45,6 +64,7 @@ function person(look: Look, pose: FoePose): Px {
   const hand = (hx: number, hy: number) => p.rect(hx, hy, 3, 3, C.skin0).rect(hx + 2, hy + 1, 1, 2, C.skin1);
   if (pose === 'panic') { p.rect(x - 4, 16, 4, 11, hi).rect(x + w, 16, 4, 11, lo); hand(x - 4, 13); hand(x + w + 1, 13); }
   else if (pose === 'talk') { p.rect(x - 4, 26, 5, 4, hi).rect(x - 5, 23, 3, 4, hi).rect(x + w - 1, 26, 4, 7, lo); hand(x - 6, 20); hand(x + w, 32); }
+  else if (pose === 'worry') { p.rect(x - 3, 25, 4, 5, hi).rect(x + w - 1, 25, 4, 5, lo); hand(x + 1, 25); hand(x + w - 4, 25); }
   else if (pose === 'laugh') { p.rect(x - 3, 26, 4, 6, hi).rect(x + w - 1, 26, 4, 6, lo); hand(x + 1, 30); hand(x + w - 4, 30); }
   else { p.rect(x - 3, 26, 4, 7, hi).rect(x + w - 1, 26, 4, 7, lo); hand(x - 3, 32); hand(x + w, 32); }
   // Head.
@@ -78,6 +98,9 @@ const COMMON: Record<Exclude<FoeKind, 'reginald' | 'archmage' | 'captain' | 'kin
     p.ball(17, 15, 9, 9, STEEL).rect(8, 15, 19, 10, C.steel1).rect(8, 15, 4, 10, C.steel0).rect(23, 15, 4, 10, C.steel2).rect(8, 24, 19, 1, C.steel3);
     p.rect(16, 6, 3, 19, C.gold1).rect(18, 6, 1, 19, C.gold2).rect(10, 16, 15, 5, C.ink);
     if (pose === 'panic') p.rect(11, 16, 5, 5, W).rect(19, 16, 5, 5, W).rect(13, 18, 2, 2, C.ink).rect(20, 18, 2, 2, C.ink);
+    else if (pose === 'dizzy') { cross(p, 11, 17, W); cross(p, 19, 17, W); }
+    else if (pose === 'worry') p.rect(11, 16, 4, 4, W).rect(19, 16, 4, 4, W).rect(11, 16, 2, 2, C.ink).rect(19, 16, 2, 2, C.ink);
+    else if (pose === 'sad') p.rect(12, 18, 3, 2, W).rect(20, 18, 3, 2, W).rect(13, 21, 1, 3, C.glass1).rect(21, 21, 1, 3, C.glass1);
     else if (pose === 'blink' || pose === 'laugh') p.rect(12, 18, 3, 1, W).rect(20, 18, 3, 1, W);
     else p.rect(12, 17, 3, 3, W).rect(20, 17, 3, 3, W).rect(12, 18, 2, 2, C.ink).rect(20, 18, 2, 2, C.ink);
     for (let i = 0; i < 4; i++) p.rect(11 + i * 4, 22 + (pose === 'talk' || pose === 'laugh' ? 0 : 1), 1, pose === 'talk' || pose === 'laugh' ? 3 : 1, C.ink);
@@ -139,13 +162,13 @@ const COMMON: Record<Exclude<FoeKind, 'reginald' | 'archmage' | 'captain' | 'kin
   },
   goose(pose) {
     const p = new Px(26, 26);
-    const loud = pose === 'talk' || pose === 'laugh' || pose === 'panic';
+    const loud = pose === 'talk' || pose === 'laugh' || pose === 'panic' || pose === 'worry';
     p.ball(16, 17, 8, 6, [W, W, C.cream0, C.cream2]).rect(22, 12, 3, 4, W).rect(20, 14, 4, 3, C.cream0).line(12, 16, 19, 15, C.cream2).line(12, 18, 20, 18, C.cream2);
     if (pose === 'panic') p.rect(12, 7, 3, 9, W).rect(20, 6, 3, 9, W);
     for (let i = 0; i < 11; i++) p.rect(7 + Math.round(Math.sin(i / 4.5) * 2), 5 + i, 4, 1, i % 3 ? W : C.cream0);
     p.ball(9, 5, 3.6, 3.2, [W, W, C.cream0]).rect(3, 4, 4, 2, C.imp0).rect(3, loud ? 7 : 6, 4, 1, C.wood1);
     if (loud) p.rect(5, 6, 2, 1, C.imp1);
-    if (pose === 'laugh' || pose === 'blink') p.rect(8, 4, 2, 1, C.ink); else p.rect(8, 3, 2, pose === 'panic' ? 3 : 2, C.ink).set(8, 3, W);
+    if (pose === 'laugh' || pose === 'blink' || pose === 'sad' || pose === 'dizzy') p.rect(8, 4, 2, 1, C.ink); else p.rect(8, 3, 2, pose === 'panic' ? 3 : 2, C.ink).set(8, 3, W);
     p.line(7, 2, 11, 3, C.ink); // the eyebrow
     p.rect(13, 22, 2, 3, C.imp0).rect(18, 22, 2, 3, C.imp0).rect(11, 24, 4, 1, C.imp0).rect(16, 24, 4, 1, C.imp0).rect(7, 13, 5, 2, C.blue1).rect(8, 14, 3, 2, C.gold1);
     return finish(p);
@@ -379,12 +402,18 @@ function king(pose: FoePose): Px {
   return p.outline(C.ink);
 }
 
+/** Bosses do not do vulnerable, but they do sweat. */
+function boss(draw: (pose: FoePose) => Px, pose: FoePose, face: [x: number, y: number]): Px {
+  const p = draw(pose === 'worry' ? 'talk' : pose === 'sad' || pose === 'dizzy' ? 'blink' : pose);
+  if (pose === 'worry') { drop(p, face[0] - 3, face[1] - 3); drop(p, face[0] + 17, face[1] - 1); }
+  return grow(p);
+}
 export function drawFoe(kind: FoeKind, pose: FoePose): Px {
   switch (kind) {
-    case 'reginald': return grow(reginald(pose));
-    case 'archmage': return grow(archmage(pose));
-    case 'captain': return grow(captain(pose));
-    case 'king': return grow(king(pose));
+    case 'reginald': return boss(reginald, pose, [13, 14]);
+    case 'archmage': return boss(archmage, pose, [14, 15]);
+    case 'captain': return boss(captain, pose, [14, 12]);
+    case 'king': return boss(king, pose, [17, 14]);
     default: return trim(COMMON[kind](pose));
   }
 }

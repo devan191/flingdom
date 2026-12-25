@@ -71,6 +71,22 @@ export const MATERIALS: Record<Material, MaterialDef> = {
   chill: { density: 1.0, friction: 0.6, restitution: 0.05, toughness: 7, value: 18, splits: false, burns: 0, feel: 'glass', boom: 'frost' },
 };
 
+/** How buildings come apart. */
+export const WRECK = {
+  /** Everything is this much weaker than its toughness suggests. */
+  frail: 0.5,
+  /** How hard masonry hits masonry. */
+  tumble: 2.1,
+  /** Pixels out of place, or radians of lean, before a piece counts as knocked loose. */
+  shift: 26, lean: 0.5,
+  /** Loose pieces have lost their mortar. */
+  looseHp: 0.6, looseHarm: 1.7,
+  /** Share of the rubble that stays behind as ruins. The rest crumbles after lying still for a moment. */
+  ruins: 0.18, wait: 0.7,
+  /** How much of the rising difficulty goes into the health of the heroes. */
+  grit: 1.6,
+};
+
 // --- monsters -------------------------------------------------------------
 
 export type MonsterKind =
@@ -97,18 +113,18 @@ const mon = (name: string, evolved: string, ability: string, hint: string, evolv
   power: { hard: power[0], soft: power[1], glass: power[2], foe: power[3] },
 });
 export const MONSTERS: Record<MonsterKind, MonsterDef> = {
-  slime: mon('GLOOP', 'GLOOPOCALYPSE', 'SPLIT', 'SPLITS INTO 3 IN MID-AIR', 'SPLITS INTO 7 IN MID-AIR', 'common', 11, 3.6, 0.45, [0.8, 1.4, 2, 1.2]),
-  imp: mon('FIZZ', 'KABOOMBA', 'EXPLODE', 'EXPLODES ON COMMAND', 'HUGE BLAST THAT SCATTERS 4 BOMBLETS', 'common', 10, 3.6, 0.15, [0.7, 1, 2, 1]),
-  ghost: mon('MURMUR', 'BANSHEE', 'PHASE', 'SLIPS THROUGH A WALL, THEN HAUNTS WHOEVER IS INSIDE', 'PHASES THROUGH 3 WALLS AND SCREAMS AFTER EACH', 'common', 11, 3.4, 0.2, [0.6, 1.2, 2, 2.4]),
-  golem: mon('GRUDGE', 'OLD GRUDGE', 'SLAM', 'DROPS STRAIGHT DOWN LIKE AN ANVIL', 'SLAM SENDS A QUAKE THROUGH THE GROUND', 'common', 13, 6.5, 0.02, [2, 1.6, 2, 1.5]),
-  bat: mon('FLAPS', 'DUSKWING', 'SWOOP', 'SWOOPS TOWARDS YOUR POINTER', 'SWOOPS 3 TIMES, FASTER EACH TIME', 'common', 9, 3.4, 0.3, [0.9, 1.5, 2, 1.8]),
-  cinder: mon('CINDER', 'INFERNO', 'IGNITE', 'BURSTS INTO FLAMES THAT SPREAD THROUGH TIMBER', 'RAINS FIRE ALL THE WAY DOWN', 'uncommon', 10, 3.4, 0.2, [0.7, 1.3, 2, 1.3]),
-  frost: mon('BRR', 'PERMAFROST', 'FREEZE', 'FREEZES THE AREA: FROZEN THINGS SHATTER EASILY', 'FREEZES A HUGE AREA SOLID', 'uncommon', 11, 3.6, 0.1, [1, 1, 2, 1]),
-  zapp: mon('ZAPP', 'THUNDERJELL', 'ZAP', 'LIGHTNING JUMPS BETWEEN 4 TARGETS. LOVES IRON', 'LIGHTNING JUMPS BETWEEN 9 TARGETS', 'uncommon', 10, 3.2, 0.3, [0.8, 1, 2, 1.4]),
-  gulp: mon('GULP', 'EVENT HORIZON', 'INHALE', 'OPENS A HUNGRY VOID THAT DRAGS EVERYTHING IN', 'A BIGGER VOID THAT EXPLODES WHEN FULL', 'rare', 11, 3.4, 0.1, [0.8, 1, 2, 1]),
-  mole: mon('DIGBY', 'TREMORJAW', 'DIG', 'TUNNELS UNDERGROUND AND ERUPTS UNDER THE FOUNDATIONS', 'ERUPTS 3 TIMES ALONG THE TUNNEL', 'uncommon', 11, 4.2, 0.05, [1.2, 1.4, 2, 1.4]),
-  bones: mon('RATTLES', 'OSSUARY', 'SCATTER', 'BURSTS INTO 8 PIERCING BONES', 'BURSTS INTO 16 PIERCING BONES', 'uncommon', 10, 3.2, 0.25, [0.9, 1.5, 2.4, 1.6]),
-  mimic: mon('NIBBLES', 'GLUTTON', 'CHOMP', 'SWALLOWS BLOCKS WHOLE AND PAYS DOUBLE GOLD', 'SWALLOWS EVERYTHING NEARBY FOR TRIPLE GOLD', 'rare', 12, 4, 0.1, [1, 1.4, 2, 1.6]),
+  slime: mon('GLOOP', 'GLOOPOCALYPSE', 'SPLIT', 'Splits into 3 in mid-air', 'Splits into 7 in mid-air', 'common', 11, 3.6, 0.45, [0.8, 1.4, 2, 1.2]),
+  imp: mon('FIZZ', 'KABOOMBA', 'EXPLODE', 'Explodes on command', 'Huge blast that scatters 4 bomblets', 'common', 10, 3.6, 0.15, [0.7, 1, 2, 1]),
+  ghost: mon('MURMUR', 'BANSHEE', 'PHASE', 'Slips through a wall, then haunts whoever is inside', 'Phases through 3 walls and screams after each', 'common', 11, 3.4, 0.2, [0.6, 1.2, 2, 2.4]),
+  golem: mon('GRUDGE', 'OLD GRUDGE', 'SLAM', 'Drops straight down like an anvil', 'Slam sends a quake through the ground', 'common', 13, 6.5, 0.02, [2, 1.6, 2, 1.5]),
+  bat: mon('FLAPS', 'DUSKWING', 'SWOOP', 'Swoops towards your pointer', 'Swoops 3 times, faster each time', 'common', 9, 3.4, 0.3, [0.9, 1.5, 2, 1.8]),
+  cinder: mon('CINDER', 'INFERNO', 'IGNITE', 'Bursts into flames that spread through timber', 'Rains fire all the way down', 'uncommon', 10, 3.4, 0.2, [0.7, 1.3, 2, 1.3]),
+  frost: mon('BRR', 'PERMAFROST', 'FREEZE', 'Freezes the area: frozen things shatter easily', 'Freezes a huge area solid', 'uncommon', 11, 3.6, 0.1, [1, 1, 2, 1]),
+  zapp: mon('ZAPP', 'THUNDERJELL', 'ZAP', 'Lightning jumps between 4 targets. Loves iron', 'Lightning jumps between 9 targets', 'uncommon', 10, 3.2, 0.3, [0.8, 1, 2, 1.4]),
+  gulp: mon('GULP', 'EVENT HORIZON', 'INHALE', 'Opens a hungry void that drags everything in', 'A bigger void that explodes when full', 'rare', 11, 3.4, 0.1, [0.8, 1, 2, 1]),
+  mole: mon('DIGBY', 'TREMORJAW', 'DIG', 'Tunnels underground and erupts under the foundations', 'Erupts 3 times along the tunnel', 'uncommon', 11, 4.2, 0.05, [1.2, 1.4, 2, 1.4]),
+  bones: mon('RATTLES', 'OSSUARY', 'SCATTER', 'Bursts into 8 piercing bones', 'Bursts into 16 piercing bones', 'uncommon', 10, 3.2, 0.25, [0.9, 1.5, 2.4, 1.6]),
+  mimic: mon('NIBBLES', 'GLUTTON', 'CHOMP', 'Swallows blocks whole and pays double gold', 'Swallows everything nearby for triple gold', 'rare', 12, 4, 0.1, [1, 1.4, 2, 1.6]),
 };
 export const MONSTER_KINDS = Object.keys(MONSTERS) as MonsterKind[];
 /** Damage and ability strength per level. */
@@ -121,9 +137,9 @@ export interface Unit { kind: MonsterKind; level: Level }
 export type EngineKind = 'catapult' | 'ballista' | 'cannon';
 export interface EngineDef { name: string; hint: string; speed: number; power: number; hard: number; copies: number }
 export const ENGINES: Record<EngineKind, EngineDef> = {
-  catapult: { name: 'OLD BESSIE', hint: 'A TRUSTY CATAPULT. GOOD AT EVERYTHING.', speed: 1, power: 1, hard: 1, copies: 0 },
-  ballista: { name: 'THE SKEWER', hint: 'FAST, FLAT SHOTS THAT PUNCH THROUGH WALLS.', speed: 1.3, power: 0.95, hard: 1.35, copies: 0 },
-  cannon: { name: 'THE BELCHER', hint: 'EVERY SHOT BRINGS TWO SMALLER COPIES.', speed: 0.92, power: 0.8, hard: 0.9, copies: 2 },
+  catapult: { name: 'OLD BESSIE', hint: 'A trusty catapult. Good at everything.', speed: 1, power: 1, hard: 1, copies: 0 },
+  ballista: { name: 'THE SKEWER', hint: 'Fast, flat shots that punch through walls.', speed: 1.3, power: 0.95, hard: 1.35, copies: 0 },
+  cannon: { name: 'THE BELCHER', hint: 'Every shot brings two smaller copies.', speed: 0.92, power: 0.8, hard: 0.9, copies: 2 },
 };
 
 // --- heroes ---------------------------------------------------------------
@@ -135,25 +151,25 @@ export type FoeKind =
 export interface FoeDef { name: string; hint: string; hp: number; w: number; h: number; value: number; boss?: boolean; cost: number }
 const foe = (name: string, hint: string, hp: number, w: number, h: number, value: number, cost: number, boss = false): FoeDef => ({ name, hint, hp, w, h, value, cost, boss });
 export const FOES: Record<FoeKind, FoeDef> = {
-  squire: foe('SQUIRE', 'NEW ON THE JOB.', 16, 17, 26, 10, 1),
-  knight: foe('KNIGHT', 'HEAVY ARMOUR. HIT HIM HARD.', 48, 20, 28, 20, 2),
-  archer: foe('ARCHER', 'SHOOTS MONSTERS OUT OF THE SKY.', 16, 17, 27, 18, 2),
-  priest: foe('PRIEST', 'SHIELDS NEARBY HEROES AFTER EVERY THROW.', 20, 18, 28, 22, 3),
-  engineer: foe('ENGINEER', 'REPAIRS THE FORTRESS AFTER EVERY THROW.', 20, 18, 26, 20, 2),
-  mage: foe('MAGE', 'BLINKS AWAY FROM DANGER.', 18, 17, 30, 24, 3),
-  bombardier: foe('BOMBARDIER', 'FIRES BACK! CATCH THE BALL AND RETURN IT.', 26, 20, 26, 28, 4),
-  bailiff: foe('BAILIFF', 'CARRIES THE PAPERWORK. WORTH PLENTY.', 40, 20, 31, 60, 3),
-  goose: foe('GUARD GOOSE', 'NOBODY HIRED IT. NOBODY DARES FIRE IT.', 9, 17, 18, 15, 1),
-  cook: foe('COOK', 'FEEDS NEARBY HEROES BACK TO HEALTH.', 24, 21, 27, 20, 2),
-  jester: foe('JESTER', 'CARTWHEELS OUT OF THE WAY ONCE PER THROW.', 18, 17, 27, 26, 3),
-  bard: foe('BARD', 'WHILE THE SONG LASTS, HEROES TAKE LESS HARM.', 18, 18, 27, 24, 3),
-  alchemist: foe('ALCHEMIST', 'FULL OF POTIONS. HANDLE ROUGHLY.', 18, 18, 28, 24, 2),
-  taxman: foe('TAX MAN', 'TAKES GOLD EVERY TURN. EVICT HIM TO GET DOUBLE BACK.', 26, 18, 29, 20, 2),
-  paladin: foe('PALADIN', 'DIRECT HITS BOUNCE OFF. TRY DROPPING A ROOF.', 60, 22, 30, 36, 4),
-  reginald: foe('SIR REGINALD', 'HIS FORTRESS WALKS TOWARDS YOU.', 320, 40, 58, 250, 0, true),
-  archmage: foe('THE APPRAISER', 'BENDS GRAVITY. SMASH THE WARDS TO HURT HIM.', 250, 38, 64, 300, 0, true),
-  captain: foe('CAPTAIN ESCROW', 'FLIES A GALLEON. BALLOONS POP.', 380, 40, 60, 350, 0, true),
-  king: foe('KING ALDOUS', 'HE IS SITTING IN YOUR CHAIR.', 290, 48, 66, 500, 0, true),
+  squire: foe('SQUIRE', 'New on the job.', 16, 17, 26, 10, 1),
+  knight: foe('KNIGHT', 'Heavy armour. Hit him hard.', 48, 20, 28, 20, 2),
+  archer: foe('ARCHER', 'Shoots monsters out of the sky.', 16, 17, 27, 18, 2),
+  priest: foe('PRIEST', 'Shields nearby heroes after every throw.', 20, 18, 28, 22, 3),
+  engineer: foe('ENGINEER', 'Repairs the fortress after every throw.', 20, 18, 26, 20, 2),
+  mage: foe('MAGE', 'Blinks away from danger.', 18, 17, 30, 24, 3),
+  bombardier: foe('BOMBARDIER', 'Fires back! Catch the ball and return it.', 26, 20, 26, 28, 4),
+  bailiff: foe('BAILIFF', 'Carries the paperwork. Worth plenty.', 40, 20, 31, 60, 3),
+  goose: foe('GUARD GOOSE', 'Nobody hired it. Nobody dares fire it.', 9, 17, 18, 15, 1),
+  cook: foe('COOK', 'Feeds nearby heroes back to health.', 24, 21, 27, 20, 2),
+  jester: foe('JESTER', 'Cartwheels out of the way once per throw.', 18, 17, 27, 26, 3),
+  bard: foe('BARD', 'While the song lasts, heroes take less harm.', 18, 18, 27, 24, 3),
+  alchemist: foe('ALCHEMIST', 'Full of potions. Handle roughly.', 18, 18, 28, 24, 2),
+  taxman: foe('TAX MAN', 'Takes gold every turn. Evict him to get double back.', 26, 18, 29, 20, 2),
+  paladin: foe('PALADIN', 'Direct hits bounce off. Try dropping a roof.', 60, 22, 30, 36, 4),
+  reginald: foe('SIR REGINALD', 'His fortress walks towards you.', 320, 40, 58, 250, 0, true),
+  archmage: foe('THE APPRAISER', 'Bends gravity. Smash the wards to hurt him.', 250, 38, 64, 300, 0, true),
+  captain: foe('CAPTAIN ESCROW', 'Flies a galleon. Balloons pop.', 310, 40, 60, 350, 0, true),
+  king: foe('KING ALDOUS', 'He is sitting in your chair.', 290, 48, 66, 500, 0, true),
 };
 export const FOE_KINDS = Object.keys(FOES) as FoeKind[];
 
@@ -176,8 +192,8 @@ export const HAND = {
 
 export interface RegionDef { name: string; blurb: string; boss: FoeKind }
 export const REGIONS: RegionDef[] = [
-  { name: 'THE TOLL MARCHES', blurb: 'FARMLAND, TOLL ROADS AND PAPERWORK.', boss: 'reginald' },
-  { name: 'THE FROZEN AUDIT', blurb: 'ICE PALACES WHERE EVERY COIN IS COUNTED.', boss: 'archmage' },
-  { name: 'THE GILDED COAST', blurb: 'IRONWORKS, HARBOURS AND FAR TOO MUCH GUNPOWDER.', boss: 'captain' },
-  { name: 'YOUR OWN CASTLE', blurb: 'THEY HAVE REDECORATED.', boss: 'king' },
+  { name: 'THE TOLL MARCHES', blurb: 'Farmland, toll roads and paperwork.', boss: 'reginald' },
+  { name: 'THE FROZEN AUDIT', blurb: 'Ice palaces where every coin is counted.', boss: 'archmage' },
+  { name: 'THE GILDED COAST', blurb: 'Ironworks, harbours and far too much gunpowder.', boss: 'captain' },
+  { name: 'YOUR OWN CASTLE', blurb: 'They have redecorated.', boss: 'king' },
 ];

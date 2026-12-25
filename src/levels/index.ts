@@ -7,6 +7,7 @@ import { BOSSES } from './bosses';
 import { CASTLE } from './castle';
 import { COAST } from './coast';
 import { Kit, type Palette } from './kit';
+import { LANDMARKS } from './landmarks';
 import { MARCHES } from './marches';
 import type { RoomSet } from './props';
 import { WONDERS } from './wonders';
@@ -21,10 +22,12 @@ export interface Arch {
   special?: Blueprint['special'];
   /** What the rooms are for; otherwise the region decides. */
   rooms?: RoomSet[];
+  /** A complete picture: no yards are added, and it turns up more often. */
+  landmark?: boolean;
 }
 export interface FortressOrder { region: number; kind: FortKind; depth: number; difficulty: number; seed: number; avoid?: string[]; /** Share of the full garrison, when several strongholds stand in a row. */ share?: number }
 
-export const ARCHITECTURES: Arch[] = [...MARCHES, ...AUDIT, ...COAST, ...CASTLE, ...WONDERS, ...BOSSES];
+export const ARCHITECTURES: Arch[] = [...LANDMARKS, ...MARCHES, ...AUDIT, ...COAST, ...CASTLE, ...WONDERS, ...BOSSES];
 export const MAX_PIECES = 220;
 
 const PALETTES: Palette[][] = [
@@ -114,7 +117,7 @@ export function buildFortress(arch: Arch, o: FortressOrder): Blueprint {
     const k = new Kit(r, size, PALETTES[o.region][r() < 0.5 ? 0 : 1]);
     arch.build(k);
     if (o.kind !== 'boss') {
-      outworks(k, 46 + size * 80);
+      if (!arch.landmark) outworks(k, 46 + size * 80);
       const top = Math.max(...k.pieces.map((p) => p.y + p.h));
       const cut = Math.round(top * (0.3 + r() * 0.4));
       k.reskin(k.pick(HABITS[o.region]), 0, cut);
@@ -138,8 +141,8 @@ export function makeFortress(o: FortressOrder): Blueprint {
   const fits = ARCHITECTURES.filter((a) => a.regions.includes(o.region) && a.kinds.includes(o.kind));
   const fresh = fits.filter((a) => !o.avoid?.includes(a.id));
   const pool = fresh.length ? fresh : fits;
-  // Styles that belong to this region come up twice as often as visitors.
-  const weighted = pool.flatMap((a) => (a.regions[0] === o.region ? [a, a] : [a]));
+  // Styles that belong to this region come up twice as often as visitors, and landmarks more often still.
+  const weighted = pool.flatMap((a) => Array<Arch>(a.landmark ? 6 : a.regions[0] === o.region ? 2 : 1).fill(a));
   return buildFortress(weighted[Math.floor(makeRng(o.seed)() * weighted.length)], o);
 }
 

@@ -6,7 +6,7 @@ import { pendingScene } from '../story/when';
 import { markSeen, persist, save } from '../store';
 import { applyBattle, checkAchievements, openPending } from './progress';
 import { battleSetup } from './setup';
-import { autosave, choices, enterNode, here, newRun, run, setRun, type NewRun } from './state';
+import { autosave, here, newRun, run, setRun, type NewRun, type RunState } from './state';
 import type { BattleResult } from './types';
 
 /** A seed from the address bar, e.g. ?seed=1234 or ?seed=grumpy, to share a run. */
@@ -19,26 +19,34 @@ export function seedFromUrl(): number | undefined {
 
 export function startRun(scene: Phaser.Scene, o: NewRun = {}): void {
   setRun(newRun({ seed: seedFromUrl(), engine: save.engine, ...o }));
-  // The very first run skips the map and gets straight to flinging.
-  if (!save.taught && o.mode !== 'daily') enterNode(run(), choices(run())[0]);
   route(scene);
 }
 
 /** Goes wherever the run says we are. Used after every step and by CONTINUE. */
 export function route(scene: Phaser.Scene): void {
   const r = run();
-  const kind = here(r)?.kind;
-  if (r.phase === 'node' && kind === 'treasure') openPending(r, null);
   const spot = `${r.loop}/${r.region}/${r.path.length}/${r.phase}`;
   const id = r.told === spot ? null : pendingScene(r, save.story);
   if (id) r.told = spot;
   autosave();
-  if (id) return go(scene, 'story', { id, then: 'route' });
+  if (id) return go(scene, 'world', { scene: id });
   if (r.phase === 'won' || r.phase === 'lost') return go(scene, 'summary');
   if (r.phase === 'reward') return go(scene, 'reward');
-  if (r.phase === 'map' || !kind) return go(scene, 'map');
+  go(scene, 'world', {});
+}
+
+/** Steps into whatever is waiting at this stop: a cart, a fire, a stranger or a suitcase. */
+export function visit(scene: Phaser.Scene): void {
+  const r = run();
+  const kind = here(r)!.kind;
+  if (kind === 'treasure') { openPending(r, null); autosave(); return go(scene, 'reward'); }
   if (kind === 'shop' || kind === 'event' || kind === 'rest') return go(scene, kind);
-  const setup = battleSetup(r, makeSiege);
+  fight(scene);
+}
+
+/** Starts the battle for this stop. */
+export function fight(scene: Phaser.Scene): void {
+  const setup = battleSetup(run(), makeSiege);
   for (const b of [setup.blueprint, ...setup.further]) {
     for (const f of b.foes) markSeen('foes', f.kind);
     markSeen('places', b.id);
@@ -46,6 +54,8 @@ export function route(scene: Phaser.Scene): void {
   persist();
   go(scene, 'battle', setup);
 }
+/** What you would be up against, without starting anything. */
+export const preview = (r: RunState) => battleSetup(r, makeSiege);
 
 /** The battle scene calls this once, when its closing moments are over. */
 export function finishBattle(scene: Phaser.Scene, result: BattleResult): void {

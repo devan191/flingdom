@@ -69,6 +69,8 @@ export class Menu {
   layer = 0;
   focus: Item | null = null;
   onBack: (() => void) | null = null;
+  /** Off while the arrow keys are needed for walking. */
+  keys = true;
   private stack: { back: (() => void) | null; focus: Item | null }[] = [];
   private keyed = false;
   private bornAt: number;
@@ -120,6 +122,7 @@ export class Menu {
   private key(e: KeyboardEvent): void {
     audio.unlock();
     if (e.key === 'Escape') { if (this.ready) this.onBack?.(); return; }
+    if (!this.keys && !this.layer) return;
     if (e.key === 'Enter' || e.key === ' ') {
       if (e.repeat) return;
       if (this.focus) this.press(this.focus);
@@ -483,6 +486,14 @@ export function openSettings(s: Phaser.Scene): void {
   if (s.scene.isActive('settings')) return;
   s.scene.launch('settings', { from: s.scene.key });
   s.scene.bringToTop('settings');
+  s.scene.pause();
+}
+
+/** How to play, over whatever is on screen. */
+export function openHelp(s: Phaser.Scene): void {
+  if (s.scene.isActive('help')) return;
+  s.scene.launch('help', { from: s.scene.key });
+  s.scene.bringToTop('help');
   s.scene.pause();
 }
 

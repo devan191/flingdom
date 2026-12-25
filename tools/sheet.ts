@@ -3,8 +3,9 @@ import { writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 import { drawFont } from '../src/art/font';
 import { Px } from '../src/art/px';
-import { LAYERS, drawCamp, drawLayer, drawMapPaper, type LayerName } from '../src/art/scenery';
+import { LAYERS, drawCamp, drawLayer, type LayerName } from '../src/art/scenery';
 import * as S from '../src/art/sprites';
+import { drawFloor, drawPeddler, drawScenery, drawWall, FLOOR_H, FLOOR_W, SCENERY, stepping, WALL_H, type Floor, type Scenery } from '../src/art/world';
 import { ARENA_H, ARENA_W, GRASS } from '../src/config';
 import { LOOKS, PROPS } from '../src/levels/props';
 import { catalogue } from '../src/scenes/textures';
@@ -57,13 +58,30 @@ function flow(keys: string[], width: number, pad = 3): Px {
 const keys = Object.keys(all);
 const mk = ['slime', 'imp', 'ghost', 'golem', 'bat', 'cinder', 'frost', 'zapp', 'gulp', 'mole', 'bones', 'mimic'];
 png('monsters', flow(mk.flatMap((k) => [...['idle', 'blink', 'fly', 'mini'].map((f) => `${k}-${f}`), ...['idle', 'fly'].map((f) => `${k}3-${f}`)]).concat('ghost-phase'), 352), 4);
-png('heroes', flow(Object.keys(FOES).flatMap((k) => S.FOE_POSES.map((q) => `${k}-${q}`)).concat(keys.filter((k) => k.startsWith('wren'))), 374), 3);
+png('moods', flow(mk.flatMap((k) => ['idle', 'ready', 'hurt', 'happy'].flatMap((f) => [`${k}-${f}`, `${k}3-${f}`])).concat(keys.filter((k) => k.startsWith('emote-'))), 274), 4);
+png('heroes', flow(Object.keys(FOES).flatMap((k) => S.FOE_POSES.map((q) => `${k}-${q}`)).concat(keys.filter((k) => k.startsWith('wren'))), 640), 3);
 png('keepsakes', flow(keys.filter((k) => k.startsWith('keep-')), 260), 4);
 png('lord', flow(keys.filter((k) => k.startsWith('lord-')), 400), 3);
 png('engines', flow([...keys.filter((k) => k.startsWith('eng-')), ...['hand-open', 'hand-ready', 'hand-grab', 'mound', 'shield', 'frostlay', 'bone', 'cannonball', 'arrow', 'spark', 'ember', 'sign'], ...keys.filter((k) => /^(void|fire|fireball|puff|coin|flag)-\d/.test(k))], 330), 4);
 png('icons', flow([...RELICS.map((r) => `relic-${r.id}`), ...keys.filter((k) => /^(node|icon|frame|heart|crown)-/.test(k)), 'star', 'deed', 'medal'], 300), 4);
 png('font', drawFont().sheet, 4);
+{
+  const { sheet, chars } = drawFont();
+  const lines = ['Did you hear that? Something went "THUD" upstairs,', 'and the jug on my shelf quietly jumped. Fix it!', 'pack my box with five dozen liquor jugs (12 & 90%)', 'THE QUICK BROWN FOX: Percy, Wren, Gloam, Quincy'];
+  const p = new Px(300, 60);
+  lines.forEach((l, j) => { let x = 2; for (const ch of l) { const c = chars.find((q) => q.code === ch.charCodeAt(0))!; for (let b = 0; b < c.h; b++) for (let a = 0; a < c.w; a++) { const v = sheet.get(c.x + a, c.y + b); if (v) p.set(x + a, 2 + j * 13 + b, v); } x += c.advance; } });
+  png('words', p, 4);
+}
 png('logo', all.logo, 2);
+for (const k of Object.keys(SCENERY) as Scenery[]) all[`w-${k}`] = drawScenery(k);
+Object.assign(all, { 'w-peddler': drawPeddler('idle'), 'w-peddler-talk': drawPeddler('talk'), 'w-step0': stepping(all['lord-idle'], 0), 'w-step1': stepping(all['lord-idle'], 1), 'w-knight0': stepping(all['knight-idle'], 0) });
+png('world', flow(Object.keys(all).filter((k) => k.startsWith('w-')), 700, 6), 2);
+{
+  const p = new Px(FLOOR_W * 3 + 20, (FLOOR_H + 10) * 2 + WALL_H + 10);
+  ([0, 1, 2, 3, 'hall', 'kitchen'] as Floor[]).forEach((f, i) => p.blit(drawFloor(f), (i % 3) * (FLOOR_W + 10), Math.floor(i / 3) * (FLOOR_H + 10)));
+  (['hall', 'kitchen'] as const).forEach((f, i) => p.blit(drawWall(f), i * (FLOOR_W + 10), (FLOOR_H + 10) * 2));
+  png('floors', p, 2);
+}
 
 const wall = new Px(620, 400);
 for (let r = 0; r < 4; r++) {
@@ -102,7 +120,7 @@ for (let r = 0; r < 4; r++) {
   png(`region${r}`, p, 1);
   console.log(`region ${r}: ${ms.toFixed(0)}ms`);
 }
-for (const [n, f] of [['camp', drawCamp], ['map', drawMapPaper]] as const) { const t1 = performance.now(); const p = f(); console.log(`${n}: ${(performance.now() - t1).toFixed(0)}ms`); png(n, p, 1); }
+for (const [n, f] of [['camp', drawCamp]] as const) { const t1 = performance.now(); const p = f(); console.log(`${n}: ${(performance.now() - t1).toFixed(0)}ms`); png(n, p, 1); }
 
 // Contract checks: feet at the bottom (the lord keeps two spare rows, which the scenes allow for), and engine sizes.
 for (const k of keys.filter((k) => /-(idle|panic|cheer|base|point|cast|sulk)$/.test(k) && !mk.some((m) => k.startsWith(m)))) {

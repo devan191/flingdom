@@ -7,9 +7,9 @@ export const feelings = (seen: string[]): number => FEELINGS.filter((f) => seen.
 /** The scene waiting to be told at this point of the run, if any. Each is told once, ever. */
 export function pendingScene(r: RunState, seen: string[]): SceneId | null {
   if (r.mode === 'daily') return null;
-  const fresh = (id: string): SceneId | null => (id in SCENES && !seen.includes(id) ? (id as SceneId) : null);
+  const fresh = (id: string): SceneId | null => (id in SCENES && !seen.includes(id) ? id : null);
   const next = (prefix: string, from: number): SceneId | null => {
-    for (let i = from; `${prefix}-${i}` in SCENES; i++) if (!seen.includes(`${prefix}-${i}`)) return `${prefix}-${i}` as SceneId;
+    for (let i = from; `${prefix}-${i}` in SCENES; i++) if (!seen.includes(`${prefix}-${i}`)) return `${prefix}-${i}`;
     return null;
   };
   const home = seen.includes('after-3');
@@ -19,5 +19,13 @@ export function pendingScene(r: RunState, seen: string[]): SceneId | null {
   if (r.phase === 'reward') return boss && r.region < 3 ? fresh(`after-${r.region}`) : null;
   // No introductions once we already know how it went.
   if (seen.includes(`after-${r.region}`)) return null;
-  return r.phase === 'map' ? fresh(`region-${r.region}`) : boss ? fresh(`before-${r.region}`) : null;
+  if (r.phase === 'map') return here(r) ? null : fresh(`region-${r.region}`);
+  return boss ? fresh(`before-${r.region}`) : null;
+}
+
+/** Something lying in the rubble of the place you have just knocked down, if there is anything left to find in this region. */
+export function ruinScene(r: RunState, seen: string[]): SceneId | null {
+  const kind = here(r)?.kind;
+  if (r.mode === 'daily' || r.phase !== 'map' || (kind !== 'battle' && kind !== 'elite') || seen.includes(`after-${r.region}`)) return null;
+  return [r.region * 2, r.region * 2 + 1].map((i) => `ruin-${i}`).find((id) => !seen.includes(id)) ?? null;
 }

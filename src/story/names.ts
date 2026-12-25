@@ -1,10 +1,10 @@
 import type { FoeKind } from '../sim/defs';
 import { makeRng } from '../sim/rng';
 
-const FIRST = ['PERCIVAL', 'BARNABY', 'PRUDENCE', 'EDMUND', 'WINIFRED', 'OSBERT', 'MARGERY', 'CLIVE', 'AGNES', 'RUPERT', 'BEATRIX', 'NIGEL', 'HESTER', 'GODFREY', 'MABEL', 'CUTHBERT', 'DORIS', 'ALARIC', 'ENID', 'HUMPHREY', 'ROWENA', 'BASIL', 'MILDRED', 'TOBIAS', 'EDITH', 'GERALD', 'IVY', 'CEDRIC', 'MAUD', 'WILF', 'PEARL', 'NORBERT'];
-const LAST = ['DAMP', 'THISTLEWICK', 'OF LOWER BOGGING', 'CRUMB', 'THE PUNCTUAL', 'MARROW', 'PEBBLETON', 'THE ADEQUATE', 'DRIZZLE', 'OF THE CAR PARK', 'BUTTERWORTH', 'THE MILD', 'GRAVELY', 'PICKLES', 'THE SECOND CHOICE', 'NETTLES', 'OF NO FIXED ABODE', 'BRISKET', 'THE UNINSURED', 'WOBBLE', 'TURNIPSEED', 'THE ALLERGIC', 'FENWICK', 'OF ACCOUNTS'];
-const GEESE = ['GERTRUDE', 'MISTER BEAKS', 'THE COLONEL', 'BISCUIT', 'VENGEANCE', 'LADY HONKSWORTH', 'KEVIN', 'DOOM'];
-const OWN: Partial<Record<FoeKind, string>> = { reginald: 'REGINALD', archmage: 'APPRAISER', captain: 'ESCROW', king: 'ALDOUS' };
+const FIRST = ['Percival', 'Barnaby', 'Prudence', 'Edmund', 'Winifred', 'Osbert', 'Margery', 'Clive', 'Agnes', 'Rupert', 'Beatrix', 'Nigel', 'Hester', 'Godfrey', 'Mabel', 'Cuthbert', 'Doris', 'Alaric', 'Enid', 'Humphrey', 'Rowena', 'Basil', 'Mildred', 'Tobias', 'Edith', 'Gerald', 'Ivy', 'Cedric', 'Maud', 'Wilf', 'Pearl', 'Norbert'];
+const LAST = ['Damp', 'Thistlewick', 'of Lower Bogging', 'Crumb', 'the Punctual', 'Marrow', 'Pebbleton', 'the Adequate', 'Drizzle', 'of the Car Park', 'Butterworth', 'the Mild', 'Gravely', 'Pickles', 'the Second Choice', 'Nettles', 'of no Fixed Abode', 'Brisket', 'the Uninsured', 'Wobble', 'Turnipseed', 'the Allergic', 'Fenwick', 'of Accounts'];
+const GEESE = ['Gertrude', 'Mister Beaks', 'the Colonel', 'Biscuit', 'Vengeance', 'Lady Honksworth', 'Kevin', 'Doom'];
+const OWN: Partial<Record<FoeKind, string>> = { reginald: 'Reginald', archmage: 'the Appraiser', captain: 'Escrow', king: 'Aldous' };
 
 export interface Name { first: string; full: string }
 /** The same hero in the same battle always has the same name. */

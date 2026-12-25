@@ -93,6 +93,13 @@ it('all songs are different tunes', () => {
   expect(new Set(SONG_NAMES.map((n) => SONGS[n].stepSeconds)).size).toBe(SONG_NAMES.length);
 });
 
+it('battles are fast, and nothing else is', () => {
+  const beat = (n: (typeof SONG_NAMES)[number]) => SONGS[n].steps.flatMap((s) => s.voices).filter((v) => v.part === 'drum' && !v.hot).length / (SONGS[n].steps.length * SONGS[n].stepSeconds);
+  const wars = SONG_NAMES.filter((n) => /^(war|boss|king)/.test(n));
+  expect(wars.length).toBe(6);
+  for (const w of wars) for (const n of SONG_NAMES) if (!wars.includes(n)) expect(beat(w), `${w} against ${n}`).toBeGreaterThan(beat(n) * 1.15);
+});
+
 it('your own castle quotes the title march, two semitones lower', () => {
   const start = (n: 'title' | 'region3') => SONGS[n].steps.slice(0, 8).flatMap((s) => s.voices.filter((v) => v.part === 'lead').map((v) => v.midi));
   expect(start('region3')).toEqual(start('title').map((m) => m - 2));
@@ -109,7 +116,7 @@ describe('sound effects', () => {
         exponentialRampToValueAtTime: (v: number, t: number) => { ok(v, t); if (v <= 0) throw new Error('exponential ramp to zero'); },
       };
     };
-    const node = () => ({ gain: param(), frequency: param(), delayTime: param(), threshold: param(), ratio: param(), attack: param(), release: param(), connect() {}, disconnect() {} });
+    const node = () => ({ gain: param(), frequency: param(), detune: param(), delayTime: param(), threshold: param(), ratio: param(), attack: param(), release: param(), connect() {}, disconnect() {} });
     const source = () => {
       const s: { end: number; onended?: () => void } = { end: Infinity };
       return Object.assign(s, node(), {
@@ -120,7 +127,7 @@ describe('sound effects', () => {
     class FakeContext {
       state = 'running'; sampleRate = 8000; destination = {};
       get currentTime() { return state.now; }
-      createGain = node; createDelay = node; createBiquadFilter = node; createDynamicsCompressor = node;
+      createGain = node; createDelay = node; createBiquadFilter = node; createDynamicsCompressor = node; createConvolver = node;
       createOscillator = source; createBufferSource = source;
       createBuffer = (_c: number, n: number) => ({ getChannelData: () => new Float32Array(n) });
       createPeriodicWave = () => ({});
@@ -142,10 +149,10 @@ describe('sound effects', () => {
     let tick = () => {};
     Object.assign(globalThis, { AudioContext: FakeContext, document: { hidden: false, addEventListener() {} }, window: { setInterval: (f: () => void) => { tick = f; return 1; } } });
     const { audio } = await import('../src/audio/audio');
-    const { MATERIALS } = await import('../src/sim/defs');
+    const { MATERIALS, MONSTER_KINDS } = await import('../src/sim/defs');
     const mats = Object.keys(MATERIALS) as (keyof typeof MATERIALS)[];
 
-    audio.song('title');
+    audio.song('war3');
     audio.unlock();
     audio.intensity(1);
     for (let i = 0; i < 100; i++) { tick(); advance(0.04); }
@@ -154,13 +161,15 @@ describe('sound effects', () => {
     const plays: Record<string, () => void> = {
       creak: () => audio.creak(0.5), fling: () => audio.fling(1), boom: () => audio.boom(), split: () => audio.split(), phase: () => audio.phase(true),
       ignite: () => audio.ignite(), freeze: () => audio.freeze(), zap: () => audio.zap(9), vortex: () => audio.vortex(), slam: () => audio.slam(),
-      swoop: () => audio.swoop(), dig: () => audio.dig(), erupt: () => audio.erupt(), chomp: () => audio.chomp(), bones: () => audio.bones(), scream: () => audio.scream(),
+      swoop: () => audio.swoop(), dig: () => audio.dig(), erupt: () => audio.erupt(), chomp: () => audio.chomp(), bones: () => audio.bones(), scream: () => audio.scream(), whoosh: () => audio.whoosh(), rumble: () => audio.rumble(),
       grab: () => audio.grab(), hold: () => audio.hold(1), hurl: () => audio.hurl(1), denied: () => audio.denied(), kill: () => audio.kill(),
       heartUp: () => audio.heart(true), heartDown: () => audio.heart(false), shieldUp: () => audio.shieldUp(), shieldBreak: () => audio.shieldBreak(), repair: () => audio.repair(),
       blink: () => audio.blink(), arrow: () => audio.arrow(), cannon: () => audio.cannon(), warn: () => audio.warn(), stomp: () => audio.stomp(),
       low: () => audio.gravity('low'), high: () => audio.gravity('high'), normal: () => audio.gravity('normal'), boss: () => audio.boss(), wave: () => audio.wave(),
       coin: () => audio.coin(30), poof: () => audio.poof(), click: () => audio.click(), hover: () => audio.hover(), buy: () => audio.buy(), reveal: () => audio.reveal(2),
       evolve: () => audio.evolve(), achievement: () => audio.achievement(), crown: () => audio.crown(2), win: () => audio.win(), lose: () => audio.lose(),
+      ...Object.fromEntries((['gasp', 'ow', 'laugh', 'scream', 'fly'] as const).map((w) => [`hero ${w}`, () => audio.hero(w, 300)])),
+      ...Object.fromEntries(MONSTER_KINDS.flatMap((k) => (['go', 'bonk', 'yay'] as const).map((w) => [`${k} ${w}`, () => audio.monster(k, w)]))),
       ...Object.fromEntries(mats.flatMap((m) => [[`hit ${m}`, () => audio.hit(m, 30)], [`break ${m}`, () => audio.shatter(m)]])),
     };
     for (const [name, play] of Object.entries(plays)) {
@@ -185,7 +194,7 @@ describe('sound effects', () => {
     audio.song('boss');
     audio.song('boss');
     tick();
-    expect(decks()).toEqual(['title', 'boss']);
+    expect(decks()).toEqual(['war3', 'boss']);
     for (let i = 0; i < 120; i++) { advance(0.04); tick(); }
     expect(decks()).toEqual(['boss']);
     audio.musicVolume = 2;

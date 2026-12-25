@@ -77,7 +77,7 @@ export class Shop extends Phaser.Scene {
       pickUnit(m, 'TRAIN WHO?', 'GAINS ONE LEVEL.', (u) => u.level < 3, (i) => { if (pay(r, train)) { this.train(i); s.trained = true; this.again(); } }));
     const bye = priceOf(r, PRICES.remove);
     service(484, 'SAY GOODBYE', bye, !s.removed && r.roster.length > ROSTER_MIN, () =>
-      pickUnit(m, 'WHO GOES HOME?', 'A SMALLER TEAM MEANS FEWER THROWS PER WAVE.', () => true, (i) => { if (pay(r, bye)) { dropUnit(r, i); s.removed = true; this.again(); } }));
+      pickUnit(m, 'WHO GOES HOME?', 'A smaller team means fewer throws per wave.', () => true, (i) => { if (pay(r, bye)) { dropUnit(r, i); s.removed = true; this.again(); } }));
     service(716, 'NEW STOCK', rerollPrice(r), true, () => { if (rerollShop(r)) { this.chosen = 0; audio.reveal(0); this.again(); } });
 
     button(m, VIEW_W / 2 - 130, 414, 260, 50, { label: 'LEAVE', scale: 3, onPress: () => this.leave() });
@@ -97,10 +97,10 @@ export class Shop extends Phaser.Scene {
       slot.sold = true;
       const before = r.stats.evolved;
       takeReward(r, reward, replace);
-      if (r.stats.evolved > before) { audio.evolve(); toast(this, 'IT EVOLVED!', 'YOUR MONSTERS MERGED INTO SOMETHING MUCH BIGGER.'); } else audio.buy();
+      if (r.stats.evolved > before) { audio.evolve(); toast(this, 'IT EVOLVED!', 'Your monsters merged into something much bigger.'); } else audio.buy();
       this.again();
     };
-    if (reward.type === 'monster' && !canAdd(r, reward.unit)) pickUnit(m, 'NO ROOM! WHO LEAVES?', 'YOUR CART ONLY FITS 8 MONSTERS.', () => true, take);
+    if (reward.type === 'monster' && !canAdd(r, reward.unit)) pickUnit(m, 'NO ROOM! WHO LEAVES?', 'Your cart only fits 8 monsters.', () => true, take);
     else take();
   }
   private again(): void {

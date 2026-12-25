@@ -364,37 +364,3 @@ export function drawCamp(): Px {
   for (const [y, d, c] of [[380, 1, C.wood1], [398, -1, C.wood1]] as const) { p.rect(d > 0 ? 500 : 484, y, 50, 13, C.ink).rect(d > 0 ? 501 : 485, y + 1, 48, 11, c).rect(d > 0 ? 501 : 485, y + 1, 48, 2, C.wood0).rect(d > 0 ? 508 : 492, y + 6, 30, 2, C.cream0); }
   return p;
 }
-
-/** A hand-drawn campaign map on scorched parchment, ready for nodes on top. */
-export function drawMapPaper(): Px {
-  const p = new Px(VIEW_W, VIEW_H);
-  const r = makeRng(12);
-  const paper = [C.cream1, C.cream2, C.cream3, C.fur1, C.fur2];
-  const knots = Array.from({ length: 80 }, () => r() * 9);
-  const wob = (v: number, o: number) => { const i = v / 13 + o; const k = Math.floor(i); const f = i - k; return knots[k % 80] * (1 - f) + knots[(k + 1) % 80] * f + (((v * 7919) >> 3) % 3) * 0.5; };
-  for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) {
-    const edge = Math.min(x - 12 - wob(y, 0), VIEW_W - 12 - wob(y, 31) - x, y - 10 - wob(x, 7), VIEW_H - 10 - wob(x, 52) - y);
-    if (edge < 0) { p.data[y * VIEW_W + x] = (x + y) % 32 < 2 || (x - y + 960) % 32 < 2 ? C.night1 : C.night0; continue; }
-    const blot = Math.sin(x / 61) * Math.sin(y / 47) + Math.sin((x + y) / 90);
-    const v = Math.max(0, 1 - edge / 60) * 2.6 + 0.45 + blot * 0.28 + (bayer(x, y) - 0.5) * 0.7;
-    p.data[y * VIEW_W + x] = edge < 2 ? C.ink : paper[Math.max(0, Math.min(4, Math.floor(v)))];
-  }
-  const ink = C.cream3;
-  const mountain = (x: number, y: number, s: number) => { p.line(x - s, y, x, y - s * 1.1, ink).line(x, y - s * 1.1, x + s, y, ink); for (let k = 1; k < 5; k++) p.line(x + k * s * 0.16, y - s * 1.1 + k * s * 0.18, x + k * s * 0.13, y - s * 0.2, ink); };
-  const tree = (x: number, y: number) => { p.line(x, y, x, y - 4, ink).line(x - 4, y - 4, x, y - 13, ink).line(x, y - 13, x + 4, y - 4, ink).line(x - 4, y - 4, x + 4, y - 4, ink); };
-  for (let k = 0; k < 24; k++) mountain(66 + k * 31 + r() * 14, 78 + (k % 3) * 15 + r() * 8, 11 + r() * 12);
-  for (let k = 0; k < 64; k++) tree(56 + (k % 32) * 27 + r() * 16, (k < 32 ? 452 : 482) + r() * 16);
-  for (let k = 0; k < 14; k++) { const [x, y] = [70 + r() * 820, 160 + r() * 230]; for (let i = 0; i < 18; i++) p.set(x + i, y + Math.sin(i * 0.9) * 1.6, ink); }
-  // Compass rose: eight split points inside a ring.
-  const [ox, oy] = [876, 92];
-  for (let a = 0; a < 200; a++) { const t = (a / 200) * 6.283; p.set(ox + Math.cos(t) * 24, oy + Math.sin(t) * 24, C.fur1); if (a % 5 < 3) p.set(ox + Math.cos(t) * 27, oy + Math.sin(t) * 27, ink); }
-  for (const long of [false, true]) for (let y = -36; y <= 36; y++) for (let x = -36; x <= 36; x++) {
-    const [u, v] = long ? [Math.abs(x), Math.abs(y)] : [Math.abs(x + y) * 0.9, Math.abs(x - y) * 0.9];
-    const [lo, hi] = [Math.min(u, v), Math.max(u, v)];
-    if (hi + lo * 4.5 > (long ? 36 : 25)) continue;
-    const dark = long ? (Math.abs(x) > Math.abs(y) ? x * y > 0 : x * y < 0) : Math.abs(x) > Math.abs(y);
-    p.set(ox + x, oy + y, dark ? C.fur2 : long && y < -Math.abs(x) ? C.imp1 : C.cream0);
-  }
-  p.ball(ox, oy, 4, 4, [C.gold0, C.gold1, C.gold2]);
-  return p;
-}

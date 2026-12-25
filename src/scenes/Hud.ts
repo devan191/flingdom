@@ -10,8 +10,9 @@ import { text } from './fx';
 import { openSettings } from './ui';
 
 const CARD = { w: 50, h: 62, gap: 54, x: 12, y: 578 };
-/** Middle of the screen. */
+/** Middle of the screen, and of the open sky on the player's side, where nothing is ever built. */
 const CX = ARENA_W / 2;
+const SKY = 206;
 
 /** Everything that stays put on screen during a battle. Runs as its own scene above the battlefield. */
 export class Hud extends Phaser.Scene {
@@ -78,10 +79,10 @@ export class Hud extends Phaser.Scene {
     this.foeText = text(this, 1042, 16, '', 2).setOrigin(1, 0);
     this.stageText = text(this, 1042, 40, '', 2, C.gold1).setOrigin(1, 0).setVisible(sim.stages > 1);
 
-    this.bossName = text(this, CX, 12, '', 2, C.gold1).setOrigin(0.5, 0);
-    this.chainText = text(this, CX, 96, '', 4, C.gold1).setOrigin(0.5);
-    this.prompt = text(this, CX, 134, '', 3, C.gold0).setOrigin(0.5).setVisible(false);
-    this.banner = text(this, CX, 178, '', 3, C.cream0).setOrigin(0.5).setAlpha(0);
+    this.bossName = text(this, CX - 128, 7, '', 2, C.gold1).setOrigin(1, 0);
+    this.chainText = text(this, SKY, 168, '', 4, C.gold1).setOrigin(0.5);
+    this.prompt = text(this, SKY, 214, '', 2, C.gold0).setOrigin(0.5).setCenterAlign().setMaxWidth(330).setVisible(false);
+    this.banner = text(this, SKY, 262, '', 2, C.cream0).setOrigin(0.5).setCenterAlign().setMaxWidth(340).setAlpha(0);
     this.info = text(this, 0, 578, '', 2, C.gold1);
     this.hintText = text(this, 0, 600, '', 2, C.cream1);
     this.tipBox = this.add.graphics().setDepth(5);
@@ -136,7 +137,7 @@ export class Hud extends Phaser.Scene {
       this.hintText.setText(u.level === 3 ? def.evolvedHint : def.hint).setMaxWidth(Math.max(150, 940 - x));
     } else {
       this.info.setText('OUT OF MONSTERS');
-      this.hintText.setText('USE THE DEMON HAND WHILE THE DUST SETTLES.').setMaxWidth(700);
+      this.hintText.setText('Use the Demon Hand while the dust settles.').setMaxWidth(700);
     }
   }
 
@@ -174,8 +175,8 @@ export class Hud extends Phaser.Scene {
   private openingTitle(): void {
     const { battle } = this;
     const { stages, boss } = battle.sim;
-    this.announce(!boss && stages > 1 ? `${stages} STRONGHOLDS, ONE BEHIND THE OTHER. ` : '');
-    if (battle.setup.tutorial) this.time.delayedCall(2300, () => { if (this.thrown === 0) this.teach('DRAG BACK, THEN LET GO', true); });
+    this.announce(!boss && stages > 1 ? `${stages} strongholds, one behind the other. ` : '');
+    if (battle.setup.tutorial) this.time.delayedCall(2300, () => { if (this.thrown === 0) this.teach('Drag back, then let go', true); });
   }
   /** Called when the next stronghold has rolled into place. */
   arrive(): void {
@@ -190,7 +191,7 @@ export class Hud extends Phaser.Scene {
     const a = text(this, CX, 190, battle.title, 5, C.cream0).setOrigin(0.5);
     if (a.width > ARENA_W - 60) a.setFontSize(27);
     const n = battle.sim.foes.size;
-    const b = text(this, CX, 236, boss ? `${FOES[boss.kind].name} - ${FOES[boss.kind].hint}` : `${extra}${n} HERO${n === 1 ? '' : 'ES'} INSIDE. NONE OF THEM PAY RENT.`, 2, C.butter).setOrigin(0.5);
+    const b = text(this, CX, 236, boss ? `${FOES[boss.kind].name} - ${FOES[boss.kind].hint}` : `${extra}${n} hero${n === 1 ? '' : 'es'} inside.`, 2, C.butter).setOrigin(0.5);
     for (const [o, from] of [[a, -500], [b, ARENA_W + 540]] as const) {
       o.x = from;
       this.tweens.chain({ targets: o, tweens: [{ x: CX, duration: 420, ease: 'Back.Out' }, { alpha: 0, duration: 300, delay: 1900 }], onComplete: () => o.destroy() });
@@ -312,7 +313,7 @@ export class Hud extends Phaser.Scene {
     else this.prompt.setVisible(false);
 
     if (battle.setup.tutorial && !Hud.knowsHand && this.thrown >= 1 && !this.coach && !battle.over && sim.shots.size === 0 && sim.dread >= sim.grabCost) {
-      this.teach('GRAB ANY BLOCK OR HERO AND FLING IT!', false);
+      this.teach('Grab any block or hero and fling it!', false);
     }
     this.drawMeters(dt);
     this.drawTip();
@@ -342,12 +343,12 @@ export class Hud extends Phaser.Scene {
       const share = Math.max(0, boss.hp / boss.maxHp);
       this.bossTrail = Math.max(share, this.bossTrail - dt * 0.35);
       this.bossName.setText(FOES[boss.kind].name);
-      const [bx, by, bw] = [CX - 160, 34, 320];
+      const [bx, by, bw] = [CX - 116, 9, 300];
       g.fillStyle(num(C.ink)).fillRect(bx - 4, by - 4, bw + 8, 20).fillStyle(num(C.gold1)).fillRect(bx - 2, by - 2, bw + 4, 16).fillStyle(num(C.night0)).fillRect(bx, by, bw, 12);
       g.fillStyle(num(C.cream0)).fillRect(bx, by, bw * this.bossTrail, 12);
       const warded = sim.wards > 0;
       g.fillStyle(num(warded ? C.glass2 : C.imp1)).fillRect(bx, by, bw * share, 12).fillStyle(num(warded ? C.glass1 : C.imp0)).fillRect(bx, by + 1, bw * share, 3);
-      for (let i = 0; i < sim.wards; i++) g.fillStyle(num(C.ink)).fillRect(bx + i * 16, by + 18, 12, 12).fillStyle(num(C.glass1)).fillRect(bx + 2 + i * 16, by + 20, 8, 8);
+      for (let i = 0; i < sim.wards; i++) g.fillStyle(num(C.ink)).fillRect(bx + bw + 12 + i * 16, by, 12, 12).fillStyle(num(C.glass1)).fillRect(bx + bw + 14 + i * 16, by + 2, 8, 8);
     }
   }
 

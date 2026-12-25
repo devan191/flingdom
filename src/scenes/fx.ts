@@ -8,6 +8,8 @@ import { CHIPS } from './textures';
 
 export const DEPTH = { sky: 0, far: 1, hills: 2, ground: 4, props: 6, trail: 8, world: 10, shot: 14, chips: 18, fx: 20, hud: 40, panel: 60 };
 
+/** Nobody in this story ever sees full daylight. Tints for the distance and for the ground. */
+export const DUSK = { far: 0x8478a8, near: 0xb3a6cc };
 export const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const shakeOn = () => save.settings.shake && !reducedMotion();
 export const flashOn = () => save.settings.flash && !reducedMotion();

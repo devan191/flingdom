@@ -6,23 +6,23 @@ import type { Mods } from '../sim/relics';
 export interface Upgrade { id: string; name: string; room: string; ranks: string[]; costs: number[] }
 export const UPGRADES: Upgrade[] = [
   { id: 'sofa', name: 'THE GOOD SOFA', room: 'LIVING ROOM', costs: [6, 10, 16],
-    ranks: ['START RUNS WITH 120 GOLD FROM BETWEEN THE CUSHIONS', 'START WITH 240 GOLD', 'START WITH 400 GOLD'] },
-  { id: 'hearth', name: 'WARM HEARTH', room: 'GREAT HALL', costs: [12, 24], ranks: ['+1 MAX HEART', '+2 MAX HEARTS'] },
+    ranks: ['Start runs with 120 gold from between the cushions', 'Start with 240 gold', 'Start with 400 gold'] },
+  { id: 'hearth', name: 'WARM HEARTH', room: 'GREAT HALL', costs: [12, 24], ranks: ['+1 max heart', '+2 max hearts'] },
   { id: 'cellar', name: 'DREADFUL CELLAR', room: 'BASEMENT', costs: [6, 11, 17],
-    ranks: ['START BATTLES WITH +10 DREAD', '+20 DREAD', '+35 DREAD'] },
+    ranks: ['Start battles with +10 dread', '+20 DREAD', '+35 DREAD'] },
   { id: 'statue', name: 'GRASPING STATUE', room: 'GARDEN', costs: [8, 14, 20],
-    ranks: ['THE DEMON HAND IS 15% STRONGER', '30% STRONGER', '50% STRONGER'] },
+    ranks: ['The Demon Hand is 15% stronger', '30% stronger', '50% stronger'] },
   { id: 'yard', name: 'DRILL YARD', room: 'COURTYARD', costs: [8, 13, 19, 26],
-    ranks: ['MONSTERS DEAL +6% DAMAGE', '+12% DAMAGE', '+18% DAMAGE', '+25% DAMAGE'] },
+    ranks: ['Monsters deal +6% damage', '+12% damage', '+18% damage', '+25% damage'] },
   { id: 'workshop', name: 'SIEGE WORKSHOP', room: 'STABLES', costs: [14, 22],
-    ranks: ['UNLOCKS THE SKEWER, A FAST BALLISTA', 'UNLOCKS THE BELCHER, A TRIPLE CANNON'] },
+    ranks: ['Unlocks the Skewer, a fast ballista', 'Unlocks the Belcher, a triple cannon'] },
   { id: 'kennel', name: 'MONSTER KENNEL', room: 'EAST WING', costs: [9, 13, 18],
-    ranks: ['ZAPP CAN JOIN YOUR RUNS', 'NIBBLES CAN JOIN YOUR RUNS', 'GULP CAN JOIN YOUR RUNS'] },
+    ranks: ['Zapp can join your runs', 'Nibbles can join your runs', 'Gulp can join your runs'] },
   { id: 'vault', name: 'CURSED VAULT', room: 'WEST WING', costs: [10, 18],
-    ranks: ['8 NEW RELICS CAN APPEAR', '7 MORE RELICS CAN APPEAR'] },
-  { id: 'gallery', name: 'TROPHY GALLERY', room: 'LONG HALL', costs: [28], ranks: ['CHOOSE FROM 4 REWARDS INSTEAD OF 3'] },
-  { id: 'kitchen', name: 'BUBBLING KITCHEN', room: 'KITCHEN', costs: [12], ranks: ['RESTING HEALS 1 MORE HEART'] },
-  { id: 'nursery', name: 'THE NURSERY', room: 'TOWER', costs: [20], ranks: ['ONE STARTING MONSTER BEGINS AT LEVEL 2'] },
+    ranks: ['8 new relics can appear', '7 more relics can appear'] },
+  { id: 'gallery', name: 'TROPHY GALLERY', room: 'LONG HALL', costs: [28], ranks: ['Choose from 4 rewards instead of 3'] },
+  { id: 'kitchen', name: 'BUBBLING KITCHEN', room: 'KITCHEN', costs: [12], ranks: ['Resting heals 1 more heart'] },
+  { id: 'nursery', name: 'THE NURSERY', room: 'TOWER', costs: [20], ranks: ['One starting monster begins at level 2'] },
 ];
 
 export const rank = (id: string): number => Math.max(0, Math.min(save.upgrades[id] ?? 0, UPGRADES.find((u) => u.id === id)!.costs.length));
@@ -57,14 +57,14 @@ export function metaMods(m: Mods): void {
 
 /** Rent increases: each level keeps everything from the ones before it. */
 export const ASCENSIONS: string[] = [
-  'THE USUAL TERMS.',
-  'HEROES HAVE MORE HEALTH.',
-  'YOU START WITH 1 LESS HEART.',
-  'SHOPS CHARGE 20% MORE.',
-  'ELITE FORTRESSES ARE MUCH TOUGHER.',
-  'RESTING HEALS 1 LESS HEART.',
-  'BOSSES ARE MUCH TOUGHER.',
-  'YOU EARN 20% LESS GOLD.',
-  'FLAPS CALLS IN SICK. YOU START WITH 4 MONSTERS.',
+  'The usual terms.',
+  'Heroes have more health.',
+  'You start with 1 less heart.',
+  'Shops charge 20% more.',
+  'Elite fortresses are much tougher.',
+  'Resting heals 1 less heart.',
+  'Bosses are much tougher.',
+  'You earn 20% less gold.',
+  'Flaps calls in sick. You start with 4 monsters.',
 ];
 export const MAX_ASCENSION = ASCENSIONS.length - 1;

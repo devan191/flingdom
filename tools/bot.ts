@@ -7,17 +7,19 @@ import { makeRng } from '../src/sim/rng';
 const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 const REACH: Record<string, number> = { slime: 150, imp: 34, ghost: 110, golem: 0, bat: 260, cinder: 40, frost: 50, zapp: 60, gulp: 50, mole: 200, bones: 110, mimic: 40 };
 
-export interface BotOptions extends BattleOptions { error?: number; useHand?: boolean; onEvent?: (e: SimEvent, b: Battle) => void; onStep?: (ms: number) => void }
+export interface BotOptions extends BattleOptions { error?: number; useHand?: boolean; /** Watch each throw to the end before the next, as people do. */ patient?: boolean; onEvent?: (e: SimEvent, b: Battle) => void; onStep?: (ms: number) => void }
 
 export function play(o: BotOptions): Battle {
   const r = makeRng((o.seed ?? 1) * 7919 + 11);
   const error = o.error ?? 2.5;
   const b = new Battle(o);
+  let settled = false;
   const tick = () => {
     const t0 = performance.now();
     b.step();
     o.onStep?.(performance.now() - t0);
     const ev = b.drainEvents();
+    if (ev.some((e) => e.t === 'settled' || e.t === 'won')) settled = true;
     if (o.onEvent) for (const e of ev) o.onEvent(e, b);
   };
   const aim = (tx: number, ty: number, v: number, lob: boolean): number | null => {
@@ -57,6 +59,8 @@ export function play(o: BotOptions): Battle {
         if (s && Math.hypot(s.x * PPM - tx, s.y * PPM - ty) < reach) b.useAbility({ x: tx, y: ty });
         tick();
       }
+      for (let t = 0, n = o.patient ? 60 * 8 : 0; t < n && !settled; t++) tick();
+      settled = false;
     }
     tick();
   }

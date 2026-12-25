@@ -65,7 +65,7 @@ export class Rest extends Phaser.Scene {
     new TopBar(m);
     new RosterBar(m, 478);
     centred(this, VIEW_W / 2, 62, 'CAMPFIRE', 4, C.gold1);
-    centred(this, VIEW_W / 2, 108, 'THE LANDLORD IS CLOSE. ONE GOOD THING BEFORE MORNING.', 2, C.cream1);
+    centred(this, VIEW_W / 2, 108, 'The landlord is close. One good thing before morning.', 2, C.cream1);
     r.roster.slice(0, 6).forEach((u, i) => {
       const p = pic(this, VIEW_W / 2 + (i % 2 ? 1 : -1) * (78 + Math.floor(i / 2) * 62), 186, u.level === 3 ? `${u.kind}3-idle` : `${u.kind}-idle`, 48);
       this.tweens.add({ targets: p, y: 182, duration: 520, yoyo: true, repeat: -1, delay: i * 110 });
@@ -80,8 +80,8 @@ export class Rest extends Phaser.Scene {
       route(this);
     };
     const n = Math.min(restHeal(r), r.maxHearts - r.hearts);
-    const nap = button(m, 130, 240, 340, 120, { label: 'SLEEP', scale: 3, icon: 'heart-on', iconSize: 48, sub: n ? `HEAL ${n} HEART${n > 1 ? 'S' : ''}` : 'YOU ARE ALREADY WELL RESTED', enabled: n > 0, onPress: () => { heal(r, n); audio.heart(true); done(); } });
-    const train = button(m, 490, 240, 340, 120, { label: 'TRAIN', scale: 3, icon: 'star', iconSize: 48, sub: 'ONE MONSTER GAINS A LEVEL', enabled: r.roster.some((u) => u.level < 3), onPress: () =>
+    const nap = button(m, 130, 240, 340, 120, { label: 'SLEEP', scale: 3, icon: 'heart-on', iconSize: 48, sub: n ? `Heal ${n} heart${n > 1 ? 's' : ''}` : 'You are already well rested', enabled: n > 0, onPress: () => { heal(r, n); audio.heart(true); done(); } });
+    const train = button(m, 490, 240, 340, 120, { label: 'TRAIN', scale: 3, icon: 'star', iconSize: 48, sub: 'One monster gains a level', enabled: r.roster.some((u) => u.level < 3), onPress: () =>
       pickUnit(m, 'TRAIN WHO?', 'GAINS ONE LEVEL.', (u) => u.level < 3, (i) => { const before = r.stats.evolved; levelUp(r, i); if (r.stats.evolved > before) audio.evolve(); else audio.crown(1); done(); }) });
     m.setFocus(n && r.hearts < r.maxHearts / 2 ? nap.item : train.item.enabled ? train.item : nap.item);
     button(m, VIEW_W / 2 - 130, 384, 260, 48, { label: 'KEEP MARCHING', tone: 'quiet', onPress: done });

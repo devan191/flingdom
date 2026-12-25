@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { LordPose } from '../art/sprites';
 import { ARENA_W, ARM_LENGTH, GRASS, GROUND_Y, PIVOT } from '../config';
 import type { EngineKind, Unit } from '../sim/defs';
-import { DEPTH } from './fx';
+import { DEPTH, DUSK } from './fx';
 import { BLEED, ENGINE_ANCHORS, LAYERS, ensureRegion } from './textures';
 
 export type Pose = LordPose | 'cast';
@@ -22,6 +22,7 @@ export class Stage {
   private kick = 0;
   private poseUntil = 0;
   private speakUntil = 0;
+  private gladUntil = 0;
   private t = 0;
   private readonly base: Phaser.GameObjects.Image;
   private readonly land: { o: Phaser.GameObjects.Image; pace: number; x: number }[];
@@ -41,9 +42,9 @@ export class Stage {
 
     // Distant things pass by more slowly when the party moves on.
     this.land = ([['sky', 0], ['far', 0.08], ['hills', 0.23]] as const).map(([name, pace]) => ({
-      o: scene.add.image(-BLEED, LAYERS[name].y - GRASS, `${name}-${region}`).setOrigin(0).setDepth(DEPTH[name]), pace, x: -BLEED,
+      o: scene.add.image(-BLEED, LAYERS[name].y - GRASS, `${name}-${region}`).setOrigin(0).setDepth(DEPTH[name]).setTint(DUSK.far), pace, x: -BLEED,
     }));
-    this.soil = scene.add.tileSprite(-BLEED, LAYERS.ground.y - GRASS, ARENA_W + BLEED * 2, LAYERS.ground.h, `ground-${region}`).setOrigin(0).setDepth(DEPTH.ground);
+    this.soil = scene.add.tileSprite(-BLEED, LAYERS.ground.y - GRASS, ARENA_W + BLEED * 2, LAYERS.ground.h, `ground-${region}`).setOrigin(0).setDepth(DEPTH.ground).setTint(DUSK.near);
 
     this.lord = scene.add.image(48, GROUND_Y + 1, 'lord-idle').setDepth(DEPTH.props + 4);
     this.lord.setOrigin(0.5, 1 - 2 / this.lord.height);
@@ -75,6 +76,11 @@ export class Stage {
   pose(p: Pose, ms: number): void {
     this.lord.setTexture(`lord-${p}`);
     this.poseUntil = this.t + ms / 1000;
+  }
+  /** The next monster in line enjoyed that. */
+  glad(seconds: number): void {
+    if (this.t >= this.gladUntil) this.hop = 1;
+    this.gladUntil = this.t + seconds;
   }
   /** Moves the lord's mouth for a moment. */
   speak(seconds: number): void {
@@ -120,7 +126,7 @@ export class Stage {
     this.rider.setVisible(this.riding !== null);
     if (this.riding) {
       const evolved = this.riding.level === 3 ? '3' : '';
-      const face = this.swinging ? 'fly' : this.t % 3.1 > 2.95 ? 'blink' : 'idle';
+      const face = this.swinging ? 'fly' : this.t < this.gladUntil ? 'happy' : this.aimed !== null ? 'ready' : this.t % 3.1 > 2.95 ? 'blink' : 'idle';
       this.rider.setTexture(`${this.riding.kind}${evolved}-${face}`);
       const hop = Math.sin(this.hop * Math.PI) * 20;
       if (this.swings) {

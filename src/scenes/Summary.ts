@@ -31,10 +31,10 @@ export class Summary extends Phaser.Scene {
     audio.win();
     const again = r.loop > 0;
     const story = again
-      ? 'ALDOUS APPEALED. ALDOUS LOST. HE STAYED FOR SUPPER ANYWAY, AND LEFT HIS CROWN BY THE DOOR.'
-      : r.mode === 'daily' ? 'THE SUMMONS IS ANSWERED. THE CHAIR IS YOURS UNTIL MIDNIGHT.'
-      : save.wins > 0 ? 'THE KETTLE IS ON. SAME TIME NEXT YEAR? CLAUSE TEN SAYS SO, AND YOU WROTE IT YOURSELF.'
-      : 'THE KETTLE IS ON. THERE ARE TWO CUPS OUT, AND A THIRD FOR WHOEVER COMES NEXT. IT STILL HURTS A LITTLE. THAT IS HOW YOU KNOW IT IS WORKING.';
+      ? 'Aldous appealed. Aldous lost. He stayed for supper anyway, and left his crown by the door.'
+      : r.mode === 'daily' ? 'The summons is answered. The chair is yours until midnight.'
+      : save.wins > 0 ? 'The kettle is on. Same time next year? Clause ten says so, and you wrote it yourself.'
+      : 'The kettle is on. There are two cups out, and a third for whoever comes next. It still hurts a little. That is how you know it is working.';
     centred(this, VIEW_W / 2, 50, again ? 'EVICTED AGAIN!' : 'HOME SWEET HOME', 5, C.gold1);
     const cast = ['slime-idle', 'imp-idle', 'lord-cheer', 'keep-cup', 'king-idle', 'ghost-idle', 'golem-idle'];
     cast.forEach((k, i) => {
@@ -43,7 +43,7 @@ export class Summary extends Phaser.Scene {
     });
     centred(this, VIEW_W / 2, 262, story, 2, C.cream0, 720);
     const stay = button(m, 180, 370, 290, 92, { label: 'SETTLE IN', scale: 3, tone: 'main', sub: 'END THE RUN IN GLORY', onPress: () => { this.children.removeAll(true); m.items = []; backdrop(this, 3, 0.65); this.bill(m, r); } });
-    button(m, 490, 370, 290, 92, { label: 'NEW LEASE', scale: 3, sub: 'KEEP EVERYTHING. FACE IT ALL AGAIN, HARDER.', onPress: () => { renewLease(r); route(this); } });
+    button(m, 490, 370, 290, 92, { label: 'NEW LEASE', scale: 3, sub: 'Keep everything. Face it all again, harder.', onPress: () => { renewLease(r); route(this); } });
     m.setFocus(stay.item);
   }
 
@@ -55,7 +55,7 @@ export class Summary extends Phaser.Scene {
     setRun(null);
     const s = r.stats;
     centred(this, VIEW_W / 2, 24, end.won ? 'LEASE RECLAIMED!' : 'EVICTED. AGAIN.', 5, end.won ? C.gold1 : C.coral);
-    centred(this, VIEW_W / 2, 80, end.won ? 'EVERY LAST TOWER OF IT.' : `YOU MADE IT TO ${place}.`, 2, C.cream1);
+    centred(this, VIEW_W / 2, 80, end.won ? 'Every last tower of it.' : `You made it to ${place}.`, 2, C.cream1);
 
     const g = this.add.graphics().setDepth(10);
     box(g, 40, 112, 430, 300);
@@ -75,7 +75,7 @@ export class Summary extends Phaser.Scene {
     label(this, 508, 128, 'DEEDS FOR YOUR HOME', 2, C.gold1);
     // A long list of firsts folds into one line so it always fits.
     const lines = end.lines.length > 7 ? [...end.lines.slice(0, 6), { name: 'AND OTHER FEATS', deeds: end.lines.slice(6).reduce((n, l) => n + l.deeds, 0) }] : end.lines;
-    if (!lines.length) label(this, 508, 160, 'NONE THIS TIME. EVEN THE MAILBOX IS EMPTY.', 2, C.cream2, 390);
+    if (!lines.length) label(this, 508, 160, 'None this time. Even the mailbox is empty.', 2, C.cream2, 390);
     lines.forEach((l, i) => row(508, 158 + i * 25, l.name, `+${l.deeds}`, C.butter));
     pic(this, 524, 380, 'deed', 32);
     label(this, 550, 370, `+${end.total}`, 3, C.butter);

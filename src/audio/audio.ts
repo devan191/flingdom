@@ -1,4 +1,4 @@
-import type { Material } from '../sim/defs';
+import type { Material, MonsterKind } from '../sim/defs';
 import { persist, save } from '../store';
 import { SONGS, midiHz as hz, type SongName, type Voice, type Wave } from './song';
 
@@ -19,6 +19,7 @@ class Audio {
   private music!: GainNode;
   private ducker!: GainNode;
   private echo!: GainNode;
+  private hall!: GainNode;
   private noise!: AudioBuffer;
   private waves = new Map<Wave, PeriodicWave>();
   private last = new Map<string, number>();
@@ -83,6 +84,20 @@ class Audio {
     };
     this.waves.set('thin', pulse(0.125)).set('reed', pulse(0.25)).set('square', pulse(0.5));
     const bell = new Float32Array([0, 1, 0, 0.22, 0, 0, 0.16, 0, 0, 0.05]);
+    const partials = (list: number[]) => ctx.createPeriodicWave(new Float32Array(list.length), new Float32Array(list));
+    this.waves.set('piano', partials([0, 1, 0.52, 0.2, 0.16, 0.07, 0.05, 0.03, 0.02])).set('strings', partials([0, 1, 0.46, 0.34, 0.2, 0.15, 0.1, 0.07, 0.05, 0.03]));
+    // A cold stone hall for the piano and the strings to stand in.
+    const hall = ctx.createConvolver();
+    const size = Math.round(ctx.sampleRate * 3.2);
+    const air = ctx.createBuffer(2, size, ctx.sampleRate);
+    for (const side of [0, 1]) {
+      const a = air.getChannelData(side);
+      let dull = 0;
+      for (let i = 0; i < size; i++) { const q = i / size; dull += (Math.random() * 2 - 1 - dull) * (0.5 - q * 0.42); a[i] = dull * (1 - q) ** 2.6; }
+    }
+    hall.buffer = air;
+    this.hall = gain(0.55, hall);
+    hall.connect(this.ducker);
     this.waves.set('bell', ctx.createPeriodicWave(new Float32Array(bell.length), bell));
 
     document.addEventListener('visibilitychange', () => {
@@ -198,7 +213,31 @@ class Audio {
     const out = v.hot ? d.hot : d.gain;
     const opt = { attack: v.attack, echo: v.echo && d.stopAt === Infinity, out };
     if (v.wave === 'noise') this.hiss(v.hz > 5000 ? 'highpass' : 'bandpass', v.hz, v.toHz, d.next, v.len, v.vol, opt);
-    else this.tone(v.wave, v.hz, v.toHz, d.next, v.len, v.vol, opt);
+    else if (v.wave === 'strings') this.bow(v, d.next, out);
+    // A held key rings on into the next bar.
+    else this.tone(v.wave, v.hz, v.toHz, d.next, v.wave === 'piano' ? Math.max(1.5, v.len * 1.7) : v.len, v.vol, opt);
+  }
+  /** Two players a hair out of tune with each other, swelling and dying away. */
+  private bow(v: Voice, at: number, out: AudioNode): void {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    const rise = Math.min(v.attack, v.len * 0.5);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(v.vol, at + rise);
+    g.gain.setValueAtTime(v.vol, at + Math.max(rise, v.len * 0.72));
+    g.gain.linearRampToValueAtTime(0, at + v.len + 0.25);
+    g.connect(out);
+    g.connect(this.hall);
+    [-6, 6].forEach((cents, i) => {
+      const o = ctx.createOscillator();
+      o.setPeriodicWave(this.waves.get('strings')!);
+      o.frequency.value = v.hz;
+      o.detune.value = cents;
+      o.connect(g);
+      o.start(at);
+      o.stop(at + v.len + 0.3);
+      if (i) o.onended = () => g.disconnect();
+    });
   }
 
   // --- building blocks ----------------------------------------------------
@@ -220,7 +259,7 @@ class Audio {
     g.gain.exponentialRampToValueAtTime(0.0008, at + len);
     shaped.connect(g);
     g.connect(o.out ?? this.fx);
-    if (o.echo) g.connect(this.echo);
+    if (o.echo) { g.connect(this.echo); if (o.out) g.connect(this.hall); }
     const counted = !o.out;
     if (counted) this.voices++;
     src.onended = () => {
@@ -488,6 +527,67 @@ class Audio {
     this.hiss('bandpass', 1700, 900, t, 0.5, 0.2, { attack: 0.1 });
   }
 
+  // --- voices -------------------------------------------------------------
+
+  /** A few syllables: [start, end, seconds], as multiples of a pitch. */
+  private say(at: number, pitch: number, wave: Wave | 'saw', vol: number, sounds: [number, number, number][]): void {
+    let t = at;
+    for (const [from, to, len] of sounds) {
+      const drift = 0.95 + Math.random() * 0.1;
+      if (from) this.tone(wave, pitch * from * drift, pitch * to * drift, t, len, vol, { attack: Math.min(0.02, len / 4) });
+      t += len * 0.92;
+    }
+  }
+  /** Heroes: a gasp when they see it coming, a yelp, a laugh, a long way down. */
+  hero(what: 'gasp' | 'ow' | 'laugh' | 'scream' | 'fly', pitch: number): void {
+    const t = this.ready(`hero-${what}`, what === 'ow' ? 0.14 : 0.3);
+    if (t === null) return;
+    const p = pitch * 1.25;
+    switch (what) {
+      case 'gasp':
+        this.hiss('bandpass', 1400, 3000, t, 0.16, 0.16, { attack: 0.08 });
+        return this.say(t + 0.13, p, 'reed', 0.11, [[1.3, 1.9, 0.16]]);
+      case 'ow': return this.say(t, p, 'reed', 0.14, [[1.8, 1.1, 0.09], [1.2, 0.8, 0.13]]);
+      case 'laugh': return this.say(t, p, 'reed', 0.11, [[1.5, 1.2, 0.09], [0, 0, 0.03], [1.45, 1.15, 0.09], [0, 0, 0.03], [1.35, 1.05, 0.09], [0, 0, 0.03], [1.2, 0.9, 0.14]]);
+      case 'scream': return this.say(t, p, 'reed', 0.13, [[1.4, 2.4, 0.14], [2.4, 2.1, 0.16], [2.3, 1.6, 0.22]]);
+      case 'fly': return this.say(t, p, 'reed', 0.13, [[1.5, 2.5, 0.16], [2.5, 2.3, 0.2], [2.3, 0.7, 0.6]]);
+    }
+  }
+  /** Monsters: on the way out, on the way in, and when it went well. */
+  monster(kind: MonsterKind, what: 'go' | 'bonk' | 'yay'): void {
+    const t = this.ready(`monster-${what}`, what === 'go' ? 0.1 : 0.35);
+    if (t === null) return;
+    const [pitch, wave, go]: [number, Wave | 'saw', [number, number, number][]] = {
+      slime: [170, 'sine', [[1, 2.4, 0.14], [2.4, 1.2, 0.12], [1.2, 2.8, 0.24]]],
+      imp: [560, 'reed', [[1, 1.7, 0.1], [1.7, 1.5, 0.08], [1.5, 2.3, 0.36]]],
+      ghost: [420, 'sine', [[1, 1.5, 0.2], [1.5, 1.3, 0.14], [1.3, 2, 0.4]]],
+      golem: [92, 'square', [[1.2, 1, 0.16], [0, 0, 0.05], [1.1, 0.7, 0.32]]],
+      bat: [980, 'thin', [[1, 1.4, 0.05], [0, 0, 0.02], [1.2, 1.6, 0.05], [0, 0, 0.02], [1.4, 2, 0.16]]],
+      cinder: [300, 'saw', [[1, 1.6, 0.1], [1.6, 1.4, 0.08], [1.5, 2.2, 0.24]]],
+      frost: [640, 'bell', [[1.5, 1.4, 0.08], [1.5, 1.4, 0.08], [1.5, 2.2, 0.26]]],
+      zapp: [700, 'saw', [[1, 1.02, 0.05], [1.6, 1.5, 0.05], [1, 1.02, 0.05], [2, 1.6, 0.16]]],
+      gulp: [78, 'saw', [[1, 1.8, 0.2], [1.8, 0.8, 0.34]]],
+      mole: [230, 'reed', [[1.4, 1.2, 0.07], [1.2, 1.6, 0.09], [1.6, 1, 0.2]]],
+      bones: [480, 'triangle', [[1, 1.3, 0.05], [1.5, 1.2, 0.05], [1, 1.4, 0.05], [1.6, 1.2, 0.05], [1.3, 2, 0.16]]],
+      mimic: [140, 'square', [[1.6, 0.8, 0.07], [0, 0, 0.04], [1.6, 0.8, 0.07], [1.1, 2, 0.2]]],
+    }[kind] as [number, Wave | 'saw', [number, number, number][]];
+    const loud = wave === 'sine' || wave === 'triangle' || wave === 'bell' ? 0.34 : wave === 'saw' ? 0.12 : 0.15;
+    if (what === 'go') this.say(t, pitch, wave, loud, go);
+    else if (what === 'bonk') this.say(t, pitch, wave, loud, [[1.6, 0.9, 0.08], [1, 0.7, 0.12]]);
+    else this.say(t, pitch, wave, loud, [[1, 1.3, 0.09], [0, 0, 0.03], [1.3, 1.7, 0.09], [0, 0, 0.03], [1.7, 2.1, 0.18]]);
+  }
+  whoosh(): void {
+    const t = this.ready('whoosh', 0.2);
+    if (t !== null) this.hiss('bandpass', 900, 260, t, 0.5, 0.16, { attack: 0.15 });
+  }
+  /** A whole wall giving up at once. */
+  rumble(): void {
+    const t = this.ready('rumble', 0.7);
+    if (t === null) return;
+    this.hiss('lowpass', 420, 90, t, 1.1, 0.5, { attack: 0.08 });
+    this.tone('sine', 62, 34, t, 0.9, 0.35, { attack: 0.05 });
+  }
+
   // --- the demon hand -----------------------------------------------------
 
   grab(): void {
@@ -529,6 +629,23 @@ class Audio {
     if (t === null) return;
     const f = pitch * (0.86 + Math.random() * 0.32);
     this.tone('reed', f, f * (Math.random() < 0.5 ? 1.12 : 0.9), t, 0.05, 0.055);
+  }
+  knock(): void {
+    const t = this.ready('knock', 0.3);
+    if (t === null) return;
+    for (const d of [0, 0.17, 0.34]) { this.tone('triangle', 190, 90, t + d, 0.09, 0.4); this.tone('square', 420, 200, t + d, 0.03, 0.08); }
+  }
+  /** Something small and metal, landing. */
+  tink(): void {
+    const t = this.ready('tink', 0.2);
+    if (t === null) return;
+    [2637, 3136, 2637, 2093].forEach((f, i) => this.tone('triangle', f, f, t + i * 0.13, 0.22 - i * 0.03, 0.16 - i * 0.03));
+  }
+  quack(): void {
+    const t = this.ready('quack', 0.2);
+    if (t === null) return;
+    this.tone('reed', 300, 210, t, 0.12, 0.24);
+    this.tone('saw', 610, 400, t, 0.1, 0.06);
   }
   honk(): void {
     const t = this.ready('honk', 0.12);

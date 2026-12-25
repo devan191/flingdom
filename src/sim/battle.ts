@@ -5,7 +5,7 @@ import {
 import { ARENA_W, FORT_X, GRAVITY, GROUND_Y, MAX_SPEED, MIN_SPEED, PIVOT, PPM, RELEASE, STEP } from '../config';
 import type { Blueprint, Piece } from './blueprint';
 import {
-  CHAIN_WINDOW, ENGINES, FOES, HAND, IMP_BLAST, IMP_FUSE, KEG_BLAST, LEVEL_POWER, MATERIALS, MONSTERS,
+  CHAIN_WINDOW, ENGINES, FOES, HAND, IMP_BLAST, IMP_FUSE, KEG_BLAST, LEVEL_POWER, MATERIALS, MONSTERS, WRECK,
   type Blast, type EngineKind, type FoeKind, type Level, type Material, type MonsterKind, type Unit,
 } from './defs';
 import type { Ball, Block, Entity, Foe, Outcome, Shot, SimEvent, Tunnel, Vortex } from './entities';
@@ -167,6 +167,7 @@ export class Battle {
     const floats = plan.special === 'airship';
     for (const e of this.entities()) {
       this.remember(e);
+      if (e.type === 'block') this.settleIn(e);
       if (!floats) e.body.setAwake(false);
     }
     this.events.length = 0;
@@ -441,6 +442,7 @@ export class Battle {
     this.updateTunnels();
     this.updateBalls();
     if (this.tick % 10 === 0) this.updateStatus();
+    if (this.tick % 6 === 0) this.updateRubble();
     this.sweep();
     this.updateTurn();
   }
@@ -516,7 +518,7 @@ export class Battle {
       this.learnLoad(e, 0.05);
       // Standing under something heavy is not a knock: somebody has to be moving.
       if (excess <= 0 || Math.max(e.pace, by?.pace ?? 0) < 0.9) continue;
-      let k = 0.62;
+      let k = e.type === 'block' ? WRECK.tumble * (e.loose ? WRECK.looseHarm : 1) : 0.8;
       const shot = by?.type === 'shot' ? by : null;
       if (shot) k = 0.85 * this.shotPower(shot, e);
       else if (by?.type === 'ball') k = 3 * this.mods.handDamage;
@@ -524,6 +526,36 @@ export class Battle {
       const crit = !!shot && this.mods.crit > 0 && this.rng() < this.mods.crit;
       this.damage(e, excess * k * (crit ? 3 : 1), crit, !!shot);
       if (shot && e.dead && !shot.dead) this.plough(shot);
+    }
+  }
+  /** From here on, this is where the block belongs. */
+  private settleIn(b: Block): void {
+    const q = b.body.getPosition();
+    b.home = { x: q.x - (this.chassis?.body.getPosition().x ?? 0), y: q.y, a: b.body.getAngle() };
+  }
+  /** Pieces knocked out of place lose their strength, and once they lie still most of them fall to dust. */
+  private updateRubble(): void {
+    const base = this.chassis?.body.getPosition().x ?? 0;
+    const floats = this.blueprint.special === 'airship';
+    let crumbs = 3; // a few at a time, so it reads as crumbling and not as a glitch
+    for (const b of [...this.blocks.values()]) {
+      if (b.dead || b.mat === 'chassis' || b.mat === 'ward' || b === this.held) continue;
+      if (!b.loose) {
+        if (!b.body.isAwake()) continue;
+        const q = b.body.getPosition();
+        const off = Math.hypot(q.x - base - b.home.x, q.y - b.home.y) * PPM;
+        const hangs = !!b.body.getJointList();
+        const lean = hangs || b.shape === 'ball' ? 0 : Math.abs(b.body.getAngle() - b.home.a);
+        if (off < WRECK.shift * (floats ? 4 : hangs ? 2 : 1) && lean < WRECK.lean) continue;
+        b.loose = true;
+        b.hp *= WRECK.looseHp;
+        b.lasts = this.rng() < WRECK.ruins ? Infinity : WRECK.wait + this.rng() * 1.1;
+        continue;
+      }
+      b.rest = b.pace < 0.6 ? b.rest + 6 * STEP : 0;
+      if (b.rest < b.lasts || crumbs <= 0) continue;
+      crumbs--;
+      this.breakBlock(b, true, 0, true);
     }
   }
   /** Carry on through whatever just broke instead of stopping dead. */
@@ -840,7 +872,7 @@ export class Battle {
     if (FOES[f.kind].boss) for (const other of [...this.foes.values()]) this.killFoe(other);
   }
 
-  private breakBlock(b: Block, shatter: boolean, eaten = 0): void {
+  private breakBlock(b: Block, shatter: boolean, eaten = 0, crumbled = false): void {
     if (b.dead) return;
     const at = pos(b.body);
     const v = b.body.getLinearVelocity().clone();
@@ -853,7 +885,8 @@ export class Battle {
     this.remove(b);
     this.broken++;
     if (b.mat === 'ward') this.wardFell = this.time;
-    this.emit({ t: 'break', mat: b.mat, ...at, w: b.w, h: b.h, angle, vx: v.x, vy: v.y, split, eaten: eaten > 0 });
+    this.emit({ t: 'break', mat: b.mat, ...at, w: b.w, h: b.h, angle, vx: v.x, vy: v.y, split, eaten: eaten > 0, crumbled });
+    if (crumbled) return; // dust pays nobody
     this.award(MATERIALS[b.mat].value * size * (eaten || 1) * 0.5, at);
     this.gainDread(0.9 * size);
 
@@ -867,6 +900,8 @@ export class Battle {
         const half = this.addBlock(b.mat, at.x + ox * Math.cos(angle) - oy * Math.sin(angle),
           at.y + ox * Math.sin(angle) + oy * Math.cos(angle), w, h, angle, 'box', false);
         half.hp *= 0.55;
+        half.loose = true;
+        half.lasts = this.rng() < WRECK.ruins ? Infinity : WRECK.wait + this.rng();
         half.frozen = b.frozen;
         half.load = b.load;
         half.flung = b.flung;
@@ -934,6 +969,10 @@ export class Battle {
     }
   }
 
+  /** Something valuable that was never part of the building, such as a passing balloon. */
+  windfall(at: At, amount: number): void {
+    this.award(amount, at);
+  }
   private award(amount: number, at: At): void {
     this.chain = this.time - this.lastBreak < CHAIN_WINDOW * this.mods.chainWindow ? this.chain + 1 : 1;
     this.lastBreak = this.time;
@@ -1263,8 +1302,9 @@ export class Battle {
       linearDamping: mat === 'balloon' ? 0.8 : 0,
     });
     for (const hull of hulls(shape, w, h)) body.createFixture({ shape: hull, density: def.density, friction: def.friction, restitution: def.restitution });
-    const hp = def.toughness * Math.sqrt(m(w) * m(h)) * (1 + (this.difficulty - 1) * 0.35);
-    const block: Block = { type: 'block', ...this.blank(body), mat, w, h, shape, hp, maxHp: hp, flag, look };
+    const hp = def.toughness * WRECK.frail * Math.sqrt(m(w) * m(h)) * (1 + (this.difficulty - 1) * 0.25);
+    const block: Block = { type: 'block', ...this.blank(body), mat, w, h, shape, hp, maxHp: hp, flag, look, home: { x: 0, y: 0, a: 0 }, loose: false, rest: 0, lasts: Infinity };
+    this.settleIn(block);
     this.register(block);
     this.blocks.set(block.id, block);
     return block;
@@ -1273,7 +1313,8 @@ export class Battle {
     const def = FOES[kind];
     const body = this.world.createBody({ type: 'dynamic', position: new Vec2(m(x), m(y)), angularDamping: 2 });
     body.createFixture({ shape: new Box(m(def.w / 2), m(def.h / 2)), density: def.boss ? 0.42 : 0.55, friction: 0.8, restitution: 0.05 });
-    const hp = def.hp * this.difficulty;
+    // The walls give way more easily than they used to, so the people behind them have to be made of more.
+    const hp = def.hp * (1 + (this.difficulty - 1) * WRECK.grit);
     const foe: Foe = {
       type: 'foe', ...this.blank(body), kind, w: def.w, h: def.h, hp, maxHp: hp, shield: false,
       charge: kind === 'bombardier' ? 2 + (this.nextId % 2) : kind === 'captain' ? 2 : 3, phase: 0, dazed: false,

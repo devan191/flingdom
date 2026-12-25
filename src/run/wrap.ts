@@ -21,3 +21,5 @@ export function wrap(s: string, max: number, scale = 2): string {
     return lines.join('\n');
   }).join('\n');
 }
+/** 'OLD GRUDGE' to 'Old Grudge': names on signs are in capitals, names in sentences are not. */
+export const proper = (s: string): string => s.toLowerCase().replace(/(^|[\s-])(\w)/g, (_, gap: string, c: string) => gap + c.toUpperCase());

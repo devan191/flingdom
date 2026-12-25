@@ -7,7 +7,7 @@ import { ASCENSIONS, buyUpgrade, engineUnlocked, homeProgress, nextCost, rank, U
 import { checkAchievements } from '../run/progress';
 import { ENGINES, type EngineKind } from '../sim/defs';
 import { persist, save } from '../store';
-import { ensureTexture } from './textures';
+import { ensureCamp } from './textures';
 import { box, button, centred, confirm, deeds, enter, go, hotspot, label, tile, toastAchievements, type Button } from './ui';
 import { savedRun } from '../run/state';
 import { wrap } from '../run/wrap';
@@ -24,7 +24,7 @@ export class Camp extends Phaser.Scene {
   }
 
   create(): void {
-    this.add.image(VIEW_W / 2, 270, ensureTexture(this, 'camp-bg')).setDepth(0);
+    this.add.image(VIEW_W / 2, 270, ensureCamp(this)).setDepth(0);
     this.add.rectangle(VIEW_W / 2, 270, 960, 540, num(C.ink), 0.45).setDepth(1);
     this.add.rectangle(VIEW_W / 2, 455, 960, 170, num(C.ink), 0.6).setDepth(1);
     if (this.rent < 0 || this.rent > save.ascension) this.rent = save.ascension;
@@ -75,8 +75,8 @@ export class Camp extends Phaser.Scene {
       info.forEach((o) => o.destroy());
       build?.destroy();
       info = [
-        label(this, 34, 290, n ? `NOW: ${u.ranks[n - 1]}` : `${u.name}: STILL A PILE OF BRICKS`, 2, C.cream2, 660),
-        label(this, 34, 324, c === null ? 'FINISHED. IT LOOKS WONDERFUL.' : `NEXT: ${u.ranks[n]}`, 2, c === null ? C.slime1 : C.cream0, 660),
+        label(this, 34, 290, n ? `NOW: ${u.ranks[n - 1]}` : `${u.name}: Still a pile of bricks`, 2, C.cream2, 660),
+        label(this, 34, 324, c === null ? 'Finished. It looks wonderful.' : `NEXT: ${u.ranks[n]}`, 2, c === null ? C.slime1 : C.cream0, 660),
       ];
       build = button(m, 716, 288, 214, 60, { label: c === null ? 'BUILT' : `BUILD FOR ${c}`, tone: 'main', enabled: c !== null && c <= save.deeds, onPress: () => {
         if (!buyUpgrade(u.id)) return void audio.denied();
@@ -94,7 +94,7 @@ export class Camp extends Phaser.Scene {
     let engines: { destroy: () => void }[] = [];
     const drawEngines = () => {
       engines.forEach((e) => e.destroy());
-      const say = (e: EngineKind) => about.setText(wrapTo(engineUnlocked(e) ? `${ENGINES[e].name}\n${ENGINES[e].hint}` : `${ENGINES[e].name}\nREBUILD THE SIEGE WORKSHOP TO UNLOCK.`, 250));
+      const say = (e: EngineKind) => about.setText(wrapTo(engineUnlocked(e) ? `${ENGINES[e].name}\n${ENGINES[e].hint}` : `${ENGINES[e].name}\nRebuild the siege workshop to unlock.`, 250));
       engines = (['catapult', 'ballista', 'cannon'] as const).map((e, i) => {
         const t = tile(m, 16 + i * 64, 396, 58, { icon: `eng-${e}-base`, selected: save.engine === e, dark: !engineUnlocked(e), onFocus: () => say(e), onBlur: () => say(save.engine), onPress: () => {
           if (!engineUnlocked(e)) return void audio.denied();
@@ -124,7 +124,7 @@ export class Camp extends Phaser.Scene {
 
     const start = () => startRun(this, { ascension: this.rent });
     const b = button(m, 726, 396, 218, 100, { label: 'SET OUT', scale: 4, tone: 'main', onPress: () => {
-      if (savedRun('run')) confirm(m, 'START OVER?', 'YOUR CURRENT RUN WILL BE ABANDONED.', 'START OVER', start);
+      if (savedRun('run')) confirm(m, 'START OVER?', 'Your current run will be abandoned.', 'START OVER', start);
       else start();
     } });
     show(this.chosen);

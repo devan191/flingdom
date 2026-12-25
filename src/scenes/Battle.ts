@@ -9,15 +9,18 @@ import { ENGINES, FOES, REGIONS, type MonsterKind } from '../sim/defs';
 import { save } from '../store';
 import { Chatter } from './chatter';
 import { DEPTH, Fx, text } from './fx';
+import { Life } from './life';
+import { panels, type Panel } from '../levels/interior';
 import type { Hud } from './Hud';
 import { Stage } from './stage';
-import { blockTexture, buildTextures } from './textures';
+import { backwallTexture, blockTexture, buildTextures } from './textures';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = Phaser.Math.Clamp;
 /** Seconds it takes to roll up to the next stronghold. */
 const TRAVEL = 1.5;
 
+interface Back { img: Phaser.GameObjects.Image; panel: Panel; from: { x: number; y: number }[] }
 export interface Aim { angle: number; power: number }
 const TRAIL: Partial<Record<MonsterKind, string[]>> = {
   slime: [C.slime1, C.slime0], ghost: [C.ghost2, C.ghost1], golem: [C.cream3, C.cream2], bat: [C.plum, C.lord1], cinder: [C.imp0, C.gold1, C.imp1],
@@ -42,6 +45,9 @@ export class Battle extends Phaser.Scene {
   private fires = new Map<number, Phaser.GameObjects.Sprite>();
   private shields = new Map<number, Phaser.GameObjects.Image>();
   private flashes = new Map<number, number>();
+  /** Back walls of the rooms, each held up by a beam and two posts. */
+  private backs: Back[] = [];
+  private life!: Life;
   private voids: Phaser.GameObjects.Sprite[] = [];
   private lines!: Phaser.GameObjects.Graphics;
   private guide!: Phaser.GameObjects.Graphics;
@@ -61,6 +67,8 @@ export class Battle extends Phaser.Scene {
   private slide = 0;
   private leaving: { o: Phaser.GameObjects.Image; x: number }[] = [];
   private clock = 0;
+  /** Until when the monsters on the field are pleased with themselves. */
+  private glee = 0;
   private killsThisThrow = 0;
   private breaksThisThrow = 0;
   private grabbedOnce = false;
@@ -80,8 +88,9 @@ export class Battle extends Phaser.Scene {
     // Phaser reuses the scene object between battles, so start from a clean slate.
     for (const map of [this.sprites, this.extras, this.fires, this.shields, this.flashes]) map.clear();
     this.voids = [];
+    this.backs = [];
     this.trail = [];
-    this.selected = this.acc = this.freeze = this.slowFor = this.clock = this.travel = this.slide = 0;
+    this.selected = this.acc = this.freeze = this.slowFor = this.clock = this.travel = this.slide = this.glee = 0;
     this.leaving = [];
     this.killsThisThrow = this.breaksThisThrow = 0;
     this.drag = this.queued = this.aim = this.hover = null;
@@ -92,6 +101,7 @@ export class Battle extends Phaser.Scene {
     this.sim = new Sim(setup);
     this.stage = new Stage(this, setup.region, setup.engine);
     this.fx = new Fx(this);
+    this.life = new Life(this, setup.region, setup.seed);
     this.chatter = new Chatter(this, this.sim, this.stage, setup.seed);
     this.chatter.arrived();
     this.lines = this.add.graphics().setDepth(DEPTH.world - 2);
@@ -103,12 +113,13 @@ export class Battle extends Phaser.Scene {
     this.hud = this.scene.get('hud') as Hud;
     this.bindInput();
     this.syncSprites(1);
+    this.panelling();
 
     const cam = this.cameras.main;
     cam.setRoundPixels(true);
     cam.setSize(ARENA_W, ARENA_H).setScroll(0, -GRASS);
     cam.fadeIn(250, 26, 16, 38);
-    audio.song(setup.kind === 'boss' ? 'boss' : (`region${setup.region}` as 'region0'));
+    audio.song(setup.kind !== 'boss' ? (`war${setup.region}` as 'war0') : setup.region === 3 ? 'king' : 'boss');
     if (setup.kind === 'boss') audio.boss();
     this.events.once('shutdown', () => {
       this.scene.stop('hud');
@@ -260,12 +271,16 @@ export class Battle extends Phaser.Scene {
     this.stage.wind(this.aim ? this.aim.power : null, this.aim?.angle);
     this.stage.update(real);
     this.syncSprites(this.acc / STEP);
+    this.holdBacks();
+    this.life.update(real);
+    if (!this.over) this.shootDown();
     this.drawGuide();
     this.drawHand(real);
     const calm = !this.over && !this.moving && !this.aim && !this.sim.held && this.sim.shots.size === 0 && !(this.setup.tutorial && this.sim.throwsUsed < 2);
     this.chatter.update(real, calm);
     this.fx.update(dt || real * 0.1);
-    audio.intensity(clamp(this.sim.chain / 25, 0, 1));
+    // The band leans in while something is in the air, and goes wild when everything is coming down.
+    audio.intensity(this.over ? 0 : clamp(Math.max(this.sim.chain / 25, this.sim.shots.size ? 0.55 : this.aim ? 0.3 : 0.12), 0, 1));
   }
 
   /** Time bends a little when a cannonball is about to land and could still be caught. */
@@ -279,7 +294,9 @@ export class Battle extends Phaser.Scene {
     this.queued = null;
     this.keyAim = false;
     const slot = this.selected;
+    const unit = this.sim.ammo[slot];
     audio.fling(aim.power);
+    audio.monster(unit.kind, 'go');
     this.stage.pose('point', 900);
     this.stage.swing(() => {
       this.trail = [];
@@ -288,6 +305,7 @@ export class Battle extends Phaser.Scene {
       this.selected = clamp(this.selected, 0, Math.max(0, this.sim.ammo.length - 1));
       this.hud.refreshCards();
       this.hud.threw();
+      this.chatter.launched(unit);
       this.fx.puff(RELEASE.x - 6, RELEASE.y + 6, 1);
       this.fx.shake(2 + aim.power * 3, 90);
       this.time.delayedCall(450, () => this.reload());
@@ -317,9 +335,14 @@ export class Battle extends Phaser.Scene {
     for (const s of [...this.sprites.values(), ...[...this.extras.values()].flat(), ...this.fires.values(), ...this.shields.values()]) this.leaving.push({ o: s, x: s.x });
     for (const map of [this.sprites, this.extras, this.fires, this.shields, this.flashes]) map.clear();
     this.trail = [];
+    for (const b of this.backs) this.leaving.push({ o: b.img, x: b.img.x });
+    this.backs = [];
     this.chatter.clear();
     this.travel = TRAVEL;
     this.slide = ARENA_W;
+    this.syncSprites(1);
+    this.panelling();
+    this.life.next();
     this.selected = 0;
     this.hud.refreshCards();
     this.reload();
@@ -332,6 +355,7 @@ export class Battle extends Phaser.Scene {
     this.slide = Math.round(ARENA_W * (1 - (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2)));
     for (const { o, x } of this.leaving) o.setX(x + this.slide - ARENA_W);
     this.stage.roll(before - this.slide);
+    this.life.roll(this.slide - before);
     this.fx.drift(this.slide - before);
     if (Math.random() < 0.4) this.fx.puff(PIVOT.x - 40 + Math.random() * 80, GROUND_Y - 3, 0.7);
     if (this.travel > 0) return;
@@ -394,6 +418,48 @@ export class Battle extends Phaser.Scene {
     for (const t of tunnels) this.fx.puff(t.x, GROUND_Y - 3, 0.7);
   }
 
+  /** Puts a back wall into every room of the stronghold that has just been built. */
+  private panelling(): void {
+    const parts = [...this.sim.blocks.values()].map((b) => { const q = b.body.getPosition(); return { id: b.id, mat: b.mat, w: b.w, h: b.h, x: q.x * PPM - b.w / 2, y: -q.y * PPM - b.h / 2, shape: b.shape, look: b.look }; });
+    this.backs = panels(parts).map((panel) => ({
+      panel,
+      img: this.add.image(0, 0, backwallTexture(this, panel.mat, panel.w, panel.h, panel.beam % 5)).setDepth(DEPTH.world - 3),
+      from: [panel.beam, panel.left, panel.right].map((id) => { const q = this.sim.blocks.get(id)!.body.getPosition(); return { x: q.x * PPM, y: q.y * PPM }; }),
+    }));
+    this.holdBacks();
+  }
+  /** A back wall follows its ceiling, and comes down as soon as anything holding it does. */
+  private holdBacks(): void {
+    this.backs = this.backs.filter((b) => {
+      const held = [b.panel.beam, b.panel.left, b.panel.right].map((id) => this.sprites.get(id));
+      const [beam] = held;
+      const x = beam ? beam.x - this.slide - b.from[0].x : 0;
+      const y = beam ? beam.y - b.from[0].y : 0;
+      const up = beam && Math.abs(beam.rotation) < 0.14 && held.every((s, i) => s && Math.abs(s.x - this.slide - b.from[i].x - x) < 9 && Math.abs(s.y - b.from[i].y - y) < 9);
+      if (up) { b.img.setPosition(b.panel.x + b.panel.w / 2 + x + this.slide, -b.panel.y - b.panel.h / 2 + y).setRotation(beam.rotation); return true; }
+      const { x: bx, y: by } = b.img;
+      this.fx.puff(bx, by, clamp(Math.sqrt(b.panel.w * b.panel.h) / 34, 0.7, 1.6));
+      this.fx.rubble(b.panel.mat, bx, by, b.panel.w, b.panel.h, 0, 0, 0, true);
+      b.img.destroy();
+      return false;
+    });
+  }
+  /** Monsters can hit whatever happens to be flying past. */
+  private shootDown(): void {
+    for (const s of this.sim.shots.values()) {
+      const q = s.body.getPosition();
+      const at = { x: q.x * PPM, y: q.y * PPM };
+      const hit = this.life.hit(at.x, at.y);
+      if (!hit) continue;
+      this.sim.windfall(at, hit.worth);
+      this.fx.explosion(at.x, at.y, 26);
+      this.fx.shake(4, 160);
+      audio.boom();
+      this.popup(at.x, at.y - 24, hit.word, C.gold0, 2);
+      this.stage.pose('cheer', 1200);
+    }
+  }
+
   private makeSprite(e: Entity): Phaser.GameObjects.Image {
     if (e.type === 'block') {
       if (e.flag) {
@@ -419,15 +485,11 @@ export class Battle extends Phaser.Scene {
   }
 
   private dressFoe(f: Foe, s: Phaser.GameObjects.Image): void {
-    const v = f.body.getLinearVelocity();
-    let scared = Math.hypot(v.x, v.y) > 1.5 || (f.hp < f.maxHp * 0.5 && !this.chatter.speaking(f)) || f.burn > 0 || f === this.sim.held;
-    for (const shot of this.sim.shots.values()) {
-      if (Phaser.Math.Distance.Between(shot.body.getPosition().x * PPM, shot.body.getPosition().y * PPM, s.x, s.y) < 170) scared = true;
-    }
-    const pose = scared ? 'panic' : this.chatter.pose(f);
+    const pose = this.chatter.pose(f);
     s.setTexture(`${f.kind}-${pose}`);
     // Laughing shakes the whole hero.
     if (pose === 'laugh') s.y -= Math.abs(Math.sin(this.clock * 16 + f.id)) * 3;
+    else if (pose === 'worry' || pose === 'panic') s.x += Math.sin(this.clock * 55 + f.id) * (pose === 'panic' ? 1 : 0.6);
     let bubble = this.shields.get(f.id);
     if (f.shield && !bubble) this.shields.set(f.id, (bubble = this.add.image(0, 0, 'shield').setDepth(DEPTH.world + 2)));
     bubble?.setVisible(f.shield).setPosition(s.x, s.y).setScale(1 + Math.sin(this.clock * 5) * 0.04);
@@ -442,7 +504,7 @@ export class Battle extends Phaser.Scene {
     const v = shot.body.getLinearVelocity();
     const flying = shot.sinceImpact < 0;
     const evolved = shot.level === 3 ? '3' : '';
-    if (!shot.mini) s.setTexture(shot.phasing ? 'ghost-phase' : `${shot.kind}${evolved}-${flying ? 'fly' : 'idle'}`);
+    if (!shot.mini) s.setTexture(shot.phasing ? 'ghost-phase' : `${shot.kind}${evolved}-${flying ? 'fly' : this.glee > this.clock ? 'happy' : shot.sinceImpact < 0.7 ? 'hurt' : 'idle'}`);
     s.setAlpha(shot.phasing ? 0.75 : 1);
     const bone = shot.mini && shot.kind === 'bones';
     if (shot.kind === 'ghost') s.setRotation(clamp(v.x * 0.012, -0.4, 0.4));
@@ -567,7 +629,7 @@ export class Battle extends Phaser.Scene {
         if (e.force > 24) {
           fx.shake(Math.min(6, e.force / 7), 100);
           const s = this.leadShot();
-          if (s) this.sprites.get(s.id)?.setScale(0.7, 1.3);
+          if (s) { this.sprites.get(s.id)?.setScale(0.7, 1.3); if (!s.mini) audio.monster(s.kind, 'bonk'); }
         }
         break;
       }
@@ -576,6 +638,13 @@ export class Battle extends Phaser.Scene {
         break;
       case 'break':
         this.breaksThisThrow++;
+        if (e.crumbled) {
+          // Ruins settling: dust and pebbles, not a second round of fireworks.
+          fx.puff(e.x, e.y, clamp(Math.sqrt(e.w * e.h) / 26, 0.6, 1.6));
+          fx.rubble(e.mat, e.x, e.y, e.w, e.h, e.angle, e.vx, e.vy, false);
+          audio.rumble();
+          break;
+        }
         audio.shatter(e.mat);
         if (e.eaten) fx.burst(e.x, e.y, 6, [C.gold0, C.gold1], 90);
         else fx.rubble(e.mat, e.x, e.y, e.w, e.h, e.angle, e.vx, e.vy, e.split);
@@ -721,7 +790,7 @@ export class Battle extends Phaser.Scene {
         this.keyAim = false;
         audio.crown(2);
         this.stage.pose('cheer', 2400);
-        this.hud.shout(e.left > 1 ? `STRONGHOLD DOWN! ${e.left} MORE BEHIND IT` : 'STRONGHOLD DOWN! ONE MORE BEHIND IT', C.gold1);
+        this.hud.shout(e.left > 1 ? `STRONGHOLD DOWN! ${e.left} MORE BEHIND IT` : 'Stronghold down! One more behind it', C.gold1);
         break;
       case 'advance':
         this.setOff();
@@ -814,6 +883,10 @@ export class Battle extends Phaser.Scene {
   private onKill(e: Extract<SimEvent, { t: 'kill' }>): void {
     audio.kill();
     this.killsThisThrow++;
+    this.glee = this.clock + 1.2;
+    this.stage.glad(1.2);
+    const cheering = this.leadShot()?.kind ?? this.sim.ammo[this.selected]?.kind;
+    if (cheering) audio.monster(cheering, 'yay');
     const boss = FOES[e.kind].boss;
     this.freeze = Math.max(this.freeze, boss ? 0.25 : e.last ? 0.12 : 0.04);
     this.fx.puff(e.x, e.y, boss ? 3 : 1.6);
@@ -854,6 +927,7 @@ export class Battle extends Phaser.Scene {
     this.keyAim = false;
     this.chatter.clear();
     this.stage.load(null);
+    audio.intensity(0);
     this.stage.pose(won ? 'cheer' : 'sulk', 600000);
     if (won) audio.win();
     else audio.lose();

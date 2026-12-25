@@ -86,13 +86,13 @@ describe('monsters', () => {
     expect(count(run(b, 12), 'break')).toBeGreaterThan(5);
   });
   it('frozen blocks break more easily', () => {
-    const make = () => battle({ blueprint: plain((q) => q.add('stone', 0, 0, 48, 48)) });
+    const make = () => battle({ blueprint: plain((q) => q.add('iron', 0, 0, 48, 48)) });
     const a = make();
     const c = make();
     for (const b of [a, c]) {
       const block = [...b.blocks.values()].find((e) => e.w === 48)!;
       if (b === c) block.frozen = 5;
-      b.throwMonster(0, -0.12, 0.5);
+      b.throwMonster(0, -0.12, 0.2);
       run(b, 2);
     }
     const hp = (b: Battle) => Math.max(0, ...[...b.blocks.values()].filter((e) => e.h === 48).map((e) => e.hp));

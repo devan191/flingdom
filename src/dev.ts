@@ -3,9 +3,10 @@ import type Phaser from 'phaser';
 import { makeSiege, type FortKind } from './levels/index';
 import type { BattleSetup } from './run/types';
 import type { Battle } from './scenes/Battle';
+import type { World } from './scenes/World';
 import type { MonsterKind, Unit } from './sim/defs';
 import { modsFrom } from './sim/relics';
-import { route } from './run/flow';
+import { route, visit } from './run/flow';
 import { hasRun, here, newRun, run, setRun } from './run/state';
 import type { NodeKind } from './run/types';
 
@@ -22,7 +23,7 @@ export function devTools(game: Phaser.Game) {
       r.phase = 'node';
       r.shop = r.event = r.pending = null;
       change(r);
-      route(s);
+      if (['battle', 'elite', 'boss'].includes(kind)) route(s); else visit(s);
       await wait(1300);
     },
     /** Plays through the real screens, fast, pressing keys at random. Resolves with where it got to. */
@@ -56,7 +57,8 @@ export function devTools(game: Phaser.Game) {
           else if (sim.waveTimer !== null) sim.skipWait();
         } else {
           const r = Math.random();
-          if (top === 'settings') press('Escape', 27);
+          if (top === 'settings' || top === 'help') press('Escape', 27);
+          else if (top === 'world' && r < 0.8) (game.scene.getScene('world') as World).march();
           else if (r < 0.55) press('Enter', 13);
           else press(...([['ArrowDown', 40], ['ArrowUp', 38], ['ArrowLeft', 37], ['ArrowRight', 39]] as [string, number][])[Math.floor(Math.random() * 4)]);
         }
@@ -68,7 +70,7 @@ export function devTools(game: Phaser.Game) {
       return { seen, region: r.region, phase: r.phase, battles: r.stats.battles, hearts: r.hearts, gold: r.gold };
     },
     /** dev.story('after-3') plays one scene. */
-    story: (id: string) => { const s = game.scene.getScenes(true)[0]; s.scene.start('story', { id, then: 'codex' }); },
+    story: (id: string) => { const s = game.scene.getScenes(true)[0]; s.scene.start('world', { scene: id, codex: true }); },
     fresh: () => setRun(newRun({ seed: 7 })),
     run,
     scene: () => game.scene.getScene('battle'),

@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { drawFont } from '../src/art/font';
 import { measure, wrap } from '../src/run/wrap';
 import { FOE_KINDS } from '../src/sim/defs';
-import { COMMON, EXCHANGES, linesFor, LORD, PITCH, VOICES, type Mood } from '../src/story/barks';
+import { COMMON, CRIES, EXCHANGES, linesFor, LORD, PITCH, VOICES, type Mood } from '../src/story/barks';
 import { nameOf } from '../src/story/names';
-import { BANTER, CAST, MEMORIES, SCENES, type SceneId, type StoryScene } from '../src/story/script';
-import { feelings, pendingScene } from '../src/story/when';
+import { flatten, parse, type Step } from '../src/story/parse';
+import { CAMPSITE, ELITES, EVICTED, FOLK, GUARDS, HALL, LOOKS, PARTY_TALK, PEDDLER, REMATCH, STRANGER, TREASURE } from '../src/story/folk';
+import { CAST, MEMORIES, SCENES, type Speaker } from '../src/story/script';
+import { EMOTES } from '../src/art/emotes';
+import { SCENERY } from '../src/art/world';
+import { SONG_NAMES } from '../src/audio/song';
+import { feelings, pendingScene, ruinScene } from '../src/story/when';
 import { newRun, type RunState } from '../src/run/state';
+import { pages } from '../src/story/pages';
 import { catalogue } from '../src/scenes/textures';
 
 const known = new Set(drawFont().chars.map((c) => String.fromCharCode(c.code)));
@@ -14,16 +20,12 @@ export const readable = (s: string) => [...s].filter((ch) => ch !== '\n' && !kno
 const MOODS = Object.keys(COMMON) as Mood[];
 
 describe('chatter', () => {
-  const all = [...FOE_KINDS.flatMap((k) => MOODS.flatMap((m) => linesFor(k, m))), ...EXCHANGES.flatMap((e) => e.lines), ...LORD.kill, ...LORD.miss, ...LORD.crash, ...Object.values(LORD.boss)];
+  const all = [...FOE_KINDS.flatMap((k) => MOODS.flatMap((m) => linesFor(k, m))), ...EXCHANGES.flatMap((e) => e.lines), ...LORD.kill.flat(), ...LORD.miss.flat(), ...LORD.crash.flat(), ...Object.values(LORD.boss).flat(), ...Object.values(CRIES).flat()];
   it('uses only letters the font has', () => {
     expect(all.filter((l) => readable(l.replace(/[{}]/g, '')).length)).toEqual([]);
   });
-  it('fits in a bubble', () => {
-    for (const l of all) {
-      const lines = wrap(l.replace(/ \/ /g, '\n'), 236, 2).split('\n');
-      expect(lines.length, l).toBeLessThanOrEqual(5);
-      for (const x of lines) expect(measure(x) * 2, x).toBeLessThanOrEqual(240);
-    }
+  it('fits in the strip of sky above the battle', () => {
+    for (const l of all) expect(wrap(l.replace(/ \/ /g, '\n'), 540, 2).split('\n').length, l).toBeLessThanOrEqual(2);
   });
   it('gives every hero plenty to say, and always something for a miss', () => {
     for (const k of FOE_KINDS) {
@@ -39,29 +41,54 @@ describe('chatter', () => {
   });
 });
 
-describe('story', () => {
-  const art = new Set(Object.keys(catalogue()));
-  const scenes = Object.entries(SCENES) as [SceneId, StoryScene][];
-  it.each(scenes)('%s is short, readable and has all its pictures', (_id, s) => {
-    expect(s.lines.length).toBeGreaterThanOrEqual(3);
-    expect(s.lines.length).toBeLessThanOrEqual(13);
-    for (const { who, say, pose, item } of s.lines) {
-      expect(readable(say), say).toEqual([]);
-      expect(wrap(say, 832, 3).split('\n').length, say).toBeLessThanOrEqual(3);
-      const c = CAST[who];
-      for (const p of c.key ? [c.rest, c.talk, pose ?? c.rest] : []) expect(art.has(p ? `${c.key}-${p}` : c.key), `${c.key}-${p}`).toBe(true);
-      if (item) expect(art.has(`keep-${item}`)).toBe(true);
+const art = new Set(Object.keys(catalogue()));
+const ids = Object.keys(SCENES);
+/** Checks a script the way the stage would play it. them: who the "them" of a roadside chat may be. */
+function check(name: string, steps: Step[], them: string[]): void {
+  const pose = (key: string, p: string) => expect(art.has(p ? `${key}-${p}` : key) || art.has(key), `${name}: ${key}-${p}`).toBe(true);
+  for (const s of flatten(steps)) {
+    if (s.do === 'say') {
+      expect(readable(s.text), `${name}: ${s.text}`).toEqual([]);
+      if (s.who === 'them') { for (const k of them) if (s.mood) pose(k, s.mood); } else {
+        expect(s.who in CAST, `${name}: ${s.who}`).toBe(true);
+        if (s.mood) pose(CAST[s.who as Speaker].key, s.mood);
+      }
+      const boxes = pages(s.text, s.who !== 'none');
+      expect(boxes.length, `${name}: ${s.text}`).toBeLessThanOrEqual(3);
+      for (const b of boxes) for (const l of b.split('\n')) expect(measure(l) * 3, l).toBeLessThanOrEqual(840);
+    } else if (s.do === 'ask') {
+      expect(s.options.length).toBeGreaterThanOrEqual(2);
+      for (const o of s.options) { expect(readable(o.label)).toEqual([]); expect(o.steps.length, o.label).toBeGreaterThan(0); }
+    } else {
+      const [who, what] = s.args;
+      if (['at', 'walk', 'face', 'pose', 'hop', 'emote', 'gone', 'fly'].includes(s.verb)) expect(who === 'them' || who in CAST, `${name}: @${s.verb} ${who}`).toBe(true);
+      if (s.verb === 'emote') expect(EMOTES as readonly string[], name).toContain(what);
+      if (s.verb === 'pose' && what !== '-') pose(CAST[who as Speaker].key, what);
+      if (s.verb === 'item' && who !== 'none') expect(art.has(`keep-${who}`), who).toBe(true);
+      if (s.verb === 'prop') expect(who === 'eng' || who in SCENERY, who).toBe(true);
+      if (s.verb === 'song') expect(SONG_NAMES as string[]).toContain(who);
     }
+  }
+}
+
+describe('story', () => {
+  it.each(ids)('%s can be staged, is readable and has all its pictures', (id) => {
+    const s = SCENES[id];
+    expect(s.steps.filter((x) => x.do === 'say').length).toBeGreaterThanOrEqual(3);
+    if (s.song) expect(SONG_NAMES as string[]).toContain(s.song);
+    check(id, s.steps, []);
   });
   it('keeps every scene in the codex, once', () => {
-    expect(MEMORIES.map((m) => m.id).sort()).toEqual(scenes.map(([id]) => id).sort());
+    expect(MEMORIES.map((m) => m.id).sort()).toEqual([...ids].sort());
     for (const m of MEMORIES) { expect(art.has(m.icon), m.icon).toBe(true); expect(readable(m.name)).toEqual([]); }
   });
-  it('banter fits beside the team', () => {
-    for (const b of BANTER) {
-      expect(readable(b.say), b.say).toEqual([]);
-      expect(wrap(b.say, 262, 2).split('\n').length, b.say).toBeLessThanOrEqual(3);
-    }
+  it('everybody on the road has something sensible to say', () => {
+    for (const f of FOLK.flat()) { expect(readable(f.name)).toEqual([]); expect(art.has(`${f.key}-talk`), f.key).toBe(true); check(f.name, parse(f.text), [f.key]); }
+    const kinds = FOE_KINDS as readonly string[] as string[];
+    [...GUARDS.flat(), ...ELITES, ...REMATCH, ...Object.values(EVICTED).flat(), ...PEDDLER, ...CAMPSITE, ...TREASURE, ...STRANGER, ...Object.values(HALL)].forEach((t) => check(t.slice(0, 40), parse(t), kinds));
+    for (const list of Object.values(PARTY_TALK)) for (let n = 0; n <= 4; n++) expect(list.some((t) => t.needs <= n && n <= t.until)).toBe(true);
+    for (const t of Object.values(PARTY_TALK).flat()) check(t.text.slice(0, 40), parse(t.text), []);
+    for (const [k, list] of Object.entries(LOOKS)) { expect(k in SCENERY, k).toBe(true); for (const t of list) check(k, parse(t), []); }
   });
 
   const at = (region: number, phase: RunState['phase'], kind: 'battle' | 'boss' | null): RunState => {
@@ -72,7 +99,7 @@ describe('story', () => {
     return r;
   };
   it('tells the hunt in order over one long run', () => {
-    const seen: string[] = ['prologue'];
+    const seen: string[] = ['home', 'prologue', 'gate'];
     for (let g = 0; g < 4; g++) {
       for (const [phase, kind] of [['map', null], ['node', 'battle'], ['node', 'boss'], [g === 3 ? 'won' : 'reward', 'boss']] as const) {
         const id = pendingScene(at(g, phase, kind), seen);
@@ -80,17 +107,25 @@ describe('story', () => {
       }
       expect(feelings(seen)).toBe(g + 1);
     }
-    expect(seen).toEqual(['prologue', ...[0, 1, 2, 3].flatMap((g) => [`region-${g}`, `before-${g}`, `after-${g}`])]);
+    expect(seen).toEqual(['home', 'prologue', 'gate', ...[0, 1, 2, 3].flatMap((g) => [`region-${g}`, `before-${g}`, `after-${g}`])]);
     // Later wins and losses move on, and then there is peace.
     expect(pendingScene(at(3, 'won', 'boss'), seen)).toBe('win-2');
     expect(pendingScene(at(1, 'lost', 'battle'), seen)).toBe('late-1');
-    expect(pendingScene(at(3, 'won', 'boss'), scenes.map(([id]) => id))).toBeNull();
+    expect(pendingScene(at(3, 'won', 'boss'), ids)).toBeNull();
   });
   it('says nothing new about a landlord already dealt with, and stays out of the daily', () => {
     expect(pendingScene(at(0, 'map', null), ['after-0'])).toBeNull();
     expect(pendingScene(at(0, 'node', 'boss'), ['after-0'])).toBeNull();
     const d = newRun({ mode: 'daily', date: '2026-01-01' });
     expect(pendingScene(d, [])).toBeNull();
+  });
+  it('leaves two things to find in the ruins of every country', () => {
+    const seen: string[] = [];
+    for (let g = 0; g < 4; g++) {
+      for (const n of [0, 1]) { const id = ruinScene(at(g, 'map', 'battle'), seen)!; expect(id).toBe(`ruin-${g * 2 + n}`); seen.push(id); }
+      expect(ruinScene(at(g, 'map', 'battle'), seen)).toBeNull();
+      expect(ruinScene(at(g, 'node', 'battle'), [])).toBeNull();
+    }
   });
   it('losing tells the fireside stories one at a time', () => {
     const seen: string[] = [];

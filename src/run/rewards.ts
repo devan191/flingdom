@@ -83,7 +83,7 @@ export function describe(r: RunState, w: Reward): Blurb {
   if (w.type === 'level') {
     const level = (u.level + 1) as 2 | 3;
     const up = Math.round((LEVEL_POWER[level] / LEVEL_POWER[u.level] - 1) * 100);
-    return { title: `TRAIN ${d.name}`, body: level === 3 ? `EVOLVES INTO ${d.evolved}: ${d.evolvedHint}` : `LEVEL 2: +${up}% DAMAGE AND A STRONGER ABILITY`, rarity: d.rarity, icon: unitIcon({ kind: u.kind, level }) };
+    return { title: `TRAIN ${d.name}`, body: level === 3 ? `EVOLVES INTO ${d.evolved}: ${d.evolvedHint}` : `Level 2: +${up}% damage and a stronger ability`, rarity: d.rarity, icon: unitIcon({ kind: u.kind, level }) };
   }
   return { title: unitName(u), body: u.level === 3 ? d.evolvedHint : d.hint, rarity: d.rarity, icon: unitIcon(u) };
 }

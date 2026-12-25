@@ -1,9 +1,13 @@
 import type { Scene } from 'phaser';
 import { drawFont, drawLogo } from '../art/font';
 import { drawKeepsake } from '../art/keepsakes';
+import { drawEmote, EMOTES } from '../art/emotes';
 import type { Px } from '../art/px';
-import { LAYERS, drawCamp, drawLayer, drawMapPaper, type LayerName } from '../art/scenery';
+import { LAYERS, drawCamp, drawLayer, type LayerName } from '../art/scenery';
+import { drawBackwall } from '../art/backwall';
+import { drawGloom } from '../art/gloom';
 import * as S from '../art/sprites';
+import { drawFloor, drawPeddler, drawScenery, drawWall, framesOf, stepping, type Floor, type Scenery } from '../art/world';
 import { ENGINES, FOES, MATERIALS, MONSTERS, type EngineKind, type FoeKind, type Material, type MonsterKind } from '../sim/defs';
 import { RELICS } from '../sim/relics';
 
@@ -46,13 +50,14 @@ type Art = Record<string, () => Px>;
 export function catalogue(): Art {
   const art: Art = {};
   for (const k of Object.keys(MONSTERS) as MonsterKind[]) {
-    for (const f of ['idle', 'blink', 'fly', 'mini'] as const) art[`${k}-${f}`] = () => S.drawMonster(k, f);
-    for (const f of ['idle', 'blink', 'fly'] as const) art[`${k}3-${f}`] = () => S.drawMonster(k, f, true);
+    for (const f of ['idle', 'blink', 'fly', 'mini', 'ready', 'hurt', 'happy'] as const) art[`${k}-${f}`] = () => S.drawMonster(k, f);
+    for (const f of ['idle', 'blink', 'fly', 'ready', 'hurt', 'happy'] as const) art[`${k}3-${f}`] = () => S.drawMonster(k, f, true);
   }
   art['ghost-phase'] = () => S.drawMonster('ghost', 'phase');
   art['ghost3-phase'] = () => S.drawMonster('ghost', 'phase', true);
   for (const k of Object.keys(FOES) as FoeKind[]) for (const q of S.FOE_POSES) art[`${k}-${q}`] = () => S.drawFoe(k, q);
   Object.assign(art, { 'wren-old': () => S.drawWren(true), 'wren-old-talk': () => S.drawWren(true, true), 'wren-young': () => S.drawWren(false), 'wren-young-talk': () => S.drawWren(false, true) });
+  for (const q of ['idle', 'talk', 'blink'] as const) art[`peddler-${q}`] = () => drawPeddler(q);
   for (const k of ['chest', 'hare', 'duck', 'egg', 'needle', 'letter', 'cup'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
   for (const q of ['idle', 'blink', 'talk', 'point', 'cheer', 'sulk', 'cast'] as const) art[`lord-${q}`] = () => S.drawLord(q);
   for (const k of Object.keys(ENGINES) as EngineKind[]) { art[`eng-${k}-base`] = () => S.drawEngine(k, 'base'); art[`eng-${k}-arm`] = () => S.drawEngine(k, 'arm'); }
@@ -61,13 +66,14 @@ export function catalogue(): Art {
   for (const n of ['sound', 'mute', 'retry', 'gear', 'back', 'codex', 'daily', 'trophy', 'map', 'speed'] as const) art[`icon-${n}`] = () => S.drawIcon(n);
   for (const n of ['common', 'uncommon', 'rare'] as const) art[`frame-${n}`] = () => S.drawFrame(n);
   for (const n of ['open', 'grab', 'ready'] as const) art[`hand-${n}`] = () => S.drawHand(n);
+  for (const n of EMOTES) art[`emote-${n}`] = () => drawEmote(n);
   for (const m of MATERIAL_LIST) for (let i = 0; i < CHIPS; i++) art[`chip-${m}-${i}`] = () => S.drawChip(m, i);
   for (const { key, frames, draw } of ANIMS) for (let i = 0; i < frames; i++) art[`${key}-${i}`] = () => draw(i);
   return Object.assign(art, {
     'heart-on': () => S.drawHeart(true), 'heart-off': () => S.drawHeart(false), 'crown-on': () => S.drawCrown(true), 'crown-off': () => S.drawCrown(false),
     star: S.drawStar, deed: S.drawDeed, medal: S.drawMedal, sign: S.drawSign, frostlay: S.drawFrostlay, shield: S.drawShield,
     bone: S.drawBone, cannonball: S.drawCannonball, arrow: S.drawArrow, spark: S.drawSpark, ember: S.drawEmber, mound: S.drawMound,
-    logo: () => drawLogo('FLINGDOM', 10),
+    logo: () => drawLogo('UNWEPT', 14),
   });
 }
 const ANIMS = [
@@ -79,10 +85,41 @@ const ANIMS = [
   { key: 'void', frames: 4, draw: S.drawVoid, frameRate: 12, repeat: -1 },
 ];
 
-/** Full screen backdrops. */
-const BIG: Art = { 'camp-bg': drawCamp, 'map-paper': drawMapPaper };
-export function ensureTexture(scene: Scene, key: 'camp-bg' | 'map-paper'): string {
-  return scene.textures.exists(key) ? key : addTexture(scene, key, BIG[key]());
+/** The camp at home. Drawn when first needed, like all the big pictures. */
+export function ensureGloom(scene: Scene): string {
+  return scene.textures.exists('gloom') ? 'gloom' : addTexture(scene, 'gloom', drawGloom());
+}
+export function ensureCamp(scene: Scene): string {
+  return scene.textures.exists('camp-bg') ? 'camp-bg' : addTexture(scene, 'camp-bg', drawCamp());
+}
+/** Scenery for the road. Returns the texture; things that move also get an animation of the same name. */
+export function ensureScenery(scene: Scene, k: Scenery): { key: string; moves: boolean } {
+  const n = framesOf(k);
+  const key = `w-${k}`;
+  for (let i = 0; i < n; i++) if (!scene.textures.exists(`${key}-${i}`)) addTexture(scene, `${key}-${i}`, drawScenery(k, i));
+  if (n > 1 && !scene.anims.exists(key)) scene.anims.create({ key, frameRate: k === 'windmill' ? 6 : n > 2 ? 8 : 3, repeat: -1, frames: Array.from({ length: n }, (_, i) => ({ key: `${key}-${i}` })) });
+  return { key: `${key}-0`, moves: n > 1 };
+}
+/** The back wall of a room in a stronghold. A few variants of each size are plenty. */
+export function backwallTexture(scene: Scene, mat: Material, w: number, h: number, variant: number): string {
+  const key = `back-${mat}-${Math.round(w)}x${Math.round(h)}-${variant}`;
+  return scene.textures.exists(key) ? key : addTexture(scene, key, drawBackwall(Math.round(w), Math.round(h), mat, variant));
+}
+export function ensureFloor(scene: Scene, floor: Floor): string {
+  const key = `floor-${floor}`;
+  return scene.textures.exists(key) ? key : addTexture(scene, key, drawFloor(floor));
+}
+export function ensureWall(scene: Scene, kind: 'hall' | 'kitchen'): string {
+  const key = `wall-${kind}`;
+  return scene.textures.exists(key) ? key : addTexture(scene, key, drawWall(kind));
+}
+let art: Art | null = null;
+/** The same picture with one foot off the ground. */
+export function stepTexture(scene: Scene, key: string, foot: 0 | 1): string {
+  const name = `${key}~${foot}`;
+  if (scene.textures.exists(name)) return name;
+  art ??= catalogue();
+  return art[key] ? addTexture(scene, name, stepping(art[key](), foot)) : key;
 }
 export function ensureRegion(scene: Scene, region: number): void {
   for (const name of Object.keys(LAYERS) as LayerName[]) {
@@ -93,8 +130,6 @@ export function ensureRegion(scene: Scene, region: number): void {
 
 export function buildTextures(scene: Scene): void {
   for (const [key, draw] of Object.entries(catalogue())) if (!scene.textures.exists(key)) addTexture(scene, key, draw());
-  // The camp and the map look these up directly, so they have to be there from the start.
-  for (const key of ['camp-bg', 'map-paper'] as const) ensureTexture(scene, key);
   for (const { key, frames, frameRate, repeat } of ANIMS) {
     if (!scene.anims.exists(key)) scene.anims.create({ key, frameRate, repeat, frames: Array.from({ length: frames }, (_, i) => ({ key: `${key}-${i}` })) });
   }
