@@ -1,10 +1,13 @@
 import type { FoeKind, Material } from './defs';
+import type { ShapeKind } from './shapes';
 
 /** x is the left edge and y the bottom edge, in pixels, y = 0 on the grass and pointing UP. */
 export interface Piece {
   mat: Material;
   x: number; y: number; w: number; h: number;
-  shape?: 'box' | 'roof' | 'ball';
+  shape?: ShapeKind;
+  /** Drawn as this piece of furniture. */
+  look?: string;
   flag?: boolean;
 }
 /** Joins two pieces (indices into pieces, or 'world'). Anchor points are blueprint pixels, y up. */
@@ -23,6 +26,8 @@ export interface Blueprint {
   foes: FoeSpawn[];
   width: number;
   height: number;
+  /** Pushes the whole thing to the right on screen. */
+  offset?: number;
   /** Boss scripting: 'walker' marches its chassis at you, 'airship' hangs from balloons. */
   special?: 'walker' | 'airship' | 'gravity' | 'throne';
 }

@@ -9,86 +9,244 @@ const KEY: Record<string, string> = {
   r: C.imp1, R: C.imp2, x: C.wood2, X: C.wood3, g: C.grass1, j: C.grass2, l: C.grass0, a: C.glass1, A: C.glass2, z: C.glass3, V: C.lord2, v: C.lord3, o: C.imp0,
 };
 
-const SQUIRE = [
-  '.....kkkkkk.....', '...kkSsssSdkk...', '..kSswwssssSdk..', '..kSssssssSSdk..', '.kkkkkkkkkkkkkk.', '.kdSssssssSSSDk.', '.kkkkkkkkkkkkkk.',
-  '...kppppppppk...', '...kpkppppkpk...', '...kpkppppkpk...', '...kqppppppqk...', '...kqppkkppqk...', '..kkkqppppqkkk..', '.kbBBkkkkkkBBNk.',
-  '.kbBkBByyBBkBNk.', '.kppkBBccBBkppk.', '..kkkNBccBNkkk..', '....kNNNNNNk....', '....khhkkhhk....', '....kkkk.kkkk...',
-];
-const KNIGHT = [
-  '......kkkk......', '.....krrrRk.....', '....krrRkkk.....', '...kkkRRkkkkk...', '..kSsswwssSSdk..', '..kSsssyysSSdk..', '..kSsssyysSSdk..',
-  '..kkkkkyykkkkk..', '..kkwwkyykwwkk..', '..kSsssyysSSdk..', '..kSksksksSkdk..', '..kSsssssSSSdk..', '...kdSSSSSddk...', '..kkkkkkkkkkkk..',
-  '.kSskBBBBBBkSdk.', '.kSdkBByyBBkddk.', '.kkkkByyyyBkkkk.', '.kSkkBByyBNkkSk.', '..kkkNNNNNNkkk..', '...kSSdkkSSdk...', '...kddDkkddDk...', '...kkkkkkkkkk...',
-];
-const BAILIFF = [
-  '....kkkkkkkk....', '....knNBNnnk....', '....knNBNnnk....', '....knNBNnnk....', '....kyyyyYYk....', '..kkkkkkkkkkkk..', '..knnnNNNNnnnk..', '..kkkkkkkkkkkk..',
-  '...kppppppppk...', '...kykpppkpk....', '...kykpppkpk....', '...kyppppppk....', '...khhhkkhhhk...', '...khhqppqhhk...', '....kqppppkk....', '.kkkkkkwwkkkkk..',
-  'kcccckwrwkknNk..', 'kcttckkrkknnNk..', 'kcccckrknnkppk..', 'kcttcknnnnkkk...', 'kkkkknnnnnk.....', '....kDDkkDDk....', '....kkkk.kkkk...',
-];
+export type FoePose = 'idle' | 'blink' | 'talk' | 'laugh' | 'panic';
+export const FOE_POSES: FoePose[] = ['idle', 'blink', 'talk', 'laugh', 'panic'];
 
-interface Look { top: [string, string, string]; legs: string | null; belt?: string; skin?: [string, string]; robe?: boolean }
-/** A small stout person on a 22x24 canvas: head at rows 9-15, feet on the bottom row. */
-function person(look: Look, panic: boolean): Px {
-  const p = new Px(22, 26);
+/** A face twelve wide and ten tall with its top left corner at x, y. */
+function face(p: Px, x: number, y: number, pose: FoePose, eye: string = C.ink): Px {
+  if (pose === 'panic') {
+    p.rect(x + 1, y + 2, 4, 4, W).rect(x + 7, y + 2, 4, 4, W).rect(x + 2, y + 3, 2, 2, eye).rect(x + 8, y + 3, 2, 2, eye);
+    p.rect(x + 4, y + 7, 5, 4, C.ink).rect(x + 5, y + 9, 3, 1, C.imp1);
+    return p.rect(x + 12, y - 1, 1, 2, C.glass1).rect(x + 13, y + 1, 1, 2, C.glass0);
+  }
+  if (pose === 'laugh') {
+    for (const e of [x + 1, x + 7]) p.set(e, y + 4, eye).set(e + 1, y + 3, eye).set(e + 2, y + 3, eye).set(e + 3, y + 4, eye);
+    return p.rect(x + 3, y + 6, 6, 1, C.ink).rect(x + 3, y + 7, 6, 3, C.ink).rect(x + 4, y + 6, 4, 1, W).rect(x + 4, y + 9, 4, 1, C.imp1);
+  }
+  if (pose === 'blink') p.rect(x + 1, y + 5, 3, 1, eye).rect(x + 7, y + 5, 3, 1, eye);
+  else p.rect(x + 2, y + 3, 2, 3, eye).rect(x + 7, y + 3, 2, 3, eye).set(x + 2, y + 3, W).set(x + 7, y + 3, W);
+  p.rect(x + 5, y + 5, 2, 2, C.skin1);
+  return pose === 'talk' ? p.rect(x + 3, y + 8, 5, 3, C.ink).rect(x + 4, y + 10, 3, 1, C.imp1) : p.rect(x + 4, y + 9, 4, 1, C.hair);
+}
+
+interface Look { top: readonly string[]; legs?: string | null; belt?: string; robe?: boolean; hair?: string; wide?: number; bare?: boolean }
+/** A stout person on a 34x42 canvas. The face starts at (11, 14), feet stand on row 40. */
+function person(look: Look, pose: FoePose): Px {
+  const p = new Px(34, 42);
   const [hi, mid, lo] = look.top;
-  const [s0, s1] = look.skin ?? [C.skin0, C.skin1];
-  p.rect(7, 9, 8, 7, s0).rect(14, 9, 1, 7, s1).rect(7, 14, 1, 2, s1).rect(8, 15, 6, 1, s1);
-  p.rect(6, 17, 10, 6, mid).rect(6, 17, 2, 6, hi).rect(14, 17, 2, 6, lo).rect(6, 21, 10, 1, look.belt ?? lo);
-  if (look.robe) p.rect(5, 21, 12, 4, mid).rect(5, 21, 2, 4, hi).rect(15, 21, 2, 4, lo).rect(5, 24, 12, 1, look.belt ?? lo);
-  else if (look.legs) p.rect(7, 23, 3, 2, look.legs).rect(12, 23, 3, 2, look.legs);
-  p.rect(3, 17, 2, 3, hi).rect(3, 20, 2, 2, s0).rect(17, 17, 2, 3, lo).rect(17, 20, 2, 2, s1);
-  if (panic) {
-    p.rect(7, 10, 3, 3, W).rect(12, 10, 3, 3, W).set(8, 11, C.ink).set(13, 11, C.ink).rect(9, 13, 4, 3, C.ink).rect(10, 15, 2, 1, C.imp1);
-    p.set(16, 8, C.glass1).set(17, 9, C.glass1).set(17, 10, C.glass2);
-  } else p.rect(8, 11, 1, 2, C.ink).rect(12, 11, 1, 2, C.ink).rect(9, 14, 2, 1, s1);
-  return p;
+  const k = look.wide ?? 0;
+  const [x, w] = [10 - k, 14 + k * 2];
+  // Legs or a robe, then the body.
+  if (look.robe) for (let y = 34; y < 41; y++) { const out = (y - 33) >> 1; p.rect(x - out, y, w + out * 2, 1, mid).rect(x - out, y, 3, 1, hi).rect(x + w + out - 4, y, 4, 1, lo); }
+  else p.rect(11, 35, 5, 5, look.legs ?? C.wood2).rect(18, 35, 5, 5, look.legs ?? C.wood2).rect(10, 39, 6, 2, C.ink).rect(17, 39, 6, 2, C.ink);
+  p.rect(x, 25, w, 10, mid).rect(x, 25, 3, 10, hi).rect(x + w - 4, 25, 4, 10, lo);
+  if (look.belt) p.rect(x, 33, w, 2, look.belt).rect(16, 33, 3, 2, C.gold1);
+  // Arms say a lot.
+  const hand = (hx: number, hy: number) => p.rect(hx, hy, 3, 3, C.skin0).rect(hx + 2, hy + 1, 1, 2, C.skin1);
+  if (pose === 'panic') { p.rect(x - 4, 16, 4, 11, hi).rect(x + w, 16, 4, 11, lo); hand(x - 4, 13); hand(x + w + 1, 13); }
+  else if (pose === 'talk') { p.rect(x - 4, 26, 5, 4, hi).rect(x - 5, 23, 3, 4, hi).rect(x + w - 1, 26, 4, 7, lo); hand(x - 6, 20); hand(x + w, 32); }
+  else if (pose === 'laugh') { p.rect(x - 3, 26, 4, 6, hi).rect(x + w - 1, 26, 4, 6, lo); hand(x + 1, 30); hand(x + w - 4, 30); }
+  else { p.rect(x - 3, 26, 4, 7, hi).rect(x + w - 1, 26, 4, 7, lo); hand(x - 3, 32); hand(x + w, 32); }
+  // Head.
+  p.rect(11, 14, 12, 11, C.skin0).rect(21, 15, 2, 10, C.skin1).rect(12, 25, 10, 1, C.skin1).rect(9, 18, 2, 3, C.skin0).rect(23, 18, 2, 3, C.skin1);
+  if (look.hair) p.rect(10, 11, 14, 4, look.hair).rect(10, 14, 2, 5, look.hair).rect(22, 14, 2, 5, look.hair);
+  return look.bare ? p : face(p, 11, 14, pose);
 }
 const finish = (p: Px) => p.outline(C.ink);
+/** Rows that widen from a point: hats, mostly. */
+const cone = (p: Px, cx: number, y: number, rows: number, from: number, to: number, [hi, mid, lo]: readonly string[], lean = 0) => {
+  for (let j = 0; j < rows; j++) {
+    const half = from + ((to - from) * j) / (rows - 1);
+    const c = cx + lean * (1 - j / rows) ** 2;
+    for (let i = Math.round(c - half); i <= c + half; i++) p.set(i, y + j, i < c - half * 0.35 ? hi : i > c + half * 0.45 ? lo : mid);
+  }
+};
+const STEEL = [C.steel0, C.steel1, C.steel2, C.steel3];
 
-function archer(panic: boolean): Px {
-  const p = person({ top: [C.grass0, C.grass1, C.grass2], legs: C.wood2, belt: C.wood1 }, panic);
-  p.art(5, 4, ['....jjjj....', '..llgggjj...', '.llggggggj..', '.lgggggggjj.', 'llggggggggj.', 'lg........jj', 'g..........j', 'g..........j'], KEY);
-  p.line(14, 5, 18, 1, C.imp1).line(15, 5, 19, 2, C.imp2);
-  for (let i = 0; i < 17; i++) p.rect(2 - Math.round(Math.sin((i / 16) * Math.PI) * 2.4) + 1, 7 + i, 1, 1, i % 16 < 2 ? C.gold1 : C.wood1);
-  p.line(3, 8, panic ? 3 : 5, 15, C.cream1).line(panic ? 3 : 5, 15, 3, 22, C.cream1);
-  if (!panic) p.rect(0, 15, 8, 1, C.wood0).rect(0, 14, 1, 3, C.steel0);
-  return finish(p);
-}
-function priest(panic: boolean): Px {
-  const p = person({ top: [W, C.cream0, C.cream2], legs: null, belt: C.gold1, robe: true }, panic);
-  p.art(6, 1, ['....w.....', '...www....', '..wwwee...', '..wyyye...', '.wwyyyee..', '.wwwyweee.', '.wwwwweee.', 'yyyyyyyyYY'], KEY);
-  p.rect(10, 17, 2, 7, C.gold1).rect(8, 18, 6, 1, C.gold2);
-  p.rect(2, 9, 1, 16, C.gold2).ball(2, 6, 2.4, 2.4, [W, C.glass0, C.glass1, C.glass2]);
-  return finish(p);
-}
-function engineer(panic: boolean): Px {
-  const p = person({ top: [C.cream0, C.imp0, C.wood1], legs: C.blue3, belt: C.wood3 }, panic);
-  p.rect(8, 17, 6, 5, C.blue2).rect(8, 17, 1, 5, C.blue1).rect(10, 18, 2, 1, C.gold1);
-  p.art(5, 3, ['...oooooo...', '..ooGoooRR..', '..oooooooR..', '.ooooooooRR.', '.kkkkkkkkkk.', '.kaakkaakk..'], KEY);
-  if (!panic) p.rect(7, 13, 8, 3, C.hair).rect(10, 14, 2, 1, C.ink);
-  // A wrench as long as he is.
-  p.rect(2, 10, 2, 11, C.steel1).rect(3, 10, 1, 11, C.steel2).art(0, 6, ['ss..sS', 'ss..sS', 'sssSSS', '.sSSS.'], KEY);
-  return finish(p);
-}
-function mage(panic: boolean): Px {
-  const p = person({ top: [C.blue1, C.blue2, C.blue3], legs: null, belt: C.gold1, robe: true }, panic);
-  p.art(4, 0, ['..........NN..', '........BNNn..', '.......BBNn...', '......BBNNn...', '.....BBGNNn...', '.....BBNNNnn..', '....BBNNGNnn..', '..yyyyyyyyyyY.', '.BBBNNNNNNNnnn'], KEY);
-  if (!panic) p.rect(8, 13, 7, 2, W).rect(8, 15, 6, 4, C.ghost1).rect(9, 19, 4, 2, W).set(10, 21, C.ghost1).rect(10, 14, 2, 1, C.skin1);
-  else p.rect(8, 16, 6, 4, C.ghost1).rect(9, 20, 3, 1, W);
-  p.rect(2, 9, 1, 16, C.wood1).art(0, 4, ['.A.a.', 'a.w.a', '.awa.', 'a.a.A'], KEY);
-  return finish(p);
-}
-function bombardier(panic: boolean): Px {
-  const p = person({ top: [C.imp0, C.imp1, C.imp2], legs: C.steel3, belt: C.gold1 }, panic);
-  p.rect(10, 17, 2, 4, C.gold1).set(8, 18, C.gold0).set(13, 18, C.gold2);
-  p.art(5, 4, ['...hhhhhX...', '..hHhhhhhX..', '..hhhhhhhX..', '.hyyyhyyyhX.', '.yaaayaaay..'], KEY);
-  if (!panic) p.rect(6, 13, 10, 2, C.night1).set(5, 12, C.night1).set(16, 12, C.night1).rect(9, 14, 4, 1, C.skin1);
-  // Smoking match and a spare ball.
-  p.line(4, 20, 0, 14, C.wood1).rect(0, 12, 2, 2, C.gold1).set(0, 11, C.imp0).set(1, 10, C.steel1);
-  p.ball(18, 22, 3, 3, [C.steel1, C.steel3, C.night1, C.ink]);
+const COMMON: Record<Exclude<FoeKind, 'reginald' | 'archmage' | 'captain' | 'king'>, (pose: FoePose) => Px> = {
+  squire(pose) {
+    const p = person({ top: [C.blue0, C.blue1, C.blue2], legs: C.hair, belt: C.wood3, hair: C.wood1 }, pose);
+    p.rect(14, 27, 6, 5, C.gold1).rect(16, 28, 2, 3, C.imp1);
+    // A kettle helmet, one size too big, and ears.
+    p.ball(17, 10, 8, 6, STEEL).rect(7, 11, 21, 3, C.steel1).rect(7, 11, 21, 1, C.steel0).rect(7, 13, 21, 1, C.steel3).rect(12, 14, 9, 2, C.wood1);
+    if (pose !== 'panic') p.rect(3, 12, 2, 20, C.wood1).rect(4, 12, 1, 20, C.wood2).rect(2, 6, 4, 6, C.steel1).rect(3, 4, 2, 2, C.steel0);
+    return finish(p);
+  },
+  knight(pose) {
+    const p = person({ top: [C.steel0, C.steel1, C.steel2], legs: C.steel2, wide: 2, bare: true }, pose);
+    p.rect(11, 26, 12, 13, C.blue1).rect(11, 26, 3, 13, C.blue0).rect(20, 26, 3, 13, C.blue2).art(14, 29, ['.yy.y.', 'yyyyyy', '.yyyy.', '..yy..'], KEY);
+    p.ball(17, 15, 9, 9, STEEL).rect(8, 15, 19, 10, C.steel1).rect(8, 15, 4, 10, C.steel0).rect(23, 15, 4, 10, C.steel2).rect(8, 24, 19, 1, C.steel3);
+    p.rect(16, 6, 3, 19, C.gold1).rect(18, 6, 1, 19, C.gold2).rect(10, 16, 15, 5, C.ink);
+    if (pose === 'panic') p.rect(11, 16, 5, 5, W).rect(19, 16, 5, 5, W).rect(13, 18, 2, 2, C.ink).rect(20, 18, 2, 2, C.ink);
+    else if (pose === 'blink' || pose === 'laugh') p.rect(12, 18, 3, 1, W).rect(20, 18, 3, 1, W);
+    else p.rect(12, 17, 3, 3, W).rect(20, 17, 3, 3, W).rect(12, 18, 2, 2, C.ink).rect(20, 18, 2, 2, C.ink);
+    for (let i = 0; i < 4; i++) p.rect(11 + i * 4, 22 + (pose === 'talk' || pose === 'laugh' ? 0 : 1), 1, pose === 'talk' || pose === 'laugh' ? 3 : 1, C.ink);
+    for (let i = 0; i < 6; i++) p.ball(18 + i * 1.8, 4 + i * i * 0.22, 3, 2.6, [C.imp0, C.imp1, C.imp2, C.imp3]);
+    return finish(p);
+  },
+  archer(pose) {
+    const p = person({ top: [C.grass0, C.grass1, C.grass2], legs: C.wood2, belt: C.wood3, hair: C.imp0 }, pose);
+    p.rect(9, 9, 16, 5, C.grass1).rect(9, 9, 5, 5, C.grass0).rect(21, 9, 5, 5, C.grass2);
+    cone(p, 17, 3, 7, 2, 7.5, [C.grass0, C.grass1, C.grass2], 5);
+    p.rect(6, 12, 22, 2, C.grass2).line(22, 8, 29, 1, C.imp1).line(23, 8, 30, 2, C.imp0).line(22, 9, 29, 3, C.imp2);
+    p.rect(25, 20, 4, 11, C.wood2).rect(25, 17, 1, 4, C.cream0).rect(27, 16, 1, 4, C.cream0);
+    const dx = pose === 'panic' ? -1 : 0;
+    for (let i = 0; i < 26; i++) p.rect(4 + dx - Math.round(Math.sin((i / 25) * Math.PI) * 3.4), 13 + i, 2, 1, i % 25 < 2 ? C.gold1 : i % 2 ? C.wood1 : C.wood0);
+    p.line(5 + dx, 14, 5 + dx, 38, C.cream1);
+    return finish(p);
+  },
+  priest(pose) {
+    const p = person({ top: [W, C.cream0, C.cream2], robe: true, hair: C.steel1 }, pose);
+    p.rect(15, 25, 5, 16, C.gold1).rect(19, 25, 1, 16, C.gold2).rect(12, 28, 11, 2, C.gold1);
+    p.art(10, 1, ['......w.......', '.....www......', '....wwwee.....', '...wwyyeee....', '..wwwyyweee...', '.wwyyyyyyeee..', '.wwyyyyyyeeee.', '.wwwwyyweeeee.', '.wwwwyyweeeee.', '.wwwwwwweeeee.', '.yyyyyyyyYYYY.', '.yyyyyyyyYYYY.'], KEY);
+    p.rect(3, 12, 2, 28, C.gold1).rect(4, 12, 1, 28, C.gold2).ball(4, 8, 3.6, 3.6, [W, C.glass0, C.glass1, C.glass2]).rect(3, 2, 2, 2, C.gold1);
+    return finish(p);
+  },
+  engineer(pose) {
+    const p = person({ top: [C.gold0, C.gold1, C.gold2], legs: C.blue3, hair: C.hair }, pose);
+    p.rect(12, 26, 10, 9, C.blue2).rect(12, 26, 2, 9, C.blue1).rect(15, 28, 5, 3, C.blue3).rect(12, 25, 2, 2, C.blue1).rect(20, 25, 2, 2, C.blue3);
+    p.ball(17, 9, 8, 6, [C.butter, C.gold1, C.gold1, C.gold2]).rect(7, 11, 20, 3, C.gold1).rect(7, 13, 20, 1, C.gold3).rect(15, 3, 4, 8, C.gold0).ball(17, 9, 2.4, 2.4, [W, C.glass0, C.glass1]);
+    if (pose !== 'panic') p.rect(12, 21, 10, 3, C.hair).rect(15, 23, 4, 1, C.ink);
+    p.rect(3, 14, 3, 20, C.steel1).rect(5, 14, 1, 20, C.steel2).art(0, 7, ['ss....sS', 'ss....sS', 'sss..sSS', 'sssssSSS', '.sssSSS.', '..sSSS..', '..sSSS..'], KEY);
+    return finish(p);
+  },
+  mage(pose) {
+    const p = person({ top: [C.blue1, C.blue2, C.blue3], robe: true }, pose);
+    cone(p, 17, 0, 12, 0.6, 8, [C.blue1, C.blue2, C.blue3], 7);
+    p.rect(6, 12, 23, 2, C.blue3).rect(6, 12, 23, 1, C.blue1).rect(10, 9, 14, 2, C.gold1).rect(15, 5, 2, 2, C.gold0).rect(20, 3, 1, 2, C.gold0).rect(12, 35, 2, 2, C.gold1).rect(20, 37, 2, 2, C.gold1);
+    const m = pose === 'talk' || pose === 'laugh' || pose === 'panic';
+    p.rect(11, 22 + (m ? 3 : 0), 12, 3, W).rect(12, 25, 10, 5, C.ghost1).rect(14, 30, 6, 3, W).rect(16, 33, 2, 2, C.ghost1).rect(10, 17, 2, 8, W).rect(22, 17, 2, 8, C.ghost1);
+    if (pose === 'idle') p.rect(12, 16, 4, 1, W).rect(18, 16, 4, 1, W);
+    p.rect(3, 11, 2, 29, C.wood1).rect(4, 11, 1, 29, C.wood2).ball(4, 7, 3.4, 3.4, [W, C.glass0, C.lord0, C.lord1]).set(0, 3, C.glow).set(8, 2, C.glow).set(1, 11, C.lord0);
+    return finish(p);
+  },
+  bombardier(pose) {
+    const p = person({ top: [C.imp0, C.imp1, C.imp2], legs: C.steel3, belt: C.gold2, wide: 2, hair: C.wood3 }, pose);
+    p.line(9, 25, 22, 33, C.night0).line(9, 26, 21, 33, C.night0).rect(12, 28, 2, 2, C.gold1).rect(16, 30, 2, 2, C.gold1);
+    p.rect(9, 6, 16, 8, C.wood2).rect(9, 6, 5, 8, C.wood1).rect(21, 6, 4, 8, C.wood3).rect(8, 10, 18, 4, C.night1).rect(10, 10, 6, 4, C.glass1).rect(18, 10, 6, 4, C.glass1).rect(11, 11, 2, 1, W).rect(19, 11, 2, 1, W);
+    if (pose === 'idle' || pose === 'blink') p.rect(10, 21, 14, 2, C.wood3).rect(8, 20, 3, 2, C.wood3).rect(23, 20, 3, 2, C.wood3);
+    p.ball(28, 34, 5, 5, [C.steel1, C.steel3, C.night1, C.ink]).rect(28, 26, 1, 3, C.cream2).rect(27, 24, 3, 3, C.gold1).set(28, 23, C.imp0);
+    return finish(p);
+  },
+  bailiff(pose) {
+    const p = person({ top: [C.night1, C.blue3, C.night0], legs: C.steel3, wide: 1, hair: C.night0 }, pose);
+    p.rect(14, 25, 6, 9, W).rect(16, 26, 2, 7, C.imp1).rect(9, 0, 16, 9, C.blue3).rect(9, 0, 4, 9, C.blue2).rect(9, 7, 16, 3, C.gold1).rect(5, 10, 24, 3, C.blue3).rect(5, 10, 24, 1, C.blue2);
+    if (pose !== 'panic') p.rect(18, 16, 5, 1, C.gold1).rect(18, 20, 5, 1, C.gold1).rect(17, 16, 1, 5, C.gold1).rect(23, 16, 1, 8, C.gold2);
+    p.rect(12, 21, 4, 2, C.night0).rect(18, 21, 4, 2, C.night0);
+    // The notice.
+    p.rect(0, 23, 10, 13, C.cream0).rect(0, 23, 10, 1, W).rect(2, 26, 6, 1, C.cream3).rect(2, 28, 6, 1, C.cream3).rect(2, 30, 4, 1, C.cream3).rect(6, 32, 3, 3, C.imp1);
+    return finish(p);
+  },
+  goose(pose) {
+    const p = new Px(26, 26);
+    const loud = pose === 'talk' || pose === 'laugh' || pose === 'panic';
+    p.ball(16, 17, 8, 6, [W, W, C.cream0, C.cream2]).rect(22, 12, 3, 4, W).rect(20, 14, 4, 3, C.cream0).line(12, 16, 19, 15, C.cream2).line(12, 18, 20, 18, C.cream2);
+    if (pose === 'panic') p.rect(12, 7, 3, 9, W).rect(20, 6, 3, 9, W);
+    for (let i = 0; i < 11; i++) p.rect(7 + Math.round(Math.sin(i / 4.5) * 2), 5 + i, 4, 1, i % 3 ? W : C.cream0);
+    p.ball(9, 5, 3.6, 3.2, [W, W, C.cream0]).rect(3, 4, 4, 2, C.imp0).rect(3, loud ? 7 : 6, 4, 1, C.wood1);
+    if (loud) p.rect(5, 6, 2, 1, C.imp1);
+    if (pose === 'laugh' || pose === 'blink') p.rect(8, 4, 2, 1, C.ink); else p.rect(8, 3, 2, pose === 'panic' ? 3 : 2, C.ink).set(8, 3, W);
+    p.line(7, 2, 11, 3, C.ink); // the eyebrow
+    p.rect(13, 22, 2, 3, C.imp0).rect(18, 22, 2, 3, C.imp0).rect(11, 24, 4, 1, C.imp0).rect(16, 24, 4, 1, C.imp0).rect(7, 13, 5, 2, C.blue1).rect(8, 14, 3, 2, C.gold1);
+    return finish(p);
+  },
+  cook(pose) {
+    const p = person({ top: [W, C.cream0, C.cream1], legs: C.steel2, wide: 4, hair: C.wood2 }, pose);
+    p.rect(8, 27, 18, 9, W).rect(8, 27, 18, 1, C.cream2).rect(10, 30, 5, 4, C.imp0).rect(18, 32, 4, 2, C.slime1).rect(11, 25, 12, 2, C.imp1);
+    p.ball(12, 5, 5, 4.6, [W, W, C.cream0, C.cream1]).ball(22, 5, 5, 4.6, [W, C.cream0, C.cream1]).ball(17, 3.6, 5, 4, [W, W, C.cream0]).rect(10, 7, 14, 6, C.cream0).rect(10, 7, 4, 6, W).rect(10, 12, 14, 1, C.cream2);
+    p.rect(9, 19, 3, 3, C.coral).rect(21, 19, 2, 3, C.coral);
+    if (pose === 'idle' || pose === 'blink') p.rect(12, 21, 10, 1, C.wood2).rect(11, 20, 3, 1, C.wood2).rect(20, 20, 3, 1, C.wood2);
+    p.rect(1, 14, 2, 18, C.wood1).ball(2, 11, 3.6, 4, [C.steel0, C.steel1, C.steel2]);
+    return finish(p);
+  },
+  jester(pose) {
+    const p = person({ top: [C.imp0, C.imp1, C.imp2], legs: C.lord1 }, pose);
+    p.rect(17, 25, 7, 10, C.lord1).rect(21, 25, 3, 10, C.lord2).rect(11, 35, 5, 4, C.gold1);
+    for (let i = 0; i < 6; i++) p.rect(9 + i * 3, 25 + (i % 2), 2, 3, i % 2 ? C.gold1 : C.cream0);
+    // Three horns, three bells.
+    p.rect(9, 9, 8, 5, C.imp1).rect(17, 9, 8, 5, C.lord1);
+    for (let i = 0; i < 9; i++) p.rect(10 - i, 9 - Math.round(Math.sin(i / 3) * 5), 3, 5, C.imp1).rect(21 + i, 9 - Math.round(Math.sin(i / 3) * 5), 3, 5, C.lord1).rect(16 - (i >> 2), 9 - i, 3, 1, C.gold1);
+    p.ball(2, 14, 2, 2, [C.gold0, C.gold1, C.gold2]).ball(31, 14, 2, 2, [C.gold0, C.gold1, C.gold2]).ball(15, 1.6, 1.8, 1.6, [C.gold0, C.gold1, C.gold2]).rect(10, 13, 14, 1, C.gold2);
+    p.rect(12, 20, 2, 2, C.coral).rect(20, 20, 2, 2, C.coral);
+    if (pose !== 'panic') p.rect(3, 22, 2, 14, C.gold2).ball(4, 20, 3, 3, [C.skin0, C.skin0, C.skin1]).rect(1, 16, 3, 2, C.imp1).rect(5, 16, 3, 2, C.lord1).set(3, 20, C.ink).set(5, 20, C.ink);
+    return finish(p);
+  },
+  bard(pose) {
+    const p = person({ top: [C.glow, C.lord0, C.lord1], legs: C.slime3, belt: C.gold2, hair: C.gold2 }, pose);
+    p.rect(9, 14, 3, 9, C.gold2).rect(22, 14, 3, 9, C.gold2).rect(12, 25, 10, 3, W);
+    p.ball(17, 10, 9, 4, [C.glow, C.lord0, C.lord1, C.lord2]).rect(9, 12, 16, 2, C.lord2);
+    for (let i = 0; i < 9; i++) p.rect(22 + i, 8 - Math.round(Math.sin(i / 3) * 5), 2, 4, i % 2 ? C.slime0 : C.slime1);
+    p.set(12, 24, C.gold2).rect(16, 25, 2, 2, C.gold2);
+    p.ball(11, 32, 6, 5, [C.wood0, C.wood1, C.wood2, C.wood3]).ellipse(11, 32, 1.8, 1.8, C.ink).line(15, 29, 28, 20, C.wood3).line(15, 30, 28, 21, C.wood2).rect(27, 18, 4, 4, C.wood3).line(8, 34, 27, 21, C.cream0);
+    return finish(p);
+  },
+  alchemist(pose) {
+    const p = person({ top: [C.glass1, C.glass2, C.glass3], robe: true, hair: W }, pose);
+    for (const [x, y] of [[8, 9], [12, 6], [17, 4], [22, 6], [25, 10]]) p.ball(x, y, 3.6, 4.2, [W, C.ghost1, C.ghost2]); // it was brown this morning
+    p.rect(11, 12, 12, 3, C.skin0).rect(9, 12, 16, 2, C.wood3).ellipse(14, 12.5, 3, 2.8, C.gold1).ellipse(21, 12.5, 3, 2.8, C.gold1).ellipse(14, 12.5, 2, 1.8, C.slime0).ellipse(21, 12.5, 2, 1.8, C.slime0);
+    p.rect(10, 29, 14, 2, C.wood2); for (const [x, c] of [[11, C.imp1], [15, C.gold1], [19, C.lord1]] as const) p.rect(x, 30, 3, 4, c).rect(x + 1, 28, 1, 2, C.cream0);
+    p.ball(4, pose === 'panic' ? 9 : 30, 4, 4, [C.pink, C.coral, C.imp1, C.imp2]).rect(3, (pose === 'panic' ? 9 : 30) - 8, 3, 5, C.glass0).set(2, (pose === 'panic' ? 9 : 30) - 2, W);
+    return finish(p);
+  },
+  taxman(pose) {
+    const p = person({ top: [C.steel2, C.steel3, C.night1], legs: C.night0, hair: C.night0 }, pose);
+    p.rect(14, 25, 6, 10, C.cream0).rect(16, 26, 2, 8, C.slime2).ball(17, 9, 8, 7, [C.steel2, C.night1, C.night0, C.ink]).rect(6, 11, 22, 3, C.night0).rect(6, 11, 22, 1, C.steel3).rect(10, 9, 14, 2, C.steel2);
+    if (pose !== 'panic') for (const x of [12, 18]) p.rect(x, 16, 4, 1, C.ink).rect(x, 20, 4, 1, C.ink).rect(x, 16, 1, 5, C.ink).rect(x + 4, 16, 1, 5, C.ink);
+    p.rect(14, 22, 6, 1, C.night0);
+    // A briefcase that was empty when he arrived.
+    p.rect(24, 29, 9, 9, C.wood2).rect(24, 29, 9, 1, C.wood0).rect(27, 27, 3, 2, C.wood3).rect(24, 33, 9, 1, C.wood3).rect(28, 32, 2, 3, C.gold1).rect(23, 28, 2, 2, C.gold1).rect(31, 27, 2, 3, C.gold0);
+    return finish(p);
+  },
+  paladin(pose) {
+    const p = person({ top: [C.gold0, C.gold1, C.gold2], legs: C.gold2, wide: 2, hair: C.gold0 }, pose);
+    p.rect(12, 26, 11, 10, W).rect(16, 27, 3, 8, C.imp1).rect(13, 30, 9, 3, C.imp1);
+    p.rect(9, 7, 16, 7, C.gold1).rect(9, 7, 5, 7, C.gold0).rect(21, 7, 4, 7, C.gold2).ball(17, 7, 8, 5, [W, C.gold0, C.gold1, C.gold2]).rect(8, 13, 3, 8, C.gold1).rect(23, 13, 3, 8, C.gold2).rect(16, 9, 3, 5, C.imp1);
+    p.art(1, 1, ['www....', 'wwwww..', '.wwwww.', '..wwwww', '....www'], { w: C.cream0 }).art(26, 1, ['....www', '..wwwww', '.wwwww.', 'wwwww..', 'www....'], { w: C.cream1 });
+    // The shield, polished daily by somebody else.
+    p.rect(0, 19, 11, 15, C.gold2).rect(1, 20, 9, 13, W).rect(1, 20, 3, 13, C.steel0).rect(2, 34, 7, 2, C.gold2).rect(4, 36, 3, 2, C.gold3).rect(4, 21, 3, 12, C.imp1).rect(1, 25, 9, 3, C.imp1).rect(4, 25, 3, 3, C.gold0);
+    return finish(p);
+  },
+};
+
+/** Wren Ashby, the first hero ever sent. 'talk' is her at ninety; anything else is the day she arrived. */
+export function drawWren(old: boolean, talking = false): Px {
+  const p = person(old ? { top: [C.cream1, C.lord1, C.lord2], robe: true, hair: W } : { top: [C.imp0, C.wood1, C.wood2], legs: C.wood3, belt: C.wood3, hair: C.wood2 }, talking ? 'talk' : 'idle');
+  p.rect(9, 24, 16, 3, C.imp1).rect(9, 24, 16, 1, C.imp0).rect(22, 26, 4, 9, C.imp1).rect(25, 26, 1, 9, C.imp2); // the red scarf
+  if (old) p.ball(17, 9, 8, 5, [W, W, C.ghost1, C.ghost2]).ball(17, 4, 3.6, 3.4, [W, C.ghost1, C.ghost2]).rect(12, 16, 5, 1, C.gold2).rect(18, 16, 5, 1, C.gold2).rect(12, 20, 5, 1, C.gold2).rect(18, 20, 5, 1, C.gold2).ball(5, 30, 4.6, 4, [W, C.blue0, C.blue1, C.blue2]).rect(0, 28, 2, 2, C.blue1).rect(4, 25, 3, 2, C.blue2);
+  else p.ball(17, 10, 8, 5, [C.wood0, C.wood1, C.wood2, C.wood3]).rect(23, 9, 5, 4, C.wood2).ball(28, 13, 3, 4, [C.wood1, C.wood2, C.wood3]).rect(3, 10, 3, 24, C.steel1).rect(5, 10, 1, 24, C.steel3).rect(0, 31, 9, 2, C.gold1).rect(3, 33, 3, 5, C.wood2);
   return finish(p);
 }
 
-function reginald(panic: boolean): Px {
+/** Grows pixel art by half without blurring it: Scale3x, then every second pixel. */
+export function grow(src: Px): Px {
+  const { w, h } = src;
+  const big = new Px(w * 3, h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const g = (dx: number, dy: number) => src.get(x + dx, y + dy);
+    const [a, b, c, d, e, f, k, l, m] = [g(-1, -1), g(0, -1), g(1, -1), g(-1, 0), g(0, 0), g(1, 0), g(-1, 1), g(0, 1), g(1, 1)];
+    const o = [e, e, e, e, e, e, e, e, e];
+    if (b !== l && d !== f) {
+      if (d === b) o[0] = d;
+      if ((d === b && e !== c) || (b === f && e !== a)) o[1] = b;
+      if (b === f) o[2] = f;
+      if ((d === b && e !== k) || (d === l && e !== a)) o[3] = d;
+      if ((b === f && e !== m) || (l === f && e !== c)) o[5] = f;
+      if (d === l) o[6] = d;
+      if ((d === l && e !== m) || (l === f && e !== k)) o[7] = l;
+      if (l === f) o[8] = f;
+    }
+    o.forEach((v, i) => big.set(x * 3 + (i % 3), y * 3 + Math.floor(i / 3), v));
+  }
+  const out = new Px(Math.ceil(w * 1.5), Math.ceil(h * 1.5));
+  // Keep the bottom row, so feet stay on the floor.
+  for (let y = 0; y < out.h; y++) for (let x = 0; x < out.w; x++) out.set(x, y, big.get(x * 2 + 1 < big.w ? x * 2 + 1 : big.w - 1, big.h - 1 - (out.h - 1 - y) * 2));
+  return out;
+}
+
+function reginald(pose: FoePose): Px {
+  const panic = pose === 'panic';
+  const open = pose === 'talk' || pose === 'laugh';
+  const shut = pose === 'blink' || pose === 'laugh';
   const p = new Px(42, 44);
   const gold = [C.gold0, C.gold1, C.gold1, C.gold2, C.gold3];
   // Plume like a startled rooster.
@@ -105,9 +263,11 @@ function reginald(panic: boolean): Px {
   p.rect(12, 13, 19, 2, C.gold1).rect(20, 6, 3, 18, C.gold1).rect(22, 6, 1, 18, C.gold2);
   p.rect(13, 16, 7, 4, C.ink).rect(23, 16, 7, 4, C.ink);
   if (panic) p.rect(14, 16, 4, 4, W).rect(24, 16, 4, 4, W).rect(15, 17, 2, 2, C.ink).rect(25, 17, 2, 2, C.ink);
+  else if (shut) p.rect(14, 18, 4, 1, W).rect(24, 18, 4, 1, W);
   else p.rect(14, 17, 4, 2, W).rect(24, 17, 4, 2, W).rect(14, 17, 2, 2, C.ink).rect(24, 17, 2, 2, C.ink);
   // The moustache does not fit in the helm.
-  const m = panic ? -2 : 0;
+  const m = panic ? -2 : open ? -1 : 0;
+  if (open) p.rect(19, 24, 6, 3, C.ink).rect(20, 26, 4, 1, C.imp1);
   for (let i = 0; i < 12; i++) {
     const y = 22 + Math.round(Math.sin(i / 3.2) * 2.4) - (i > 8 ? i - 8 : 0) + (i > 5 ? m : 0);
     p.rect(20 - i, y, 1, 3 - (i > 9 ? 1 : 0), i % 4 ? C.wood1 : C.wood0).rect(23 + i, y, 1, 3 - (i > 9 ? 1 : 0), i % 4 ? C.wood1 : C.wood2);
@@ -118,7 +278,10 @@ function reginald(panic: boolean): Px {
   return p.outline(C.ink);
 }
 
-function archmage(panic: boolean): Px {
+function archmage(pose: FoePose): Px {
+  const panic = pose === 'panic';
+  const open = pose === 'talk' || pose === 'laugh';
+  const shut = pose === 'blink' || pose === 'laugh';
   const p = new Px(42, 48);
   for (let j = 0; j < 22; j++) { // robe
     const half = 6 + j * 0.36;
@@ -130,7 +293,8 @@ function archmage(panic: boolean): Px {
   p.rect(13, 21, 16, 5, W).rect(14, 26, 14, 5, C.ghost1).rect(16, 31, 10, 4, W).rect(18, 35, 6, 3, C.ghost1).rect(20, 38, 2, 2, C.ghost2);
   p.rect(26, 21, 3, 5, C.ghost2).rect(25, 26, 3, 5, C.ghost2);
   if (panic) p.rect(15, 16, 5, 5, W).rect(22, 16, 5, 5, W).rect(17, 18, 2, 2, C.ink).rect(24, 18, 2, 2, C.ink).rect(18, 22, 6, 4, C.ink);
-  else p.rect(16, 18, 2, 2, C.ink).rect(23, 18, 2, 2, C.ink).rect(14, 15, 5, 1, W).rect(22, 15, 5, 1, W).rect(19, 24, 4, 1, C.skin1);
+  else p.rect(16, 18, 2, shut ? 1 : 2, C.ink).rect(23, 18, 2, shut ? 1 : 2, C.ink).rect(14, 15, 5, 1, W).rect(22, 15, 5, 1, W).rect(19, 24, 4, 1, C.skin1);
+  if (open) p.rect(18, 23, 6, 4, C.ink).rect(19, 26, 4, 1, C.imp1);
   // Jeweller's loupe over one eye.
   p.ellipse(16.5, 18.5, 3.6, 3.6, C.gold1).ellipse(16.5, 18.5, 2.4, 2.4, C.glass0).rect(16, 18, 2, 2, C.ink).line(13, 20, 11, 26, C.gold2);
   p.rect(18, 19, 4, 3, C.skin1).rect(18, 19, 3, 2, C.skin0);
@@ -148,7 +312,10 @@ function archmage(panic: boolean): Px {
   return p.outline(C.ink);
 }
 
-function captain(panic: boolean): Px {
+function captain(pose: FoePose): Px {
+  const panic = pose === 'panic';
+  const open = pose === 'talk' || pose === 'laugh';
+  const shut = pose === 'blink' || pose === 'laugh';
   const p = new Px(44, 44);
   p.rect(12, 22, 20, 14, C.blue3).rect(12, 22, 4, 14, C.blue2).rect(18, 22, 8, 14, C.cream0).rect(24, 22, 2, 14, C.cream2);
   p.rect(16, 22, 2, 14, C.gold1).rect(26, 22, 2, 14, C.gold2).rect(12, 33, 20, 3, C.wood3).rect(20, 33, 4, 3, C.gold1);
@@ -161,6 +328,8 @@ function captain(panic: boolean): Px {
   p.rect(13, 17, 18, 5, C.wood1).rect(15, 22, 14, 4, C.wood1).rect(18, 26, 8, 2, C.wood2).rect(14, 17, 5, 2, C.wood0).rect(16, 25, 2, 2, C.imp1).rect(26, 25, 2, 2, C.imp1);
   if (panic) p.rect(15, 12, 5, 5, W).rect(17, 14, 2, 2, C.ink).rect(19, 19, 6, 4, C.ink);
   else p.rect(16, 13, 3, 3, W).rect(16, 14, 2, 2, C.ink).rect(18, 19, 7, 1, C.ink).set(20, 19, C.gold1);
+  if (open) p.rect(18, 19, 7, 4, C.ink).rect(19, 19, 5, 1, W).rect(20, 22, 3, 1, C.imp1);
+  if (shut) p.rect(16, 13, 3, 3, C.skin0).rect(16, 14, 3, 1, C.ink);
   p.rect(23, 12, 5, 4, C.ink).line(14, 10, 30, 14, C.ink); // eye patch
   p.rect(19, 15, 4, 3, C.coral);
   // Bicorne with a price tag still attached.
@@ -175,7 +344,10 @@ function captain(panic: boolean): Px {
   return p.outline(C.ink);
 }
 
-function king(panic: boolean): Px {
+function king(pose: FoePose): Px {
+  const panic = pose === 'panic';
+  const open = pose === 'talk' || pose === 'laugh';
+  const shut = pose === 'blink' || pose === 'laugh';
   const p = new Px(50, 50);
   // Your throne: horned, violet, and clearly not his size.
   p.rect(9, 8, 32, 34, C.lord3).rect(11, 10, 28, 30, C.lord2).rect(13, 12, 24, 26, C.imp3).rect(9, 40, 32, 7, C.lord3).rect(9, 40, 32, 1, C.lord1);
@@ -195,6 +367,8 @@ function king(panic: boolean): Px {
   p.rect(16, 19, 18, 5, W).rect(18, 24, 14, 5, C.ghost1).rect(21, 29, 8, 3, W).rect(31, 19, 3, 5, C.ghost2).rect(16, 15, 2, 5, W).rect(32, 15, 2, 5, C.ghost2);
   if (panic) p.rect(18, 14, 5, 5, W).rect(26, 14, 5, 5, W).rect(20, 16, 2, 2, C.ink).rect(27, 16, 2, 2, C.ink).rect(21, 21, 7, 4, C.ink).rect(23, 23, 3, 2, C.imp1);
   else p.rect(19, 16, 3, 2, C.ink).rect(27, 16, 3, 2, C.ink).rect(18, 15, 5, 1, W).rect(26, 15, 5, 1, W).rect(21, 21, 7, 1, C.imp2);
+  if (shut) p.rect(19, 16, 3, 1, C.skin0).rect(27, 16, 3, 1, C.skin0);
+  if (open) p.rect(21, 20, 7, 4, C.ink).rect(23, 23, 4, 1, C.imp1);
   p.rect(23, 17, 4, 3, C.coral).set(23, 17, C.pink);
   // The crown, worn over a smaller crown.
   p.art(16, 5, ['y...y....y...y...y', 'yy.yyy..yyy.yyy.yY', 'yyyyyyyyyyyyyyyyYY', 'yyryyyybbyyyyrryYY', 'yyryyyybbyyyyrryYY', 'YYYYYYYYYYYYYYYYYY'], KEY);
@@ -205,38 +379,30 @@ function king(panic: boolean): Px {
   return p.outline(C.ink);
 }
 
-export function drawFoe(kind: FoeKind, panic: boolean): Px {
+export function drawFoe(kind: FoeKind, pose: FoePose): Px {
   switch (kind) {
-    case 'archer': return archer(panic);
-    case 'priest': return priest(panic);
-    case 'engineer': return engineer(panic);
-    case 'mage': return mage(panic);
-    case 'bombardier': return bombardier(panic);
-    case 'reginald': return reginald(panic);
-    case 'archmage': return archmage(panic);
-    case 'captain': return captain(panic);
-    case 'king': return king(panic);
-    default: break;
+    case 'reginald': return grow(reginald(pose));
+    case 'archmage': return grow(archmage(pose));
+    case 'captain': return grow(captain(pose));
+    case 'king': return grow(king(pose));
+    default: return trim(COMMON[kind](pose));
   }
-  const rows = kind === 'squire' ? SQUIRE : kind === 'knight' ? KNIGHT : BAILIFF;
-  const p = new Px(16, rows.length).art(0, 0, rows, KEY);
-  if (!panic) return p;
-  if (kind === 'knight') {
-    p.rect(3, 7, 3, 3, C.ink).rect(10, 7, 3, 3, C.ink).rect(4, 7, 2, 3, W).rect(10, 7, 2, 3, W);
-    return p.set(5, 8, C.ink).set(10, 8, C.ink);
-  }
-  const y = kind === 'squire' ? 8 : 9;
-  p.rect(4, y, 3, 3, W).rect(9, y, 3, 3, W).set(5, y + 1, C.ink).set(10, y + 1, C.ink);
-  p.rect(6, y + 3, 4, 3, C.ink).rect(7, y + 5, 2, 1, C.imp1);
-  if (kind === 'squire') p.set(12, 7, C.glass1).set(13, 8, C.glass1);
-  return p;
+}
+/** Drops empty rows under the feet and over the hat. */
+function trim(p: Px): Px {
+  const used = (y: number) => { for (let x = 0; x < p.w; x++) if (p.get(x, y)) return true; return false; };
+  let [top, bottom] = [0, p.h - 1];
+  while (top < bottom && !used(top)) top++;
+  while (bottom > top && !used(bottom)) bottom--;
+  return new Px(p.w, bottom - top + 1).blit(p, 0, -top);
 }
 
 // --- the evicted lord -----------------------------------------------------
 
-export type LordPose = 'idle' | 'blink' | 'point' | 'cheer' | 'sulk' | 'cast';
+export type LordPose = 'idle' | 'blink' | 'talk' | 'point' | 'cheer' | 'sulk' | 'cast';
 
-export function drawLord(pose: LordPose): Px {
+export const drawLord = (pose: LordPose): Px => grow(lord(pose));
+function lord(pose: LordPose): Px {
   const p = new Px(36, 36);
   const skin = [C.lord0, C.lord1, C.lord1, C.lord2, C.lord3];
   const y = pose === 'sulk' ? 3 : 0;
@@ -261,7 +427,7 @@ export function drawLord(pose: LordPose): Px {
     else p.rect(13, 12 + y, 2, 4, C.ink).rect(19, 12 + y, 2, 4, C.ink);
     p.line(10, 9 + y, 14, 11 + y, C.lord3).line(22, 9 + y, 18, 11 + y, C.lord3);
   }
-  if (pose === 'cheer' || pose === 'point' || pose === 'cast') p.rect(13, 17, 7, 4, C.ink).rect(14, 17, 1, 1, W).rect(18, 17, 1, 1, W).rect(15, 19, 3, 2, C.imp1);
+  if (pose === 'cheer' || pose === 'point' || pose === 'cast' || pose === 'talk') p.rect(13, 17, 7, 4, C.ink).rect(14, 17, 1, 1, W).rect(18, 17, 1, 1, W).rect(15, 19, 3, 2, C.imp1);
   else if (pose === 'sulk') p.rect(14, 18 + y, 5, 1, C.ink).set(13, 19 + y, C.ink).set(19, 19 + y, C.ink).set(20, 16 + y, C.glass1).set(20, 17 + y, C.glass2);
   else p.rect(13, 18, 7, 1, C.ink).set(20, 17, C.ink).set(14, 19, W).set(18, 19, W);
   const arm = (x0: number, y0: number, x1: number, y1: number) => {

@@ -1,8 +1,8 @@
 import {
-  Box, Circle, MouseJoint, Polygon, RevoluteJoint, RopeJoint, Vec2, WeldJoint, World,
+  Box, Circle, MouseJoint, RevoluteJoint, RopeJoint, Vec2, WeldJoint, World,
   type Body, type Contact, type ContactImpulse,
 } from 'planck';
-import { FORT_X, GRAVITY, GROUND_Y, MAX_SPEED, MIN_SPEED, PIVOT, PPM, RELEASE, STEP } from '../config';
+import { ARENA_W, FORT_X, GRAVITY, GROUND_Y, MAX_SPEED, MIN_SPEED, PIVOT, PPM, RELEASE, STEP } from '../config';
 import type { Blueprint, Piece } from './blueprint';
 import {
   CHAIN_WINDOW, ENGINES, FOES, HAND, IMP_BLAST, IMP_FUSE, KEG_BLAST, LEVEL_POWER, MATERIALS, MONSTERS,
@@ -11,11 +11,14 @@ import {
 import type { Ball, Block, Entity, Foe, Outcome, Shot, SimEvent, Tunnel, Vortex } from './entities';
 import { baseMods, type Mods } from './relics';
 import { makeRng } from './rng';
+import { hulls, type ShapeKind } from './shapes';
 
 export type * from './entities';
 
 export interface BattleOptions {
   blueprint: Blueprint;
+  /** More strongholds standing behind the first, attacked one after another. */
+  further?: Blueprint[];
   roster: Unit[];
   mods?: Mods;
   engine?: EngineKind;
@@ -37,8 +40,15 @@ export class Battle {
   readonly balls = new Map<number, Ball>();
   readonly mods: Mods;
   readonly engine: EngineKind;
-  readonly blueprint: Blueprint;
-  readonly width: number;
+  blueprint: Blueprint;
+  width = 0;
+  /** World x of the current stronghold's left edge. */
+  left = FORT_X;
+  /** Which stronghold we are at, counting from 0. */
+  stage = 0;
+  readonly stages: number;
+  /** Seconds until the next stronghold comes into view, or null. */
+  advanceIn: number | null = null;
   /** Monsters still to throw this wave. */
   ammo: Unit[];
   readonly roster: Unit[];
@@ -67,7 +77,8 @@ export class Battle {
   private readonly difficulty: number;
   private readonly rng: () => number;
   private readonly ground: Body;
-  private readonly spots: At[] = [];
+  private readonly queue: Blueprint[];
+  private spots: At[] = [];
   private chassis: Block | null = null;
   private march = 0;
   private retreat = false;
@@ -80,6 +91,7 @@ export class Battle {
   private wardFell = -99;
   private turns = 0;
   private lastBolt = 0;
+  private lastDong = -99;
   private goldForHeal = 0;
   private saves: number;
   private heroTurnDue = false;
@@ -100,18 +112,36 @@ export class Battle {
     this.maxHearts = o.maxHearts ?? Math.max(5, this.hearts);
     this.dread = Math.min(this.mods.dreadMax, this.mods.dreadStart);
     this.saves = this.mods.secondWind;
-    this.width = FORT_X + o.blueprint.width;
+    this.queue = [...(o.further ?? [])];
+    this.stages = 1 + this.queue.length;
 
     this.world = new World({ gravity: new Vec2(0, GRAVITY), allowSleep: true });
     this.ground = this.world.createBody({ type: 'static', position: new Vec2(m(1000), m(GROUND_Y + 100)) });
     this.ground.createFixture({ shape: new Box(m(4000), m(100)), friction: 0.9, restitution: 0.05 });
 
-    const built = o.blueprint.pieces.map((p) => this.place(p));
-    for (const j of o.blueprint.joints) {
+    this.world.on('pre-solve', (c) => this.preSolve(c));
+    this.world.on('begin-contact', (c) => this.beginContact(c));
+    this.world.on('post-solve', (c, i) => this.postSolve(c, i));
+    this.raise(o.blueprint);
+  }
+
+  /** Builds a stronghold and lets it settle before the player ever sees it. */
+  private raise(plan: Blueprint): void {
+    this.armed = false;
+    this.blueprint = plan;
+    this.left = FORT_X + (plan.offset ?? 0);
+    this.width = this.left + plan.width;
+    this.spots = [];
+    this.chassis = null;
+    this.lift = this.march = 0;
+    this.retreat = false;
+    this.gravityFactor = 1;
+    const built = plan.pieces.map((p) => this.place(p));
+    for (const j of plan.joints) {
       const a = j.a === 'world' ? this.ground : built[j.a].body;
       const b = built[j.b].body;
-      const pa = new Vec2(m(FORT_X + j.ax), m(-j.ay));
-      const pb = new Vec2(m(FORT_X + j.bx), m(-j.by));
+      const pa = new Vec2(m(this.left + j.ax), m(-j.ay));
+      const pb = new Vec2(m(this.left + j.bx), m(-j.by));
       if (j.kind === 'weld') this.world.createJoint(new WeldJoint({}, a, b, pa));
       else if (j.kind === 'hinge') this.world.createJoint(new RevoluteJoint({}, a, b, pa));
       else {
@@ -121,24 +151,20 @@ export class Battle {
         }));
       }
     }
-    for (const f of o.blueprint.foes) {
-      const at = { x: FORT_X + f.x, y: -f.y - FOES[f.kind].h / 2 };
+    for (const f of plan.foes) {
+      const at = { x: this.left + f.x, y: -f.y - FOES[f.kind].h / 2 };
       this.spots.push(at);
       this.addFoe(f.kind, at.x, at.y);
     }
 
-    this.world.on('pre-solve', (c) => this.preSolve(c));
-    this.world.on('begin-contact', (c) => this.beginContact(c));
-    this.world.on('post-solve', (c, i) => this.postSolve(c, i));
-
-    // Let the masonry settle before the player ever sees it, learning each block's usual load.
+    // Learn each block's usual load along the way.
     for (let i = 0; i < 75; i++) {
       if (i === 1) this.measureLift();
       this.applyLift();
       this.world.step(STEP, 8, 4);
       for (const e of this.solids()) this.learnLoad(e, 0.3);
     }
-    const floats = o.blueprint.special === 'airship';
+    const floats = plan.special === 'airship';
     for (const e of this.entities()) {
       this.remember(e);
       if (!floats) e.body.setAwake(false);
@@ -182,7 +208,7 @@ export class Battle {
     return s.uses > 0 && !s.mini && !s.phasing && (s.sinceImpact < 0 || s.kind === 'imp');
   }
   get canThrow(): boolean {
-    if (this.outcome !== 'playing' || this.ammo.length === 0 || this.pendingEchoes.length > 0) return false;
+    if (this.outcome !== 'playing' || this.advanceIn !== null || this.ammo.length === 0 || this.pendingEchoes.length > 0) return false;
     for (const s of this.shots.values()) {
       if (s.phasing || (s.kind === 'imp' && s.uses > 0) || (!s.mini && s.sinceImpact < 0.6)) return false;
     }
@@ -206,7 +232,7 @@ export class Battle {
     this.chain = 0;
     this.heroTurnDue = true;
     this.resolving = 0;
-    for (const f of this.foes.values()) if (f.kind === 'archer' || f.kind === 'mage') f.charge = 1;
+    for (const f of this.foes.values()) if (f.kind === 'archer' || f.kind === 'mage' || f.kind === 'jester') f.charge = 1;
     this.fire(unit, angle, speed, boost, false);
     for (let i = 0; i < engine.copies; i++) {
       this.pendingEchoes.push({ unit, angle: angle + (i ? 0.07 : -0.07), speed: speed * 0.97, boost, delay: 0.05 * (i + 1), mini: true });
@@ -352,7 +378,7 @@ export class Battle {
     return HAND.grab * this.mods.handCost;
   }
   grab(p: At): boolean {
-    if (this.held || this.outcome !== 'playing' || this.dread < this.grabCost) return false;
+    if (this.held || this.outcome !== 'playing' || this.advanceIn !== null || this.dread < this.grabCost) return false;
     const e = this.grabbableAt(p);
     if (!e) return false;
     this.dread -= this.grabCost;
@@ -488,7 +514,8 @@ export class Battle {
       const floor = e.type === 'foe' ? FOE_FLOOR : BLOCK_FLOOR;
       const excess = peak - e.load * 1.35 - floor;
       this.learnLoad(e, 0.05);
-      if (excess <= 0) continue;
+      // Standing under something heavy is not a knock: somebody has to be moving.
+      if (excess <= 0 || Math.max(e.pace, by?.pace ?? 0) < 0.9) continue;
       let k = 0.62;
       const shot = by?.type === 'shot' ? by : null;
       if (shot) k = 0.85 * this.shotPower(shot, e);
@@ -529,6 +556,7 @@ export class Battle {
       }
       this.archers(s);
       this.mages(s);
+      this.jesters(s);
       if (s.kind === 'imp' && s.fuse > 0) {
         s.fuse -= STEP;
         if (s.fuse <= 0) {
@@ -541,7 +569,7 @@ export class Battle {
         }
       }
       if (s.sinceImpact < 0) {
-        if (s.age > 9 || pos(s.body).x > this.width + 160) this.poof(s);
+        if (s.age > 9 || pos(s.body).x > Math.max(this.width, ARENA_W) + 120) this.poof(s);
         continue;
       }
       if (s.sinceImpact === 0) this.firstImpact(s);
@@ -688,7 +716,7 @@ export class Battle {
       let near = i === 0 ? 170 : 125;
       for (const e of this.solids()) {
         if (seen.has(e.id) || (e.type === 'block' && e.mat === 'chassis')) continue;
-        const pull = e.type === 'foe' ? 0.55 : e.mat === 'iron' || e.mat === 'ward' ? 0.5 : 1;
+        const pull = e.type === 'foe' ? 0.55 : MATERIALS[e.mat].conducts ? 0.5 : 1;
         const d = this.reach(e, at) * pull;
         if (d < near) {
           near = d;
@@ -699,7 +727,7 @@ export class Battle {
       seen.add(best.id);
       at = pos(best.body);
       points.push(at);
-      this.damage(best, damage * this.mods.zapDamage * this.mods.power * (best.type === 'block' && best.mat === 'iron' ? 2.2 : 1), false);
+      this.damage(best, damage * this.mods.zapDamage * this.mods.power * (best.type === 'block' && best.mat !== 'ward' && MATERIALS[best.mat].conducts ? 2.2 : 1), false);
     }
     this.emit({ t: 'zap', points });
   }
@@ -750,8 +778,13 @@ export class Battle {
     if (e === this.held && e.type === 'block') raw *= 0.15;
     if (e.dead || raw <= 0 || this.outcome === 'lost') return;
     const at = pos(e.body);
-    const amount = raw * (e.frozen > 0 ? this.mods.frozenDamage : 1);
+    let amount = raw * (e.frozen > 0 ? this.mods.frozenDamage : 1);
     if (e.type === 'foe') {
+      if (e.kind === 'paladin' && direct) {
+        if (amount > 6) this.emit({ t: 'clang', id: e.id, ...at });
+        amount *= 0.25;
+      }
+      if (e.kind !== 'bard' && this.singing) amount *= 0.75;
       if (FOES[e.kind].boss && (this.wards > 0 || this.time - this.wardFell < 0.4)) {
         if (raw > 6) this.emit({ t: 'immune', id: e.id, ...at });
         return;
@@ -773,6 +806,7 @@ export class Battle {
       return;
     }
     if (e.mat === 'chassis') return;
+    if (e.look === 'bell' && amount > 2) this.dong(at);
     const before = e.hp;
     e.hp -= amount;
     if (e.hp <= 0) this.breakBlock(e, amount > e.maxHp * 2.4);
@@ -784,8 +818,13 @@ export class Battle {
     const v = f.body.getLinearVelocity();
     this.kills++;
     this.remove(f);
-    this.emit({ t: 'kill', kind: f.kind, ...at, vx: v.x, vy: v.y, last: this.foes.size === 0 });
+    this.emit({ t: 'kill', id: f.id, kind: f.kind, ...at, vx: v.x, vy: v.y, last: this.foes.size === 0 });
     this.award(FOES[f.kind].value, at);
+    if (f.kind === 'taxman' && f.phase > 0) {
+      this.gold += f.phase * 2;
+      this.emit({ t: 'gold', amount: f.phase * 2, chain: this.chain, ...at });
+    }
+    if (f.kind === 'alchemist') this.uncork((['blast', 'fire', 'frost', 'zap'] as const)[Math.floor(this.rng() * 4)], at);
     this.gainDread(9);
     if (this.mods.killBlast) this.explode(at.x, at.y, KEG_BLAST, 0.85, this.mods.killBlast);
     if (this.mods.killRefund && this.ammo.length < this.roster.length && this.rng() < this.mods.killRefund) {
@@ -809,7 +848,7 @@ export class Battle {
     const angle = b.body.getAngle();
     const size = Math.sqrt(m(b.w) * m(b.h));
     const long = Math.max(b.w, b.h);
-    const split = MATERIALS[b.mat].splits && !shatter && long >= 30 && long / Math.min(b.w, b.h) >= 1.4 && this.blocks.size < 320;
+    const split = MATERIALS[b.mat].splits && b.shape === 'box' && !b.look && !shatter && long >= 30 && long / Math.min(b.w, b.h) >= 1.4 && this.blocks.size < 320;
     const burning = b.burn > 0;
     this.remove(b);
     this.broken++;
@@ -838,11 +877,20 @@ export class Battle {
     }
     if (eaten) return;
     const { mods } = this;
-    if (b.mat === 'keg') this.explode(at.x, at.y, KEG_BLAST, 1, 1);
+    const { boom } = MATERIALS[b.mat];
+    if (b.look === 'lantern') {
+      this.emit({ t: 'spill', r: 46, ...at });
+      this.ignite(at, 46, 0.8);
+    } else if (b.look === 'cage') {
+      this.emit({ t: 'free', ...at });
+      this.award(45, at);
+      this.gainDread(12);
+    }
+    if (boom) this.uncork(boom, at);
     else if (burning && mods.burnBoom && this.rng() < mods.burnBoom) this.explode(at.x, at.y, KEG_BLAST, 0.8, 0.7);
     else if (mods.scavenge && !split && b.mat !== 'balloon' && this.rng() < mods.scavenge) this.addBlock('keg', at.x, at.y, 14, 16, angle, 'box', false);
-    if (mods.woodIgnites && (b.mat === 'wood' || b.mat === 'roof') && this.rng() < mods.woodIgnites) this.ignite(at, 46, 0.6, true);
-    if (mods.glassShards && (b.mat === 'glass' || b.mat === 'ice')) {
+    if (mods.woodIgnites && MATERIALS[b.mat].burns > 0.4 && this.rng() < mods.woodIgnites) this.ignite(at, 46, 0.6, true);
+    if (mods.glassShards && (MATERIALS[b.mat].feel === 'glass' || b.mat === 'ice')) {
       this.emit({ t: 'splinters', ...at });
       const near = [...this.solids()].filter((e) => this.reach(e, at) < 80);
       for (let i = 0; i < mods.glassShards && near.length; i++) {
@@ -850,8 +898,39 @@ export class Battle {
         this.damage(e, 16 * mods.power, false);
       }
     }
-    if (mods.stoneSlime && b.mat === 'stone' && this.shots.size < 14 && this.rng() < mods.stoneSlime) {
+    if (mods.stoneSlime && MATERIALS[b.mat].feel === 'hard' && b.mat !== 'iron' && this.shots.size < 14 && this.rng() < mods.stoneSlime) {
       this.addShot('slime', 1, at.x, at.y, (this.rng() - 0.3) * 22, -14, 7.5, true, 1).sinceImpact = 0.01;
+    }
+  }
+
+  /** A struck bell leaves everyone near it seeing stars for a turn. */
+  private dong(at: At): void {
+    if (this.time - this.lastDong < 1.2) return;
+    this.lastDong = this.time;
+    const ids: number[] = [];
+    for (const f of this.foes.values()) {
+      if (FOES[f.kind].boss || this.reach(f, at) > 200) continue;
+      f.dazed = true;
+      if (f.kind === 'archer' || f.kind === 'mage' || f.kind === 'jester') f.charge = 0;
+      ids.push(f.id);
+    }
+    this.emit({ t: 'dong', r: 200, ids, ...at });
+  }
+  /** Whatever was bottled up inside gets out. */
+  private uncork(boom: NonNullable<(typeof MATERIALS)[Material]['boom']>, at: At): void {
+    if (boom === 'blast') this.explode(at.x, at.y, KEG_BLAST, 1, 1);
+    else if (boom === 'fire') {
+      this.emit({ t: 'spill', r: 74, ...at });
+      this.ignite(at, 74, 1.2);
+    } else if (boom === 'frost') this.freeze(at, 84);
+    else if (boom === 'zap') this.zap(at, 3 + this.mods.zapJumps, 34);
+    else {
+      this.emit({ t: 'splinters', ...at });
+      const near = [...this.solids()].filter((e) => this.reach(e, at) < 70);
+      for (let i = 0; i < 4 && near.length; i++) {
+        const [e] = near.splice(Math.floor(this.rng() * near.length), 1);
+        this.damage(e, 18 * this.mods.power, false);
+      }
     }
   }
 
@@ -862,7 +941,7 @@ export class Battle {
     // Every fifth link makes the whole chain pay better.
     const bonus = 1 + Math.min(12, Math.floor(this.chain / 5)) * 0.12 * this.mods.chainBonus;
     // The richer this battle has already made you, the thinner the pickings.
-    const gold = Math.max(1, Math.round((amount * bonus * this.mods.gold * 0.65) / (1 + this.gold / 350)));
+    const gold = Math.max(1, Math.round((amount * bonus * this.mods.gold * 0.55) / (1 + this.gold / 30)));
     this.gold += gold;
     this.emit({ t: 'gold', amount: gold, chain: this.chain, ...at });
     if (this.mods.goldHeal) {
@@ -931,9 +1010,28 @@ export class Battle {
     }
   }
 
+  /** Jesters spring aside, usually off a balcony. */
+  private jesters(s: Shot): void {
+    if (s.age < 0.2 || s.mini) return;
+    const q = pos(s.body);
+    for (const f of this.foes.values()) {
+      if (f.kind !== 'jester' || f.charge <= 0 || f.frozen > 0 || f === this.held || this.reach(f, q) > 74) continue;
+      f.charge = 0;
+      const away = Math.sign(pos(f.body).x - q.x) || 1;
+      f.body.setAwake(true);
+      f.body.setLinearVelocity(new Vec2(away * 5 + (this.rng() - 0.5) * 3, -10));
+      this.emit({ t: 'dodge', id: f.id, ...pos(f.body) });
+    }
+  }
+  private get singing(): boolean {
+    for (const f of this.foes.values()) if (f.kind === 'bard' && f.frozen <= 0 && f !== this.held) return true;
+    return false;
+  }
+
   /** After each throw the heroes shield, repair and shoot back. */
   private heroTurn(): void {
-    const foes = [...this.foes.values()].filter((f) => f.frozen <= 0 && f !== this.held);
+    const foes = [...this.foes.values()].filter((f) => f.frozen <= 0 && !f.dazed && f !== this.held);
+    for (const f of this.foes.values()) f.dazed = false;
     // One cannon speaks at a time, and never two turns running, so every shot can be caught.
     this.turns++;
     let gunsLeft = this.turns % 2;
@@ -953,11 +1051,31 @@ export class Battle {
           b.hp = b.maxHp;
           this.emit({ t: 'repair', ...pos(b.body) });
         }
+      } else if (f.kind === 'cook') {
+        const hungry = foes.filter((o) => o !== f && o.hp < o.maxHp && !FOES[o.kind].boss && this.reach(o, at) < 190).slice(0, 2);
+        for (const o of hungry) {
+          o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.4);
+          this.emit({ t: 'snack', ...pos(o.body) });
+        }
+      } else if (f.kind === 'bard') {
+        if (foes.length > 1) this.emit({ t: 'song', id: f.id, ...at });
+      } else if (f.kind === 'goose') {
+        f.body.setAwake(true);
+        f.body.setLinearVelocity(new Vec2((this.rng() - 0.6) * 5, -5 - this.rng() * 3));
+        this.emit({ t: 'honk', id: f.id, ...at });
+      } else if (f.kind === 'taxman') {
+        const amount = Math.min(this.gold, 6 + Math.round(this.difficulty * 3));
+        if (amount > 0) {
+          this.gold -= amount;
+          f.phase += amount;
+          this.emit({ t: 'tax', id: f.id, amount, ...at });
+        }
       } else if (f.kind === 'bombardier' || f.kind === 'captain' || f.kind === 'king') {
         f.charge--;
         if (f.charge <= 0 && gunsLeft > 0) {
           gunsLeft--;
-          f.charge = 3;
+          // The king sits deep inside his walls, so he gets fewer shots.
+          f.charge = f.kind === 'king' ? 5 : 3;
           this.shootBack(at, 0);
           if (f.kind === 'captain' && f.hp < f.maxHp / 2) this.shootBack(at, 0.9);
         }
@@ -1003,7 +1121,7 @@ export class Battle {
     if (this.retreat) {
       // It has reached you, done its damage, and shuffles back for another go.
       v = 5;
-      if (left >= FORT_X) this.retreat = false;
+      if (left >= this.left) this.retreat = false;
     } else if (this.march > 0) {
       this.march -= STEP;
       // Ease in and out so the towers sway but mostly stay up.
@@ -1052,6 +1170,19 @@ export class Battle {
 
   private updateTurn(): void {
     if (this.outcome !== 'playing') return;
+    if (this.foes.size === 0 && this.queue.length) {
+      // Enjoy the collapse for a moment, then move up to the next stronghold.
+      if (this.advanceIn === null) {
+        this.advanceIn = 2.4;
+        this.waveTimer = null;
+        this.heroTurnDue = false;
+        this.release();
+        this.emit({ t: 'cleared', left: this.queue.length });
+      }
+      this.advanceIn -= STEP;
+      if (this.advanceIn <= 0) this.advance();
+      return;
+    }
     if (this.foes.size === 0) {
       this.outcome = 'won';
       this.release();
@@ -1063,6 +1194,7 @@ export class Battle {
       this.resolving += STEP;
       if (this.resolving > 0.5) {
         this.heroTurnDue = false;
+        this.emit({ t: 'settled' });
         this.heroTurn();
       }
     }
@@ -1085,6 +1217,18 @@ export class Battle {
     this.ammo = this.roster.map((u) => ({ ...u }));
     this.emit({ t: 'wave', n: this.wave });
   }
+  private advance(): void {
+    this.advanceIn = null;
+    for (const e of [...this.entities()]) this.remove(e);
+    this.vortexes = [];
+    this.tunnels = [];
+    this.pendingEchoes = [];
+    this.stage++;
+    this.turns = 0;
+    this.ammo = this.roster.map((u) => ({ ...u }));
+    this.raise(this.queue.shift()!);
+    this.emit({ t: 'advance', stage: this.stage });
+  }
   private lose(): void {
     this.outcome = 'lost';
     this.release();
@@ -1092,7 +1236,7 @@ export class Battle {
   }
 
   private sweep(): void {
-    const right = this.width + 420;
+    const right = Math.max(this.width, ARENA_W) + 260;
     for (const e of [...this.entities()]) {
       const q = pos(e.body);
       if (q.x > -120 && q.x < right && q.y < 300) continue;
@@ -1104,24 +1248,23 @@ export class Battle {
   // --- creation -----------------------------------------------------------
 
   private blank(body: Body) {
-    return { id: this.nextId++, body, px: 0, py: 0, pa: 0, dead: false, peak: 0, by: null, load: 0, burn: 0, frozen: 0, flung: 0 };
+    return { id: this.nextId++, body, px: 0, py: 0, pa: 0, pace: 0, dead: false, peak: 0, by: null, load: 0, burn: 0, frozen: 0, flung: 0 };
   }
   private place(p: Piece): Block {
     const shape = p.shape ?? (p.mat === 'roof' ? 'roof' : p.mat === 'balloon' ? 'ball' : 'box');
-    const b = this.addBlock(p.mat, FORT_X + p.x + p.w / 2, GROUND_Y - p.y - p.h / 2, p.w, p.h, 0, shape, !!p.flag);
+    const b = this.addBlock(p.mat, this.left + p.x + p.w / 2, GROUND_Y - p.y - p.h / 2, p.w, p.h, 0, shape, !!p.flag, p.look);
     if (p.mat === 'chassis') this.chassis = b;
     return b;
   }
-  private addBlock(mat: Material, x: number, y: number, w: number, h: number, angle: number, shape: Block['shape'], flag: boolean): Block {
+  private addBlock(mat: Material, x: number, y: number, w: number, h: number, angle: number, shape: ShapeKind, flag: boolean, look?: string): Block {
     const def = MATERIALS[mat];
     const body = this.world.createBody({
       type: mat === 'chassis' ? 'kinematic' : 'dynamic', position: new Vec2(m(x), m(y)), angle, angularDamping: 0.4,
       linearDamping: mat === 'balloon' ? 0.8 : 0,
     });
-    const hull = shape === 'roof' ? roofShape(w, h) : shape === 'ball' ? new Circle(m(w / 2)) : new Box(m(w / 2), m(h / 2));
-    body.createFixture({ shape: hull, density: def.density, friction: def.friction, restitution: def.restitution });
+    for (const hull of hulls(shape, w, h)) body.createFixture({ shape: hull, density: def.density, friction: def.friction, restitution: def.restitution });
     const hp = def.toughness * Math.sqrt(m(w) * m(h)) * (1 + (this.difficulty - 1) * 0.35);
-    const block: Block = { type: 'block', ...this.blank(body), mat, w, h, shape, hp, maxHp: hp, flag };
+    const block: Block = { type: 'block', ...this.blank(body), mat, w, h, shape, hp, maxHp: hp, flag, look };
     this.register(block);
     this.blocks.set(block.id, block);
     return block;
@@ -1129,11 +1272,11 @@ export class Battle {
   private addFoe(kind: FoeKind, x: number, y: number): void {
     const def = FOES[kind];
     const body = this.world.createBody({ type: 'dynamic', position: new Vec2(m(x), m(y)), angularDamping: 2 });
-    body.createFixture({ shape: new Box(m(def.w / 2), m(def.h / 2)), density: 1.1, friction: 0.8, restitution: 0.05 });
+    body.createFixture({ shape: new Box(m(def.w / 2), m(def.h / 2)), density: def.boss ? 0.42 : 0.55, friction: 0.8, restitution: 0.05 });
     const hp = def.hp * this.difficulty;
     const foe: Foe = {
       type: 'foe', ...this.blank(body), kind, w: def.w, h: def.h, hp, maxHp: hp, shield: false,
-      charge: kind === 'bombardier' ? 2 + (this.nextId % 2) : kind === 'captain' ? 2 : 3, phase: 0,
+      charge: kind === 'bombardier' ? 2 + (this.nextId % 2) : kind === 'captain' ? 2 : 3, phase: 0, dazed: false,
     };
     this.register(foe);
     this.foes.set(foe.id, foe);
@@ -1161,6 +1304,8 @@ export class Battle {
     e.px = q.x;
     e.py = q.y;
     e.pa = e.body.getAngle();
+    const v = e.body.getLinearVelocity();
+    e.pace = Math.hypot(v.x, v.y);
   }
   private poof(s: Shot): void {
     this.emit({ t: 'poof', kind: s.kind, mini: s.mini, ...pos(s.body) });
@@ -1255,12 +1400,7 @@ function pos(body: Body): At {
   return { x: q.x * PPM, y: q.y * PPM };
 }
 function group(mat: Material): 'hard' | 'soft' | 'glass' {
-  if (mat === 'glass' || mat === 'balloon') return 'glass';
-  return mat === 'wood' || mat === 'roof' || mat === 'keg' || mat === 'gold' ? 'soft' : 'hard';
-}
-export function roofShape(w: number, h: number): Polygon {
-  const top = Math.min(5, w / 4);
-  return new Polygon([new Vec2(-m(w / 2), m(h / 2)), new Vec2(-m(top), -m(h / 2)), new Vec2(m(top), -m(h / 2)), new Vec2(m(w / 2), m(h / 2))]);
+  return MATERIALS[mat].feel;
 }
 export function launchSpeed(power: number, scale = 1): number {
   return (MIN_SPEED + (MAX_SPEED - MIN_SPEED) * Math.min(1, Math.max(0, power))) * scale;

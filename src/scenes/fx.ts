@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEBRIS_COLORS } from '../art/sprites';
 import { C, num } from '../art/palette';
-import { GROUND_Y, VIEW_W } from '../config';
+import { ARENA_W, GROUND_Y } from '../config';
 import type { Material } from '../sim/defs';
 import { save } from '../store';
 import { CHIPS } from './textures';
@@ -34,7 +34,7 @@ export class Fx {
   shake(amount: number, ms: number): void {
     const cam = this.scene.cameras.main;
     // A small rumble must not cut a big one short.
-    if (shakeOn() && (!cam.shakeEffect.isRunning || amount > 5)) cam.shake(ms, amount / VIEW_W, true);
+    if (shakeOn() && (!cam.shakeEffect.isRunning || amount > 5)) cam.shake(ms, amount / ARENA_W, true);
   }
   flash(ms: number, r: number, g: number, b: number): void {
     if (flashOn()) this.scene.cameras.main.flash(ms, r, g, b, true);
@@ -133,6 +133,12 @@ export class Fx {
     const c: Chip = { img: this.scene.add.image(0, 0, 'chip-wood-0').setDepth(DEPTH.chips), vx: 0, vy: 0, vr: 0, life: 0, live: false };
     this.chips.push(c);
     return c;
+  }
+
+  /** Rubble on the ground moves with the ground. */
+  drift(dx: number): void {
+    for (const c of this.chips) if (c.live) c.img.x += dx;
+    for (const o of [...this.motes, ...this.rings]) o.x += dx;
   }
 
   update(dt: number): void {

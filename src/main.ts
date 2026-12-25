@@ -12,7 +12,8 @@ import { Settings } from './scenes/Settings';
 import { Shop } from './scenes/Shop';
 import { Summary } from './scenes/Summary';
 import { Hud } from './scenes/Hud';
-import { Intro, Title } from './scenes/Title';
+import { Story } from './scenes/Story';
+import { Title } from './scenes/Title';
 import { save } from './store';
 
 audio.musicVolume = save.settings.music;
@@ -30,7 +31,7 @@ const game = new Phaser.Game({
   banner: false,
   audio: { noAudio: true }, // sound is synthesised in src/audio
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [Title, Intro, MapScene, Battle, Hud, Reward, Shop, Event, Rest, Summary, Camp, Codex, Settings],
+  scene: [Title, Story, MapScene, Battle, Hud, Reward, Shop, Event, Rest, Summary, Camp, Codex, Settings],
 });
 game.canvas?.setAttribute('aria-label', 'Flingdom game');
 

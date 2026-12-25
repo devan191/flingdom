@@ -1,5 +1,7 @@
 import { Builder, type Blueprint, type Piece } from '../sim/blueprint';
 import { FOES, type FoeKind, type Material } from '../sim/defs';
+import { archParts, flat } from '../sim/shapes';
+import { LOOKS, PROPS, type Look, type RoomSet } from './props';
 
 export type Rng = () => number;
 
@@ -11,6 +13,14 @@ export type Column = [x: number, w: number, mat?: Material];
 
 const overlaps = (p: Piece, x0: number, y0: number, x1: number, y1: number): boolean =>
   p.x < x1 - 0.5 && p.x + p.w > x0 + 0.5 && p.y < y1 - 0.5 && p.y + p.h > y0 + 0.5;
+
+/** The parts of a piece that are actually there: you can walk under an arch. */
+export function solids(p: Piece): Piece[] {
+  if (p.shape !== 'arch') return [p];
+  const { leg, top } = archParts(p.w, p.h);
+  const lintel = top + Math.min(16, Math.round((p.h - top) * 0.2));
+  return [{ ...p, w: leg }, { ...p, x: p.x + p.w - leg, w: leg }, { ...p, y: p.y + p.h - lintel, h: lintel }];
+}
 
 /** A Builder that thinks in storeys, towers and arches instead of single blocks. */
 export class Kit extends Builder {
@@ -78,6 +88,28 @@ export class Kit extends Builder {
   roof(x: number, y: number, w: number, h: number, flag = false): number {
     this.add('roof', x, y, w, h, { shape: 'roof', flag });
     return y + h;
+  }
+
+  dome(x: number, y: number, w: number, h: number, mat: Material = 'copper', flag = false): number {
+    this.add(mat, x, y, w, h, { shape: 'dome', flag });
+    return y + h;
+  }
+  /** One solid arch, open underneath. Returns the height of its flat top. */
+  arch(x: number, y: number, w: number, h: number, mat: Material = this.pal.wall): number {
+    this.add(mat, x, y, w, h, { shape: 'arch' });
+    return y + h;
+  }
+  /** A particular piece of furniture, centred on x. */
+  put(look: Look, x: number, y: number): number {
+    const p = PROPS[look];
+    return this.add(p.mat, x - p.w / 2, y, p.w, p.h, { look });
+  }
+  /** The same, dangling from piece `from`. */
+  dangle(look: Look, from: number, x: number, yTop: number, length: number): number {
+    const p = PROPS[look];
+    const load = this.hang(from, x, yTop, length, p.mat, p.w, p.h);
+    this.pieces[load].look = look;
+    return load;
   }
 
   /** Tooth-like blocks along a parapet, always one at each end. */
@@ -186,13 +218,13 @@ export class Kit extends Builder {
     const left = Math.min(...this.pieces.map((p) => p.x));
     const right = Math.max(...this.pieces.map((p) => p.x + p.w));
     const tops = new Set<number>([0]);
-    for (const p of this.pieces) if (p.shape !== 'roof' && p.shape !== 'ball' && p.w >= 20) tops.add(p.y + p.h);
+    for (const p of this.pieces) if (flat(p.shape) && p.mat !== 'roof' && !p.look && p.w >= 20) tops.add(p.y + p.h);
     const hung = new Set(this.joints.filter((j) => j.kind === 'rope').map((j) => j.b));
     const out: Spot[] = [];
     for (const y of tops) {
-      const under = this.pieces.filter((p, i) => Math.abs(p.y + p.h - y) < 0.5 && p.shape !== 'roof' && p.shape !== 'ball' && !hung.has(i) && !this.keepOff.has(p));
-      const near = this.pieces.filter((p) => p.y < y + h && p.y + p.h > y + 0.5);
-      const above = this.pieces.filter((p) => p.y >= y + h - 1 && !this.keepOff.has(p));
+      const under = this.pieces.filter((p, i) => Math.abs(p.y + p.h - y) < 0.5 && flat(p.shape) && p.mat !== 'roof' && !p.look && !hung.has(i) && !this.keepOff.has(p));
+      const near = this.pieces.flatMap(solids).filter((p) => p.y < y + h && p.y + p.h > y + 0.5);
+      const above = this.pieces.flatMap(solids).filter((p) => p.y >= y + h - 1 && !this.keepOff.has(p));
       const held = (x: number) => y === 0 || under.some((p) => p.x <= x && p.x + p.w >= x);
       for (let x = Math.ceil(left + w / 2 + 3); x <= right - w / 2 - 3; x += 4) {
         if (!held(x - w / 2) || !held(x) || !held(x + w / 2)) continue;
@@ -217,10 +249,11 @@ export class Kit extends Builder {
   }
 
   garrison(kinds: FoeKind[]): void {
-    const spots = this.spots(16, 32);
+    const all = [this.spots(20, 34), this.spots(23, 34)];
     for (const kind of kinds) {
+      const spots = all[FOES[kind].w > 18 ? 1 : 0];
       const def = FOES[kind];
-      const likesHeights = kind === 'archer' || kind === 'bombardier';
+      const likesHeights = kind === 'archer' || kind === 'bombardier' || kind === 'bard';
       let best: Spot | null = null;
       let score = -1;
       for (const s of spots) {
@@ -245,6 +278,67 @@ export class Kit extends Builder {
       this.add(mat, s.x - w / 2, s.y, w, h);
       this.taken.push({ x: s.x, y: s.y, w, h });
     }
+  }
+
+  /** Moves the furniture in: rooms on one floor tend to share a purpose. */
+  furnish(count: number, sets: RoomSet[]): void {
+    const purpose = new Map<number, RoomSet>();
+    const cache = new Map<string, Spot[]>();
+    let last: Look | null = null;
+    for (let i = 0; i < count * 2 && count > 0; i++) {
+      const look: Look = this.pick(LOOKS);
+      const p = PROPS[look];
+      const mine = (p.sets as readonly RoomSet[]).filter((s) => sets.includes(s));
+      if (!mine.length || look === last) continue;
+      const w = Math.ceil(p.w / 8) * 8 + 2;
+      const h = Math.ceil(p.h / 8) * 8 + 2;
+      const key = `${w}x${h}`;
+      const spots = cache.get(key) ?? this.spots(w, h);
+      cache.set(key, spots);
+      const room = (y: number) => {
+        if (!purpose.has(y)) purpose.set(y, mine[0]);
+        return purpose.get(y)!;
+      };
+      const open = spots.filter((s) => (s.covered || p.outside) && this.free(s.x, s.y, w, h) && (!purpose.has(s.y) || mine.includes(purpose.get(s.y)!) || this.r() < 0.12));
+      if (!open.length) continue;
+      const s = this.pick(open);
+      room(s.y);
+      this.put(look, s.x, s.y);
+      this.taken.push({ x: s.x, y: s.y, w: p.w, h: p.h });
+      last = look;
+      count--;
+    }
+  }
+
+  /** Lanterns, birdcages and bells under the ceilings, wherever nothing is in the way. */
+  hangings(count: number): void {
+    const hung = new Set(this.joints.flatMap((j) => [j.a, j.b]));
+    const beams = this.pieces.flatMap((p, i) => (flat(p.shape) && !p.look && p.w >= 40 && p.h <= 18 && p.y > 40 && p.mat !== 'roof' && !hung.has(i) && !this.keepOff.has(p) ? [{ p, i }] : []));
+    for (let tries = 0; tries < count * 6 && count > 0 && beams.length; tries++) {
+      const { p, i } = this.pick(beams);
+      const look: Look = this.pick(['lantern', 'lantern', 'cage', 'bell'] as const);
+      const { w, h } = PROPS[look];
+      const x = Math.round(p.x + p.w * (0.3 + this.r() * 0.4));
+      const rope = 8;
+      const y = p.y - rope - h;
+      const blocked = this.pieces.flatMap(solids).some((q) => q !== p && overlaps(q, x - w / 2 - 6, y - 5, x + w / 2 + 6, p.y - 0.5));
+      if (blocked || !this.free(x, y - 4, w + 6, h + rope)) continue;
+      this.dangle(look, i, x, p.y, rope);
+      this.taken.push({ x, y, w, h: h + rope });
+      count--;
+    }
+  }
+
+  /** Swaps masonry for its cousins so no two places are built alike. Jointed and balanced parts keep their weight. */
+  reskin(swap: Partial<Record<Material, Material>>, from = 0, to = 1e9): void {
+    const fixed = new Set(this.joints.flatMap((j) => [j.a, j.b]));
+    this.pieces.forEach((p, i) => {
+      if (p.look || p.y < from || p.y >= to || fixed.has(i) || this.keepOff.has(p)) return;
+      const next = swap[p.mat];
+      if (!next) return;
+      p.shape ??= p.mat === 'roof' ? 'roof' : 'box';
+      p.mat = next;
+    });
   }
 
   /** Shifts everything so the fortress starts at x = 0. */

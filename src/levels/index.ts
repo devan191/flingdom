@@ -1,5 +1,6 @@
 import type { Blueprint } from '../sim/blueprint';
-import { FOES, type FoeKind } from '../sim/defs';
+import { FORT_H, FORT_W } from '../config';
+import { FOES, type FoeKind, type Material } from '../sim/defs';
 import { makeRng } from '../sim/rng';
 import { AUDIT } from './audit';
 import { BOSSES } from './bosses';
@@ -7,6 +8,8 @@ import { CASTLE } from './castle';
 import { COAST } from './coast';
 import { Kit, type Palette } from './kit';
 import { MARCHES } from './marches';
+import type { RoomSet } from './props';
+import { WONDERS } from './wonders';
 
 export type FortKind = 'battle' | 'elite' | 'boss';
 export interface Arch {
@@ -16,11 +19,13 @@ export interface Arch {
   kinds: FortKind[];
   build: (k: Kit) => void;
   special?: Blueprint['special'];
+  /** What the rooms are for; otherwise the region decides. */
+  rooms?: RoomSet[];
 }
-export interface FortressOrder { region: number; kind: FortKind; depth: number; difficulty: number; seed: number; avoid?: string[] }
+export interface FortressOrder { region: number; kind: FortKind; depth: number; difficulty: number; seed: number; avoid?: string[]; /** Share of the full garrison, when several strongholds stand in a row. */ share?: number }
 
-export const ARCHITECTURES: Arch[] = [...MARCHES, ...AUDIT, ...COAST, ...CASTLE, ...BOSSES];
-export const MAX_PIECES = 210;
+export const ARCHITECTURES: Arch[] = [...MARCHES, ...AUDIT, ...COAST, ...CASTLE, ...WONDERS, ...BOSSES];
+export const MAX_PIECES = 220;
 
 const PALETTES: Palette[][] = [
   [{ wall: 'stone', inner: 'wood', floor: 'wood', window: 'glass', heavy: 'stone' }, { wall: 'wood', inner: 'wood', floor: 'wood', window: 'glass', heavy: 'stone' }],
@@ -29,22 +34,38 @@ const PALETTES: Palette[][] = [
   [{ wall: 'stone', inner: 'iron', floor: 'stone', window: 'glass', heavy: 'iron' }, { wall: 'stone', inner: 'stone', floor: 'iron', window: 'glass', heavy: 'iron' }],
 ];
 
+type Swap = Partial<Record<Material, Material>>;
+/** Local building habits. One is picked for the lower floors and another for the upper ones. */
+const HABITS: Swap[][] = [
+  [{}, { stone: 'brick' }, { stone: 'brick', roof: 'thatch' }, { wood: 'bamboo', roof: 'thatch' }, { stone: 'clay' }, { glass: 'hay' }],
+  [{}, { stone: 'marble' }, { stone: 'bone', glass: 'crystal' }, { ice: 'marble' }, { wood: 'copper', stone: 'brick' }, { ice: 'crystal' }],
+  [{}, { iron: 'copper', stone: 'brick' }, { iron: 'obsidian' }, { wood: 'bamboo', roof: 'cloth' }, { stone: 'obsidian', roof: 'cloth' }, { iron: 'bronze' }],
+  [{}, { stone: 'marble' }, { stone: 'marble', iron: 'bronze' }, { stone: 'obsidian', iron: 'copper' }, { wood: 'gold', stone: 'marble' }, { glass: 'crystal', iron: 'bronze' }],
+];
+const ROOMS: RoomSet[][] = [['farm', 'store', 'kitchen', 'bedroom'], ['office', 'library', 'ice'], ['coast', 'store', 'armoury'], ['royal', 'bedroom', 'armoury', 'bath']];
+
 /** Who may be hired, and how eagerly, by region and floor. */
 function roll(region: number, depth: number): [FoeKind, number][] {
   const t = region * 8 + depth;
   const list: [FoeKind, number][] = [['squire', Math.max(1, 6 - t * 0.2)], ['knight', 1.5 + t * 0.12]];
-  if (t >= 1) list.push(['archer', 2]);
+  if (t >= 1) list.push(['archer', 2], ['goose', 1]);
+  if (t >= 2) list.push(['cook', 1.2]);
   if (t >= 3) list.push(['engineer', 1.2]);
   if (t >= 5) list.push(['priest', 1.2]);
+  if (t >= 6) list.push(['taxman', 1.2]);
+  if (t >= 8) list.push(['jester', 1.2], ['alchemist', 1.2]);
   if (t >= 9) list.push(['mage', 1.3]);
+  if (t >= 11) list.push(['bard', 1]);
+  if (t >= 14) list.push(['paladin', 1.2]);
   if (t >= 17) list.push(['bombardier', 1.6]);
   return list;
 }
 
 function hire(k: Kit, o: FortressOrder): FoeKind[] {
-  let budget = 4 + o.depth * 1.3 + o.region * 5;
+  let budget = 4 + o.depth * 1.3 + [0, 7, 12, 15][o.region];
   if (o.kind === 'elite') budget *= 1.5;
   if (o.kind === 'boss') budget = 5 + o.region * 2;
+  budget *= o.share ?? 1;
   const staff: FoeKind[] = [];
   if (o.kind === 'elite') { staff.push('bailiff'); budget -= FOES.bailiff.cost; }
   const pool = roll(o.region, o.depth);
@@ -65,7 +86,7 @@ function outworks(k: Kit, target: number): void {
   for (let i = 0; k.pieces.length < target && i < 8; i++) {
     const left = Math.min(...k.pieces.map((p) => p.x));
     const right = Math.max(...k.pieces.map((p) => p.x + p.w));
-    if (right - left > 860) return;
+    if (right - left > FORT_W - 170) return;
     const style = k.pick(['yard', 'lookout', 'bastion'] as const);
     const w = style === 'yard' ? 156 : style === 'lookout' ? 66 : 90;
     const x = Math.round(i % 2 ? right + 10 : left - w - 10);
@@ -92,12 +113,23 @@ export function buildFortress(arch: Arch, o: FortressOrder): Blueprint {
     const r = makeRng(o.seed * 31 + attempt);
     const k = new Kit(r, size, PALETTES[o.region][r() < 0.5 ? 0 : 1]);
     arch.build(k);
-    if (o.kind !== 'boss') outworks(k, 46 + size * 100);
+    if (o.kind !== 'boss') {
+      outworks(k, 46 + size * 80);
+      const top = Math.max(...k.pieces.map((p) => p.y + p.h));
+      const cut = Math.round(top * (0.3 + r() * 0.4));
+      k.reskin(k.pick(HABITS[o.region]), 0, cut);
+      k.reskin(k.pick(HABITS[o.region]), cut);
+    }
     k.garrison(hire(k, o));
-    k.stash('keg', Math.round((o.region === 2 ? 4 : 1.5) + size * 3 * r()));
+    k.stash('keg', Math.round((o.region === 2 ? 3 : 1.2) + size * 2 * r()));
     k.stash('gold', Math.round((o.kind === 'elite' ? 3 : 0.6) + r() * 1.6 + (o.region >= 2 ? 1 : 0)));
-    if (k.pieces.length <= MAX_PIECES) return k.finish(arch.id, arch.name, arch.special);
-    size *= 0.85;
+    if (arch.special !== 'airship') k.furnish(o.kind === 'boss' ? 8 : Math.round(9 + size * 14), arch.rooms ?? ROOMS[o.region]);
+    if (o.kind !== 'boss' && !arch.special) k.hangings(1 + Math.round(size * 3));
+    const plan = k.finish(arch.id, arch.name, arch.special);
+    // Small places stand mid-field; the walking one starts as far away as it can.
+    plan.offset = Math.max(0, Math.round((FORT_W - plan.width) * (arch.special === 'walker' ? 1 : 0.5)));
+    if ((k.pieces.length <= MAX_PIECES && plan.width <= FORT_W && plan.height <= FORT_H) || attempt > 14) return plan;
+    size *= 0.82;
   }
 }
 
@@ -109,4 +141,26 @@ export function makeFortress(o: FortressOrder): Blueprint {
   // Styles that belong to this region come up twice as often as visitors.
   const weighted = pool.flatMap((a) => (a.regions[0] === o.region ? [a, a] : [a]));
   return buildFortress(weighted[Math.floor(makeRng(o.seed)() * weighted.length)], o);
+}
+
+/** How many strongholds stand one behind the other. */
+export function siegeLength(region: number, kind: FortKind, depth: number, seed: number): number {
+  const t = region * 8 + depth;
+  if (kind === 'boss') return region === 0 ? 1 : 2;
+  if (kind === 'elite') return t >= 16 ? 3 : 2;
+  return t < 2 ? 1 : t < 9 ? 1 + (makeRng(seed ^ 0x51e6e)() < 0.55 ? 1 : 0) : t < 20 ? 2 : 2 + (makeRng(seed ^ 0x51e6e)() < 0.4 ? 1 : 0);
+}
+
+/** A whole battle: every stronghold in the order you meet them. Bosses are always at the back. */
+export function makeSiege(o: FortressOrder): Blueprint[] {
+  const n = siegeLength(o.region, o.kind, o.depth, o.seed);
+  const share = [1, 0.62, 0.48][n - 1];
+  const avoid = [...(o.avoid ?? [])];
+  return Array.from({ length: n }, (_, i) => {
+    const last = i === n - 1;
+    const kind = o.kind === 'boss' && !last ? 'battle' : o.kind;
+    const plan = makeFortress({ ...o, kind, seed: o.seed + i * 7717, avoid, share: o.kind === 'boss' ? (last ? 1 : 0.45) : share, depth: last ? o.depth : Math.max(0, o.depth - 1) });
+    avoid.push(plan.id);
+    return plan;
+  });
 }

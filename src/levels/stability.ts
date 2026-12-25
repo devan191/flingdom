@@ -1,7 +1,8 @@
-import { Box, Circle, Polygon, RevoluteJoint, RopeJoint, Vec2, WeldJoint, World, type Body } from 'planck';
+import { Box, RevoluteJoint, RopeJoint, Vec2, WeldJoint, World, type Body } from 'planck';
 import { GRAVITY, PPM, STEP } from '../config';
 import type { Blueprint } from '../sim/blueprint';
 import { FOES, MATERIALS } from '../sim/defs';
+import { hulls } from '../sim/shapes';
 
 export interface Report { drift: number; /** Sideways only; the rest is stones bedding in. */ side: number; tilt: number; /** How far hanging loads swing. */ sway: number; worst: string; ms: number }
 
@@ -14,16 +15,14 @@ export function standTest(b: Blueprint, seconds = 6, settle = 1, iterations: [nu
   const bodies: Body[] = b.pieces.map((p) => {
     const def = MATERIALS[p.mat];
     const body = world.createBody({ type: 'dynamic', position: new Vec2(m(p.x + p.w / 2), m(-p.y - p.h / 2)), angularDamping: 0.4 });
-    const shape = p.shape === 'ball' ? new Circle(m(p.w / 2))
-      : p.shape === 'roof' ? new Polygon([new Vec2(-m(p.w / 2), m(p.h / 2)), new Vec2(-m(5), -m(p.h / 2)), new Vec2(m(5), -m(p.h / 2)), new Vec2(m(p.w / 2), m(p.h / 2))])
-        : new Box(m(p.w / 2), m(p.h / 2));
-    body.createFixture({ shape, density: def.density, friction: def.friction, restitution: def.restitution });
+    const shape = p.shape ?? (p.mat === 'roof' ? 'roof' : p.mat === 'balloon' ? 'ball' : 'box');
+    for (const hull of hulls(shape, p.w, p.h)) body.createFixture({ shape: hull, density: def.density, friction: def.friction, restitution: def.restitution });
     return body;
   });
   const foes = b.foes.map((f) => {
     const d = FOES[f.kind];
     const body = world.createBody({ type: 'dynamic', position: new Vec2(m(f.x), m(-f.y - d.h / 2)), angularDamping: 2 });
-    body.createFixture({ shape: new Box(m(d.w / 2), m(d.h / 2)), density: 1.1, friction: 0.8, restitution: 0.05 });
+    body.createFixture({ shape: new Box(m(d.w / 2), m(d.h / 2)), density: d.boss ? 0.42 : 0.55, friction: 0.8, restitution: 0.05 });
     return body;
   });
   for (const j of b.joints) {

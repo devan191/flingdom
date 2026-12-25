@@ -10,7 +10,7 @@ import { run, ROSTER_MAX } from '../run/state';
 import { wrap } from '../run/wrap';
 import { save } from '../store';
 import { text } from './fx';
-import { BLEED, ensureRegion, LAYERS } from './textures';
+import { BLEED, ensureRegion, INSET, LAYERS } from './textures';
 
 export const LINE = 11; // font line height at scale 1
 export const RARITY_COLOR: Record<Rarity, string> = { common: C.steel1, uncommon: C.glass1, rare: C.gold1 };
@@ -408,7 +408,7 @@ export function modal(m: Menu, w: number, h: number, title: string, build: (x: n
   };
   m.push(() => { close(); onCancel?.(); });
   const depth = D.modal + m.layer * 5;
-  keep(s.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, num(C.ink), 0.72).setDepth(depth).setInteractive());
+  keep(s.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W * 1.3, VIEW_H * 1.3, num(C.ink), 0.72).setDepth(depth).setInteractive());
   const g = keep(s.add.graphics().setDepth(depth + 1));
   box(g, x, y, w, h, { edge: C.gold1 });
   keep(centred(s, VIEW_W / 2, y + 18, title, 3, C.gold1)).setDepth(depth + 2);
@@ -443,7 +443,7 @@ export function confirm(m: Menu, title: string, body: string, yes: string, act: 
 /** The country behind a menu, darkened so panels stay readable. */
 export function backdrop(s: Phaser.Scene, region: number, dim = 0.45): void {
   ensureRegion(s, region);
-  for (const name of ['sky', 'far', 'hills'] as const) s.add.image(-BLEED, LAYERS[name].y, `${name}-${region}`).setOrigin(0).setDepth(D.back);
+  for (const name of ['sky', 'far', 'hills'] as const) s.add.image(-BLEED - INSET.x, LAYERS[name].y - INSET.y, `${name}-${region}`).setOrigin(0).setDepth(D.back);
   s.add.tileSprite(0, HORIZON - 8, VIEW_W, LAYERS.ground.h, `ground-${region}`).setOrigin(0).setDepth(D.back);
   if (dim) s.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, num(C.ink), dim).setDepth(D.back + 1);
 }

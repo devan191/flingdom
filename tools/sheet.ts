@@ -5,7 +5,8 @@ import { drawFont } from '../src/art/font';
 import { Px } from '../src/art/px';
 import { LAYERS, drawCamp, drawLayer, drawMapPaper, type LayerName } from '../src/art/scenery';
 import * as S from '../src/art/sprites';
-import { HORIZON } from '../src/config';
+import { ARENA_H, ARENA_W, GRASS } from '../src/config';
+import { LOOKS, PROPS } from '../src/levels/props';
 import { catalogue } from '../src/scenes/textures';
 import { FOES, type Material } from '../src/sim/defs';
 import { RELICS } from '../src/sim/relics';
@@ -56,7 +57,9 @@ function flow(keys: string[], width: number, pad = 3): Px {
 const keys = Object.keys(all);
 const mk = ['slime', 'imp', 'ghost', 'golem', 'bat', 'cinder', 'frost', 'zapp', 'gulp', 'mole', 'bones', 'mimic'];
 png('monsters', flow(mk.flatMap((k) => [...['idle', 'blink', 'fly', 'mini'].map((f) => `${k}-${f}`), ...['idle', 'fly'].map((f) => `${k}3-${f}`)]).concat('ghost-phase'), 352), 4);
-png('heroes', flow([...Object.keys(FOES).flatMap((k) => [`${k}-idle`, `${k}-panic`]), ...keys.filter((k) => k.startsWith('lord-'))], 330), 4);
+png('heroes', flow(Object.keys(FOES).flatMap((k) => S.FOE_POSES.map((q) => `${k}-${q}`)).concat(keys.filter((k) => k.startsWith('wren'))), 374), 3);
+png('keepsakes', flow(keys.filter((k) => k.startsWith('keep-')), 260), 4);
+png('lord', flow(keys.filter((k) => k.startsWith('lord-')), 400), 3);
 png('engines', flow([...keys.filter((k) => k.startsWith('eng-')), ...['hand-open', 'hand-ready', 'hand-grab', 'mound', 'shield', 'frostlay', 'bone', 'cannonball', 'arrow', 'spark', 'ember', 'sign'], ...keys.filter((k) => /^(void|fire|fireball|puff|coin|flag)-\d/.test(k))], 330), 4);
 png('icons', flow([...RELICS.map((r) => `relic-${r.id}`), ...keys.filter((k) => /^(node|icon|frame|heart|crown)-/.test(k)), 'star', 'deed', 'medal'], 300), 4);
 png('font', drawFont().sheet, 4);
@@ -77,23 +80,36 @@ for (let r = 0; r < 4; r++) {
 }
 png('blocks', wall, 2);
 
+// New masonry in every shape, then the furniture shop.
+const mats: Material[] = ['brick', 'marble', 'bamboo', 'bone', 'clay', 'copper', 'bronze', 'obsidian', 'thatch', 'hay', 'cloth', 'paper', 'crystal', 'jelly', 'pumpkin', 'cheese', 'cake', 'coal'];
+const yard = new Px(620, 560);
+mats.forEach((m, i) => {
+  const [ox, oy] = [(i % 2) * 310 + 4, Math.floor(i / 2) * 62 + 4];
+  let x = ox;
+  for (const [w, h, st, sh] of [[16, 48, 0, 'box'], [60, 12, 0, 'box'], [40, 30, 1, 'box'], [54, 36, 0, 'roof'], [54, 34, 0, 'dome'], [58, 50, 0, 'arch']] as const) { yard.blit(S.drawBlock(m, w, h, st, i % 3, i % 4, sh), x, oy); x += w + 4; }
+});
+png('materials', yard, 2);
+const shop = new Px(330, 230);
+{ let [x, y, row] = [3, 3, 0]; for (const k of LOOKS) { const q = PROPS[k]; if (x + q.w > 327) { x = 3; y += row + 4; row = 0; } shop.blit(S.drawBlock(q.mat, q.w, q.h, 0, 0, 0, 'box', k), x, y); x += q.w + 4; row = Math.max(row, q.h); } }
+png('props', shop, 4);
+
 for (let r = 0; r < 4; r++) {
   const t1 = performance.now();
   const layers = Object.fromEntries((Object.keys(LAYERS) as LayerName[]).map((n) => [n, drawLayer(n, r)]));
   const ms = performance.now() - t1;
-  const p = new Px(960, 540).blit(layers.sky, -24, LAYERS.sky.y).blit(layers.far, -120, LAYERS.far.y).blit(layers.hills, -60, LAYERS.hills.y).blit(layers.ground, 0, LAYERS.ground.y).blit(layers.ground, 512, LAYERS.ground.y);
-  p.blit(all['lord-idle'], 30, HORIZON - 34).blit(all['eng-catapult-base'], 80, HORIZON - 42);
+  const p = new Px(ARENA_W, ARENA_H).blit(layers.sky, -24, LAYERS.sky.y).blit(layers.far, -24, LAYERS.far.y).blit(layers.hills, -24, LAYERS.hills.y).blit(layers.ground, 0, LAYERS.ground.y).blit(layers.ground, 512, LAYERS.ground.y).blit(layers.ground, 1024, LAYERS.ground.y);
+  p.blit(all['lord-idle'], 20, GRASS - 52).blit(all['eng-catapult-base'], 80, GRASS - 42);
   png(`region${r}`, p, 1);
   console.log(`region ${r}: ${ms.toFixed(0)}ms`);
 }
 for (const [n, f] of [['camp', drawCamp], ['map', drawMapPaper]] as const) { const t1 = performance.now(); const p = f(); console.log(`${n}: ${(performance.now() - t1).toFixed(0)}ms`); png(n, p, 1); }
 
-// Contract checks: feet at the bottom (the lord keeps one spare row, which the scenes allow for), and engine sizes.
+// Contract checks: feet at the bottom (the lord keeps two spare rows, which the scenes allow for), and engine sizes.
 for (const k of keys.filter((k) => /-(idle|panic|cheer|base|point|cast|sulk)$/.test(k) && !mk.some((m) => k.startsWith(m)))) {
   const s = all[k];
   let y = s.h - 1;
   while (y > 0 && !Array.from({ length: s.w }, (_, x) => s.get(x, y)).some(Boolean)) y--;
-  if (s.h - 1 - y !== (k.startsWith('lord') ? 1 : 0)) console.log('FLOATS:', k, s.h - 1 - y);
+  if (s.h - 1 - y !== (k.startsWith('lord') ? 2 : 0)) console.log('FLOATS:', k, s.h - 1 - y);
 }
 for (const [k, parts] of Object.entries(S.ENGINE_ANCHORS)) for (const [part, a] of Object.entries(parts)) {
   const s = all[`eng-${k}-${part}`];

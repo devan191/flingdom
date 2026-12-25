@@ -279,6 +279,18 @@ class Audio {
       case 'balloon': this.tone('sine', 300, 480, t, 0.09, v * 0.7); break;
       case 'ward': this.tone('bell', 740, 735, t, 0.35, v * 0.5); this.tone('bell', 1108, 1100, t, 0.28, v * 0.3); break;
       case 'foe': this.tone('square', 420, 260, t, 0.06, v * 0.6); break;
+      case 'marble': case 'brick': this.hiss('lowpass', 1200, 260, t, 0.08, v); this.tone('triangle', mat === 'brick' ? 150 : 190, 80, t, 0.09, v); break;
+      case 'obsidian': this.tone('bell', 520, 500, t, 0.14, v * 0.4); this.hiss('lowpass', 1500, 300, t, 0.07, v * 0.8); break;
+      case 'bone': this.tone('triangle', 900 + Math.random() * 300, 700, t, 0.05, v * 0.9); break;
+      case 'clay': this.tone('bell', 880, 820, t, 0.07, v * 0.4); this.tone('triangle', 300, 200, t, 0.05, v * 0.6); break;
+      case 'copper': this.clang(t, 420 + Math.random() * 60, 0.26, v * 0.3); break;
+      case 'bronze': this.clang(t, 250 + Math.random() * 30, 0.4, v * 0.3); break;
+      case 'bamboo': this.tone('triangle', 480 + Math.random() * 120, 360, t, 0.07, v * 1.1); break;
+      case 'thatch': case 'hay': case 'cloth': case 'paper': this.hiss('bandpass', mat === 'paper' ? 3400 : 1500, 700, t, 0.08, v * 0.5); break;
+      case 'crystal': this.tone('bell', 1480, 1470, t, 0.3, v * 0.4); this.tone('bell', 2220, 2210, t + 0.02, 0.2, v * 0.2); break;
+      case 'jelly': this.tone('sine', 130, 330, t, 0.12, v * 1.4); this.tone('sine', 330, 170, t + 0.1, 0.12, v * 0.8); break;
+      case 'pumpkin': case 'cheese': case 'cake': this.tone('sine', 170, 80, t, 0.09, v * 1.3); this.hiss('lowpass', 700, 200, t, 0.06, v * 0.6); break;
+      case 'coal': this.hiss('lowpass', 1100, 240, t, 0.09, v * 0.9); break;
       default: this.hiss('lowpass', 1400, 300, t, 0.07, v * 0.7); this.tone('triangle', 210, 110, t, 0.08, v);
     }
   }
@@ -294,7 +306,7 @@ class Audio {
         this.hiss('highpass', 3600, 1500, t, 0.18, 0.3);
         for (let i = 0; i < 3; i++) this.tone('bell', 1500 - i * 260, 1300 - i * 260, t + i * 0.03, 0.14, 0.12);
         break;
-      case 'stone':
+      case 'stone': case 'brick': case 'marble': case 'coal':
       case 'chassis':
         this.hiss('lowpass', 2200, 160, t, 0.32, 0.48);
         this.tone('square', 95, 38, t, 0.16, 0.16);
@@ -319,6 +331,46 @@ class Audio {
       case 'ward':
         for (const [i, n] of [81, 76, 73, 67].entries()) this.tone('bell', hz(n), hz(n) * 0.94, t + i * 0.05, 0.45, 0.17);
         this.hiss('highpass', 4800, 1800, t, 0.35, 0.22);
+        break;
+      case 'obsidian':
+        this.hiss('highpass', 3000, 1200, t, 0.25, 0.35);
+        this.tone('square', 130, 50, t, 0.14, 0.15);
+        for (let i = 0; i < 3; i++) this.tone('bell', 700 + i * 310, 640 + i * 290, t + i * 0.02, 0.14, 0.1);
+        break;
+      case 'bone':
+        [0, 5, 2, 7].forEach((n, i) => this.tone('triangle', hz(77 + n), hz(75 + n), t + i * 0.03, 0.05, 0.3));
+        break;
+      case 'clay':
+        this.hiss('highpass', 2600, 1300, t, 0.14, 0.3);
+        for (let i = 0; i < 3; i++) this.tone('bell', 1000 - i * 170, 900 - i * 160, t + i * 0.025, 0.08, 0.13);
+        break;
+      case 'copper':
+      case 'bronze':
+        this.clang(t, mat === 'copper' ? 330 : 185, 0.6, 0.16);
+        this.hiss('bandpass', 1700, 500, t, 0.12, 0.25);
+        break;
+      case 'bamboo':
+        for (let i = 0; i < 3; i++) this.tone('triangle', 620 - i * 110, 400 - i * 70, t + i * 0.03, 0.06, 0.28);
+        this.hiss('bandpass', 2600, 1200, t, 0.06, 0.3);
+        break;
+      case 'thatch': case 'hay': case 'cloth': case 'paper':
+        this.hiss('bandpass', mat === 'paper' ? 4200 : 1900, 800, t, 0.24, 0.4, { attack: 0.03 });
+        break;
+      case 'crystal':
+        for (const [i, n] of [91, 98, 103, 86].entries()) this.tone('bell', hz(n), hz(n) * 0.99, t + i * 0.03, 0.35, 0.12);
+        this.hiss('highpass', 6000, 3000, t, 0.2, 0.2);
+        break;
+      case 'jelly':
+        this.tone('sine', 320, 60, t, 0.22, 0.5);
+        this.tone('sine', 110, 420, t + 0.12, 0.12, 0.3);
+        break;
+      case 'pumpkin': case 'cheese': case 'cake':
+        this.hiss('lowpass', 1400, 200, t, 0.18, 0.55);
+        this.tone('sine', 230, 60, t, 0.13, 0.45);
+        break;
+      case 'oil': case 'chill':
+        this.tone('triangle', 200, 90, t, 0.1, 0.3);
+        this.hiss('bandpass', 900, 2400, t, 0.3, 0.3, { attack: 0.05 });
         break;
       default:
         this.hiss('bandpass', 1900, 500, t, 0.15, 0.5);
@@ -457,6 +509,27 @@ class Audio {
     if (t === null) return;
     this.tone('square', 880, 110, t, 0.3, 0.18);
     this.hiss('highpass', 2500, 900, t, 0.1, 0.22);
+  }
+  /** One syllable of heroic chatter. Pitch says who is speaking. */
+  babble(pitch: number): void {
+    const t = this.ready('babble', 0.055);
+    if (t === null) return;
+    const f = pitch * (0.86 + Math.random() * 0.32);
+    this.tone('reed', f, f * (Math.random() < 0.5 ? 1.12 : 0.9), t, 0.05, 0.055);
+  }
+  honk(): void {
+    const t = this.ready('honk', 0.12);
+    if (t === null) return;
+    this.tone('reed', 330, 290, t, 0.13, 0.22);
+    this.tone('saw', 335, 270, t, 0.13, 0.08);
+  }
+  lute(): void {
+    if (this.ready('lute', 0.4) !== null) this.tune([69, 73, 76, 73], 0.09, 0.13, 'triangle', 2);
+  }
+  dong(): void {
+    const t = this.ready('dong', 0.3);
+    if (t === null) return;
+    for (const [r, v, l] of [[1, 0.3, 1.6], [2.01, 0.16, 1.1], [2.76, 0.1, 0.7]]) this.tone('bell', 196 * r, 195 * r, t, l, v);
   }
   heart(gained: boolean): void {
     if (this.ready('heart', 0.1) === null) return;

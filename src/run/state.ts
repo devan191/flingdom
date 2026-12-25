@@ -45,6 +45,8 @@ export interface RunState {
   shop: ShopStock | null;
   event: string | null;
   deedsEarned: number;
+  /** The last spot a story scene was told at, so one spot never tells two. */
+  told?: string;
 }
 
 export const ROSTER_MAX = 8;

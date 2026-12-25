@@ -5,6 +5,12 @@ code in this repository. No third-party images, fonts or audio files are used.
 
 If an outside asset is ever added, list it here with its author, source link and licence.
 
+## Story
+
+The characters and words are original. The heart hidden in a needle, in an egg, in a duck, in a hare,
+in a chest is an old folk motif in the public domain, known from tales such as "The Giant Who Had No
+Heart in His Body" and those of Koschei the Deathless.
+
 ## Libraries
 
 - [Phaser](https://github.com/phaserjs/phaser), MIT

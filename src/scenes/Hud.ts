@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { C, num } from '../art/palette';
 import { audio } from '../audio/audio';
-import { FORT_X, HORIZON, PPM, VIEW_H, VIEW_W } from '../config';
+import { ARENA_H, ARENA_W, FORT_X, PPM } from '../config';
 import { crownsFor, type Foe } from '../sim/battle';
 import { FOES, MONSTERS } from '../sim/defs';
 import { RELIC_BY_ID } from '../sim/relics';
@@ -9,8 +9,9 @@ import type { Battle } from './Battle';
 import { text } from './fx';
 import { openSettings } from './ui';
 
-const CARD = { w: 50, h: 62, gap: 54, x: 12, y: 470 };
-const MAP = { x: 700, y: 48, w: 248, h: 46 };
+const CARD = { w: 50, h: 62, gap: 54, x: 12, y: 578 };
+/** Middle of the screen. */
+const CX = ARENA_W / 2;
 
 /** Everything that stays put on screen during a battle. Runs as its own scene above the battlefield. */
 export class Hud extends Phaser.Scene {
@@ -28,7 +29,7 @@ export class Hud extends Phaser.Scene {
   private tipText!: Phaser.GameObjects.BitmapText;
   private tipBox!: Phaser.GameObjects.Graphics;
   private g!: Phaser.GameObjects.Graphics;
-  private map!: Phaser.GameObjects.Graphics;
+  private stageText!: Phaser.GameObjects.BitmapText;
   private soundIcon!: Phaser.GameObjects.Image;
   private bossName!: Phaser.GameObjects.BitmapText;
   private coach: Phaser.GameObjects.Container | null = null;
@@ -37,7 +38,6 @@ export class Hud extends Phaser.Scene {
   private shownDread = 0;
   private bossTrail = 1;
   private chainLife = 0;
-  private frame = 0;
   private thrown = 0;
 
   constructor() {
@@ -52,12 +52,11 @@ export class Hud extends Phaser.Scene {
     this.hearts = [];
     this.coach = null;
     this.relicTip = '';
-    this.shownGold = this.chainLife = this.frame = this.thrown = 0;
+    this.shownGold = this.chainLife = this.thrown = 0;
     this.bossTrail = 1;
     const { sim, setup } = this.battle;
     this.shownDread = sim.dread;
     this.g = this.add.graphics();
-    this.map = this.add.graphics();
 
     for (let i = 0; i < Math.max(sim.maxHearts, sim.hearts); i++) this.hearts.push(this.add.image(22 + i * 20, 20, i < sim.hearts ? 'heart-on' : 'heart-off'));
     this.add.sprite(22, 44, 'coin-0').play('coin').setScale(1.5);
@@ -74,19 +73,17 @@ export class Hud extends Phaser.Scene {
       img.input!.hitArea = new Phaser.Geom.Rectangle(-6, -8, img.width + 12, img.height + 16);
       return img.on('pointerdown', () => { audio.unlock(); audio.click(); act(); });
     };
-    button(932, 'icon-gear', () => this.pause());
-    this.soundIcon = button(894, audio.muted ? 'icon-mute' : 'icon-sound', () => this.toggleSound());
-    this.foeText = text(this, 850, 16, '', 2).setOrigin(1, 0);
-    this.add.zone(MAP.x, MAP.y, MAP.w, MAP.h).setOrigin(0).setInteractive({ useHandCursor: true })
-      .on('pointerdown', (p: Phaser.Input.Pointer) => this.lookTo(p))
-      .on('pointermove', (p: Phaser.Input.Pointer) => p.isDown && this.lookTo(p));
+    button(1124, 'icon-gear', () => this.pause());
+    this.soundIcon = button(1086, audio.muted ? 'icon-mute' : 'icon-sound', () => this.toggleSound());
+    this.foeText = text(this, 1042, 16, '', 2).setOrigin(1, 0);
+    this.stageText = text(this, 1042, 40, '', 2, C.gold1).setOrigin(1, 0).setVisible(sim.stages > 1);
 
-    this.bossName = text(this, 480, 12, '', 2, C.gold1).setOrigin(0.5, 0);
-    this.chainText = text(this, 480, 92, '', 4, C.gold1).setOrigin(0.5);
-    this.prompt = text(this, 480, 438, '', 3, C.gold0).setOrigin(0.5).setVisible(false);
-    this.banner = text(this, 480, 158, '', 3, C.cream0).setOrigin(0.5).setAlpha(0);
-    this.info = text(this, 0, 472, '', 2, C.gold1);
-    this.hintText = text(this, 0, 492, '', 2, C.cream1);
+    this.bossName = text(this, CX, 12, '', 2, C.gold1).setOrigin(0.5, 0);
+    this.chainText = text(this, CX, 96, '', 4, C.gold1).setOrigin(0.5);
+    this.prompt = text(this, CX, 134, '', 3, C.gold0).setOrigin(0.5).setVisible(false);
+    this.banner = text(this, CX, 178, '', 3, C.cream0).setOrigin(0.5).setAlpha(0);
+    this.info = text(this, 0, 578, '', 2, C.gold1);
+    this.hintText = text(this, 0, 600, '', 2, C.cream1);
     this.tipBox = this.add.graphics().setDepth(5);
     this.tipText = text(this, 0, 0, '', 2, C.cream0).setDepth(6);
 
@@ -131,12 +128,12 @@ export class Hud extends Phaser.Scene {
     });
     const u = sim.ammo[selected];
     const x = CARD.x + Math.max(1, sim.ammo.length) * CARD.gap + 10;
-    this.info.setPosition(u ? x : 24, 470);
-    this.hintText.setPosition(u ? x : 24, 492);
+    this.info.setPosition(u ? x : 24, 578);
+    this.hintText.setPosition(u ? x : 24, 600);
     if (u) {
       const def = MONSTERS[u.kind];
       this.info.setText(u.level === 3 ? def.evolved : def.name);
-      this.hintText.setText(u.level === 3 ? def.evolvedHint : def.hint).setMaxWidth(Math.max(150, 752 - x));
+      this.hintText.setText(u.level === 3 ? def.evolvedHint : def.hint).setMaxWidth(Math.max(150, 940 - x));
     } else {
       this.info.setText('OUT OF MONSTERS');
       this.hintText.setText('USE THE DEMON HAND WHILE THE DUST SETTLES.').setMaxWidth(700);
@@ -176,25 +173,37 @@ export class Hud extends Phaser.Scene {
 
   private openingTitle(): void {
     const { battle } = this;
-    const boss = battle.sim.boss;
-    const a = text(this, 480, 150, battle.title, 5, C.cream0).setOrigin(0.5);
-    if (a.width > 900) a.setFontSize(27);
-    const n = battle.sim.foes.size;
-    const b = text(this, 480, 196, boss ? `${FOES[boss.kind].name} - ${FOES[boss.kind].hint}` : `${n} HERO${n === 1 ? '' : 'ES'} INSIDE. NONE OF THEM PAY RENT.`, 2, C.butter).setOrigin(0.5);
-    for (const [o, from] of [[a, -500], [b, 1500]] as const) {
-      o.x = from;
-      this.tweens.chain({ targets: o, tweens: [{ x: 480, duration: 420, ease: 'Back.Out' }, { alpha: 0, duration: 300, delay: 1900 }] });
-    }
+    const { stages, boss } = battle.sim;
+    this.announce(!boss && stages > 1 ? `${stages} STRONGHOLDS, ONE BEHIND THE OTHER. ` : '');
     if (battle.setup.tutorial) this.time.delayedCall(2300, () => { if (this.thrown === 0) this.teach('DRAG BACK, THEN LET GO', true); });
+  }
+  /** Called when the next stronghold has rolled into place. */
+  arrive(): void {
+    audio.wave();
+    if (this.battle.sim.boss) audio.boss();
+    this.bossTrail = 1;
+    this.announce('');
+  }
+  private announce(extra: string): void {
+    const { battle } = this;
+    const { boss } = battle.sim;
+    const a = text(this, CX, 190, battle.title, 5, C.cream0).setOrigin(0.5);
+    if (a.width > ARENA_W - 60) a.setFontSize(27);
+    const n = battle.sim.foes.size;
+    const b = text(this, CX, 236, boss ? `${FOES[boss.kind].name} - ${FOES[boss.kind].hint}` : `${extra}${n} HERO${n === 1 ? '' : 'ES'} INSIDE. NONE OF THEM PAY RENT.`, 2, C.butter).setOrigin(0.5);
+    for (const [o, from] of [[a, -500], [b, ARENA_W + 540]] as const) {
+      o.x = from;
+      this.tweens.chain({ targets: o, tweens: [{ x: CX, duration: 420, ease: 'Back.Out' }, { alpha: 0, duration: 300, delay: 1900 }], onComplete: () => o.destroy() });
+    }
   }
   private teach(line: string, gesture: boolean): void {
     this.dropCoach();
-    const label = text(this, 330, 250, line, 3, C.gold0).setOrigin(0.5);
+    const label = text(this, 330, 350, line, 3, C.gold0).setOrigin(0.5);
     const g = this.add.graphics();
     this.coach = this.add.container(0, 0, [g, label]);
     if (!gesture) {
-      label.setX(480);
-      this.tweens.add({ targets: label, y: 242, duration: 500, yoyo: true, repeat: -1 });
+      label.setX(CX);
+      this.tweens.add({ targets: label, y: 342, duration: 500, yoyo: true, repeat: -1 });
       return;
     }
     const dot = this.add.graphics().fillStyle(num(C.ink)).fillCircle(0, 0, 11).fillStyle(num(C.cream0)).fillCircle(0, 0, 8);
@@ -205,20 +214,14 @@ export class Hud extends Phaser.Scene {
         if (!g.active) return void tw.stop();
         const v = tw.getValue() ?? 0;
         const k = Math.min(1, v);
-        dot.setPosition(390 - 110 * k, 290 + 60 * k).setAlpha(v > 1.15 ? 0 : 1);
-        g.clear().lineStyle(2, num(C.gold0), 0.8).lineBetween(390, 290, dot.x, dot.y);
+        dot.setPosition(390 - 110 * k, 390 + 60 * k).setAlpha(v > 1.15 ? 0 : 1);
+        g.clear().lineStyle(2, num(C.gold0), 0.8).lineBetween(390, 390, dot.x, dot.y);
       },
     });
   }
   private dropCoach(): void {
     this.coach?.destroy();
     this.coach = null;
-  }
-
-  private lookTo(p: Phaser.Input.Pointer): void {
-    const { battle } = this;
-    const world = ((p.x - MAP.x) / MAP.w) * (battle.sim.width + 130);
-    battle.pan(world - VIEW_W / 2 - battle.cameras.main.scrollX);
   }
 
   /** Opens the shared settings menu over the frozen battle. */
@@ -238,7 +241,7 @@ export class Hud extends Phaser.Scene {
     this.dropCoach();
     const { sim } = this.battle;
     const crowns = won ? crownsFor(sim.wave, sim.ammo.length) : 0;
-    const shade = this.add.rectangle(480, 270, 1000, 580, num(C.ink), 0.5).setAlpha(0).setInteractive().setDepth(40);
+    const shade = this.add.rectangle(CX, ARENA_H / 2, ARENA_W + 40, ARENA_H + 40, num(C.ink), 0.5).setAlpha(0).setInteractive().setDepth(40);
     this.tweens.add({ targets: shade, alpha: 1, duration: 200 });
     // Rubble keeps falling (and paying) behind the panel, so the numbers stay live.
     const live: (() => void)[] = [];
@@ -266,7 +269,7 @@ export class Hud extends Phaser.Scene {
           this.tweens.add({ targets: c, scale: 2, duration: 180, ease: 'Back.Out' });
         });
       });
-    } else parts.push(text(this, 0, -60, `${sim.foes.size} HERO${sim.foes.size === 1 ? '' : 'ES'} STILL INSIDE`, 2, C.cream1).setOrigin(0.5));
+    } else parts.push(text(this, 0, -60, sim.stages - sim.stage > 1 ? `${sim.stages - sim.stage} STRONGHOLDS STILL STANDING` : `${sim.foes.size} HERO${sim.foes.size === 1 ? '' : 'ES'} STILL INSIDE`, 2, C.cream1).setOrigin(0.5));
     let gone = false;
     const go = () => {
       if (gone) return;
@@ -277,8 +280,8 @@ export class Hud extends Phaser.Scene {
     const btn = this.add.rectangle(0, 110, 200, 40, num(C.imp2)).setStrokeStyle(2, num(C.imp0)).setInteractive({ useHandCursor: true });
     btn.on('pointerover', () => btn.setFillStyle(num(C.imp1))).on('pointerout', () => btn.setFillStyle(num(C.imp2))).on('pointerup', go);
     parts.push(btn, text(this, 0, 110, 'CONTINUE', 2, C.cream0).setOrigin(0.5));
-    const panel = this.add.container(480, -200, parts).setDepth(41);
-    this.tweens.add({ targets: panel, y: 262, duration: 420, ease: 'Back.Out' });
+    const panel = this.add.container(CX, -200, parts).setDepth(41);
+    this.tweens.add({ targets: panel, y: 310, duration: 420, ease: 'Back.Out' });
     this.time.delayedCall(350, () => {
       this.input.keyboard?.once('keydown-ENTER', go);
       this.input.keyboard?.once('keydown-SPACE', go);
@@ -289,14 +292,16 @@ export class Hud extends Phaser.Scene {
 
   override update(_t: number, ms: number): void {
     const dt = Math.min(ms, 50) / 1000;
-    this.frame++;
     const { battle } = this;
     const { sim } = battle;
     if (this.shownGold !== sim.gold) {
-      this.shownGold += Math.ceil((sim.gold - this.shownGold) * Math.min(1, dt * 10));
+      // Always at least one coin at a time, in either direction: the tax man takes it back.
+      const owed = sim.gold - this.shownGold;
+      this.shownGold += Math.sign(owed) * Math.ceil(Math.abs(owed) * Math.min(1, dt * 10));
       this.goldText.setText(String(this.shownGold));
     }
     this.foeText.setText(`${sim.foes.size} LEFT`);
+    this.stageText.setText(`STRONGHOLD ${sim.stage + 1}/${sim.stages}`);
     this.chainLife = Math.max(0, this.chainLife - dt);
     this.chainText.setAlpha(Math.min(1, this.chainLife * 3)).setScale(1 + Math.max(0, this.chainLife - 1.15) * 3);
 
@@ -310,19 +315,15 @@ export class Hud extends Phaser.Scene {
       this.teach('GRAB ANY BLOCK OR HERO AND FLING IT!', false);
     }
     this.drawMeters(dt);
-    if (this.frame % 5 === 1) this.drawMap();
     this.drawTip();
   }
 
   private drawMeters(dt: number): void {
     const { sim } = this.battle;
     const g = this.g.clear();
-    // When the view tilts up, the HUD loses its patch of ground, so give it a backing.
-    const lift = Math.min(1, -(this.battle.cameras.main.scrollY + HORIZON) / 60);
-    if (lift > 0) g.fillStyle(num(C.ink), lift * 0.75).fillRect(0, 456, VIEW_W, VIEW_H - 456);
     // Dread.
     this.shownDread += (sim.dread - this.shownDread) * Math.min(1, dt * 12);
-    const [x, y, w, h] = [772, 492, 172, 20];
+    const [x, y, w, h] = [964, 600, 172, 20];
     const ready = sim.dread >= sim.grabCost;
     g.fillStyle(num(C.ink)).fillRect(x - 4, y - 4, w + 8, h + 8).fillStyle(num(ready ? C.lord1 : C.plum)).fillRect(x - 2, y - 2, w + 4, h + 4).fillStyle(num(C.night0)).fillRect(x, y, w, h);
     const fill = Math.round((w * this.shownDread) / sim.mods.dreadMax);
@@ -341,7 +342,7 @@ export class Hud extends Phaser.Scene {
       const share = Math.max(0, boss.hp / boss.maxHp);
       this.bossTrail = Math.max(share, this.bossTrail - dt * 0.35);
       this.bossName.setText(FOES[boss.kind].name);
-      const [bx, by, bw] = [320, 34, 320];
+      const [bx, by, bw] = [CX - 160, 34, 320];
       g.fillStyle(num(C.ink)).fillRect(bx - 4, by - 4, bw + 8, 20).fillStyle(num(C.gold1)).fillRect(bx - 2, by - 2, bw + 4, 16).fillStyle(num(C.night0)).fillRect(bx, by, bw, 12);
       g.fillStyle(num(C.cream0)).fillRect(bx, by, bw * this.bossTrail, 12);
       const warded = sim.wards > 0;
@@ -350,48 +351,20 @@ export class Hud extends Phaser.Scene {
     }
   }
 
-  private drawMap(): void {
-    const { sim } = this.battle;
-    const g = this.map.clear();
-    const span = sim.width + 130;
-    const k = MAP.w / span;
-    const tall = Math.max(300, sim.blueprint.height + 60);
-    const ky = (MAP.h - 6) / tall;
-    const at = (x: number, y: number) => [MAP.x + x * k, MAP.y + MAP.h - 4 + y * ky] as const;
-    g.fillStyle(num(C.ink), 0.75).fillRect(MAP.x - 2, MAP.y - 2, MAP.w + 4, MAP.h + 4);
-    g.fillStyle(num(C.night1), 0.8).fillRect(MAP.x, MAP.y, MAP.w, MAP.h);
-    for (const b of sim.blocks.values()) {
-      const q = b.body.getPosition();
-      const [x, y] = at(q.x * PPM, q.y * PPM);
-      g.fillStyle(num(b.mat === 'ward' ? C.glass1 : b.mat === 'keg' ? C.imp1 : b.mat === 'gold' ? C.gold1 : C.cream2));
-      g.fillRect(Math.round(x - (b.w * k) / 2), Math.round(y - (b.h * ky) / 2), Math.max(1, Math.round(b.w * k)), Math.max(1, Math.round(b.h * ky)));
-    }
-    for (const f of sim.foes.values()) {
-      const [x, y] = at(f.body.getPosition().x * PPM, f.body.getPosition().y * PPM);
-      const r = FOES[f.kind].boss ? 6 : 4;
-      g.fillStyle(num(C.ink)).fillRect(x - r / 2 - 1, y - r / 2 - 1, r + 2, r + 2).fillStyle(num(C.blue0)).fillRect(x - r / 2, y - r / 2, r, r);
-    }
-    for (const s of [...sim.shots.values(), ...sim.balls.values()]) {
-      const [x, y] = at(s.body.getPosition().x * PPM, s.body.getPosition().y * PPM);
-      if (y > MAP.y) g.fillStyle(num(s.type === 'ball' ? C.imp0 : C.slime0)).fillRect(x - 1, y - 1, 3, 3);
-    }
-    const cam = this.battle.cameras.main.scrollX;
-    g.lineStyle(1, num(C.gold1)).strokeRect(MAP.x + cam * k, MAP.y, Math.min(MAP.w - cam * k, VIEW_W * k), MAP.h);
-  }
-
   private drawTip(): void {
     const { battle } = this;
     let line = this.relicTip;
     let [x, y] = [24, 104];
-    if (!line && !battle.over && !battle.aim && !battle.sim.held) {
+    if (!line && !battle.over && !battle.moving && !battle.aim && !battle.sim.held) {
       const at = battle.pointer();
       let best: Foe | null = null;
       if (at.x > FORT_X - 40) for (const f of battle.sim.foes.values()) {
         const q = f.body.getPosition();
-        if (Math.hypot(q.x * PPM - at.x, q.y * PPM - at.y) < 20) best = f;
+        if (Math.abs(q.x * PPM - at.x) < f.w / 2 + 6 && Math.abs(q.y * PPM - at.y) < f.h / 2 + 8) best = f;
       }
       if (best) {
-        line = `${FOES[best.kind].name}: ${FOES[best.kind].hint}`;
+        const def = FOES[best.kind];
+        line = `${def.boss ? def.name : `${battle.chatter.name(best).full}, ${def.name}`}: ${def.hint}`;
         x = this.input.activePointer.x + 18;
         y = this.input.activePointer.y + 16;
       }
@@ -402,8 +375,8 @@ export class Hud extends Phaser.Scene {
     this.tipText.setMaxWidth(330).setText(line);
     const w = this.tipText.width + 16;
     const h = this.tipText.height + 12;
-    x = Math.min(x, VIEW_W - w - 8);
-    y = Math.min(y, VIEW_H - h - 8);
+    x = Math.min(x, ARENA_W - w - 8);
+    y = Math.min(y, ARENA_H - h - 8);
     this.tipText.setPosition(x + 8, y + 6);
     this.tipBox.fillStyle(num(C.ink)).fillRect(x, y, w, h).fillStyle(num(C.plum)).fillRect(x + 2, y + 2, w - 4, h - 4).fillStyle(num(C.night0)).fillRect(x + 4, y + 4, w - 8, h - 8);
   }

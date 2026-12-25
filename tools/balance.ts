@@ -2,7 +2,7 @@
  * Bots play generated fortresses in the real engine.
  * Usage: npm run balance -- [region 0-3] [games per row] [aim error in degrees]
  */
-import { makeFortress, type FortKind } from '../src/levels/index';
+import { makeSiege, type FortKind } from '../src/levels/index';
 import type { MonsterKind, Unit } from '../src/sim/defs';
 import { modsFrom } from '../src/sim/relics';
 import { play } from './bot';
@@ -25,16 +25,16 @@ for (const [kind, depth] of rows) {
     const seed = 1000 + i * 37 + depth;
     const floor = region * 8 + depth;
     const difficulty = 1 + 0.05 * floor + 0.006 * floor ** 2;
-    const blueprint = makeFortress({ region, kind, depth, difficulty, seed });
-    const b = play({ blueprint, roster: ROSTERS[region], mods: modsFrom([]), engine: 'catapult', hearts: 5, maxHearts: 5, difficulty, seed, error, onStep: (ms) => { steps++; worst = Math.max(worst, ms); } });
-    return { b, blueprint };
+    const [blueprint, ...further] = makeSiege({ region, kind, depth, difficulty, seed });
+    const b = play({ blueprint, further, roster: ROSTERS[region], mods: modsFrom([]), engine: 'catapult', hearts: 5, maxHearts: 5, difficulty, seed, error, onStep: (ms) => { steps++; worst = Math.max(worst, ms); } });
+    return { b, forts: [blueprint, ...further] };
   });
   const mean = (f: (x: (typeof all)[number]) => number) => all.reduce((s, x) => s + f(x), 0) / games;
   const ms = performance.now() - t0;
   console.log(
     `region ${region} ${kind.padEnd(6)} floor ${depth}: won ${all.filter((x) => x.b.outcome === 'won').length}/${games}`,
     `| hearts lost ${mean((x) => 5 - x.b.hearts).toFixed(1)} | waves ${mean((x) => x.b.wave).toFixed(1)} | throws ${mean((x) => x.b.throwsUsed).toFixed(1)}`,
-    `| gold ${Math.round(mean((x) => x.b.gold))} | broken ${Math.round(mean((x) => x.b.broken))}/${Math.round(mean((x) => x.blueprint.pieces.length))} | heroes ${mean((x) => x.blueprint.foes.length).toFixed(1)}`,
+    `| gold ${Math.round(mean((x) => x.b.gold))} | broken ${Math.round(mean((x) => x.b.broken))}/${Math.round(mean((x) => x.forts.reduce((n, f) => n + f.pieces.length, 0)))} | heroes ${mean((x) => x.forts.reduce((n, f) => n + f.foes.length, 0)).toFixed(1)}`,
     `| step ${(ms / steps).toFixed(2)}ms worst ${worst.toFixed(0)}ms | stuck ${all.filter((x) => x.b.outcome === 'playing').length}`,
   );
 }

@@ -1,7 +1,8 @@
 /** Moves between scenes according to the state of the run. */
 import type Phaser from 'phaser';
-import { makeFortress } from '../levels/index';
+import { makeSiege } from '../levels/index';
 import { go, toastAchievements } from '../scenes/ui';
+import { pendingScene } from '../story/when';
 import { markSeen, persist, save } from '../store';
 import { applyBattle, checkAchievements, openPending } from './progress';
 import { battleSetup } from './setup';
@@ -28,14 +29,20 @@ export function route(scene: Phaser.Scene): void {
   const r = run();
   const kind = here(r)?.kind;
   if (r.phase === 'node' && kind === 'treasure') openPending(r, null);
+  const spot = `${r.loop}/${r.region}/${r.path.length}/${r.phase}`;
+  const id = r.told === spot ? null : pendingScene(r, save.story);
+  if (id) r.told = spot;
   autosave();
+  if (id) return go(scene, 'story', { id, then: 'route' });
   if (r.phase === 'won' || r.phase === 'lost') return go(scene, 'summary');
   if (r.phase === 'reward') return go(scene, 'reward');
   if (r.phase === 'map' || !kind) return go(scene, 'map');
   if (kind === 'shop' || kind === 'event' || kind === 'rest') return go(scene, kind);
-  const setup = battleSetup(r, makeFortress);
-  for (const f of setup.blueprint.foes) markSeen('foes', f.kind);
-  markSeen('places', setup.blueprint.id);
+  const setup = battleSetup(r, makeSiege);
+  for (const b of [setup.blueprint, ...setup.further]) {
+    for (const f of b.foes) markSeen('foes', f.kind);
+    markSeen('places', b.id);
+  }
   persist();
   go(scene, 'battle', setup);
 }
@@ -45,8 +52,8 @@ export function finishBattle(scene: Phaser.Scene, result: BattleResult): void {
   const r = run();
   if (r.phase !== 'node') return route(scene);
   save.taught = true;
-  const place = battleSetup(r, makeFortress).blueprint.id;
-  if (!r.seenPlaces.includes(place)) r.seenPlaces.push(place);
+  const { blueprint, further } = battleSetup(r, makeSiege);
+  for (const { id } of [blueprint, ...further]) if (!r.seenPlaces.includes(id)) r.seenPlaces.push(id);
   applyBattle(r, result);
   toastAchievements(scene, checkAchievements(r, result), false);
   route(scene);

@@ -7,15 +7,23 @@ export const bayer = (x: number, y: number): number => BAYER[(y & 3) * 4 + (x & 
 /** A tiny pixel canvas that has no idea about browsers, so art can be tested in Node. */
 export class Px {
   readonly data: (string | null)[];
+  private ox = 0;
+  private oy = 0;
   constructor(readonly w: number, readonly h: number) {
     this.data = new Array<string | null>(w * h).fill(null);
   }
   get(x: number, y: number): string | null {
     return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.data[y * this.w + x];
   }
+  /** Moves the origin for everything drawn from here on. */
+  from(ox: number, oy: number): this {
+    this.ox = ox;
+    this.oy = oy;
+    return this;
+  }
   set(x: number, y: number, c: string | null): this {
-    x = Math.round(x);
-    y = Math.round(y);
+    x = Math.round(x) + this.ox;
+    y = Math.round(y) + this.oy;
     if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.data[y * this.w + x] = c;
     return this;
   }

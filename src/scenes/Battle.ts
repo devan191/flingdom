@@ -1,22 +1,22 @@
 import Phaser from 'phaser';
 import { C, num } from '../art/palette';
 import { audio } from '../audio/audio';
-import { FORT_X, GRAVITY, GROUND_Y, HORIZON, MAX_DRAG, PIVOT, PPM, RELEASE, STEP, VIEW_H, VIEW_W } from '../config';
+import { ARENA_H, ARENA_W, GRASS, GRAVITY, GROUND_Y, MAX_DRAG, PIVOT, PPM, RELEASE, STEP, VIEW_H, VIEW_W } from '../config';
 import type { BattleSetup } from '../run/types';
 import { finishBattle } from '../run/flow';
 import { Battle as Sim, damageStage, launchSpeed, type Ball, type Block, type Entity, type Foe, type Shot, type SimEvent } from '../sim/battle';
 import { ENGINES, FOES, REGIONS, type MonsterKind } from '../sim/defs';
 import { save } from '../store';
+import { Chatter } from './chatter';
 import { DEPTH, Fx, text } from './fx';
 import type { Hud } from './Hud';
 import { Stage } from './stage';
 import { blockTexture, buildTextures } from './textures';
 
-const KILL_LINES = ['EVICTED!', 'OUT YOU GO!', 'MIND THE GAP!', 'NO REFUNDS!', 'TELL YOUR FRIENDS!', 'LEASE TERMINATED!', 'FORWARDING ADDRESS: DOWN!'];
-const MISS_LINES = ['THAT WAS A WARNING SHOT.', 'THE WIND DID THAT.', 'NEARLY. SORT OF.', 'I MEANT TO DO THAT.'];
-const pickLine = (lines: string[]) => lines[Math.floor(Math.random() * lines.length)];
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = Phaser.Math.Clamp;
+/** Seconds it takes to roll up to the next stronghold. */
+const TRAVEL = 1.5;
 
 export interface Aim { angle: number; power: number }
 const TRAIL: Partial<Record<MonsterKind, string[]>> = {
@@ -28,6 +28,7 @@ export class Battle extends Phaser.Scene {
   setup!: BattleSetup;
   sim!: Sim;
   fx!: Fx;
+  chatter!: Chatter;
   selected = 0;
   /** What the player is aiming, or null. */
   aim: Aim | null = null;
@@ -46,7 +47,6 @@ export class Battle extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Graphics;
   private bars!: Phaser.GameObjects.Graphics;
   private hand!: Phaser.GameObjects.Image;
-  private bubble: Phaser.GameObjects.Container | null = null;
 
   private acc = 0;
   private freeze = 0;
@@ -56,17 +56,14 @@ export class Battle extends Phaser.Scene {
   private keyAim = false;
   private queued: Aim | null = null;
   private trail: { x: number; y: number }[] = [];
-  private camX = 0;
-  private camY = 0;
-  private lingerUntil = 0;
-  private panBy = 0;
-  private lookAt: { x: number; y: number } | null = null;
-  private intro = 0;
+  /** Seconds of travelling left. The old stronghold rolls away to the left while the next rolls in. */
+  private travel = 0;
+  private slide = 0;
+  private leaving: { o: Phaser.GameObjects.Image; x: number }[] = [];
   private clock = 0;
   private killsThisThrow = 0;
   private breaksThisThrow = 0;
   private grabbedOnce = false;
-  private panDrag: number | null = null;
 
   constructor() {
     super('battle');
@@ -77,21 +74,26 @@ export class Battle extends Phaser.Scene {
   }
 
   create(): void {
+    // The battlefield is wider than the menus, so everything fits without ever moving the view.
+    this.scale.setGameSize(ARENA_W, ARENA_H);
     buildTextures(this);
     // Phaser reuses the scene object between battles, so start from a clean slate.
     for (const map of [this.sprites, this.extras, this.fires, this.shields, this.flashes]) map.clear();
     this.voids = [];
     this.trail = [];
-    this.selected = this.acc = this.freeze = this.slowFor = this.clock = this.lingerUntil = this.panBy = 0;
+    this.selected = this.acc = this.freeze = this.slowFor = this.clock = this.travel = this.slide = 0;
+    this.leaving = [];
     this.killsThisThrow = this.breaksThisThrow = 0;
-    this.drag = this.queued = this.bubble = this.aim = this.hover = this.lookAt = this.panDrag = null;
+    this.drag = this.queued = this.aim = this.hover = null;
     this.keyAim = this.over = this.grabbedOnce = false;
     this.lastAim = { angle: -0.55, power: 0.8 };
 
     const { setup } = this;
     this.sim = new Sim(setup);
-    this.stage = new Stage(this, setup.region, setup.engine, this.sim.width);
+    this.stage = new Stage(this, setup.region, setup.engine);
     this.fx = new Fx(this);
+    this.chatter = new Chatter(this, this.sim, this.stage, setup.seed);
+    this.chatter.arrived();
     this.lines = this.add.graphics().setDepth(DEPTH.world - 2);
     this.guide = this.add.graphics().setDepth(DEPTH.trail);
     this.bars = this.add.graphics().setDepth(DEPTH.fx + 3);
@@ -104,15 +106,14 @@ export class Battle extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.setRoundPixels(true);
-    // Open on the fortress, then glide back to the engine.
-    this.intro = 2.1;
-    this.camX = clamp(this.sim.width - VIEW_W + 90, 0, 4000);
-    this.camY = 0;
-    cam.setScroll(this.camX, -HORIZON);
+    cam.setSize(ARENA_W, ARENA_H).setScroll(0, -GRASS);
     cam.fadeIn(250, 26, 16, 38);
     audio.song(setup.kind === 'boss' ? 'boss' : (`region${setup.region}` as 'region0'));
     if (setup.kind === 'boss') audio.boss();
-    this.events.once('shutdown', () => this.scene.stop('hud'));
+    this.events.once('shutdown', () => {
+      this.scene.stop('hud');
+      this.scale.setGameSize(VIEW_W, VIEW_H);
+    });
   }
 
   // --- input --------------------------------------------------------------
@@ -122,19 +123,18 @@ export class Battle extends Phaser.Scene {
     const cam = this.cameras.main;
     return { x: p.x + cam.scrollX, y: p.y + cam.scrollY };
   }
+  /** Between strongholds: nothing to aim at yet. */
+  get moving(): boolean {
+    return this.travel > 0 || this.sim.advanceIn !== null;
+  }
   private get handReady(): boolean {
-    return !this.over && this.sim.dread >= this.sim.grabCost;
+    return !this.over && !this.moving && this.sim.dread >= this.sim.grabCost;
   }
 
   private bindInput(): void {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       audio.unlock();
-      if (this.over) return;
-      this.intro = 0;
-      if (p.rightButtonDown() || p.middleButtonDown()) {
-        this.panDrag = p.x;
-        return;
-      }
+      if (this.over || this.moving || p.rightButtonDown() || p.middleButtonDown()) return;
       const at = this.pointer(p);
       if (this.sim.tappable && !this.handTarget(at, true)) {
         this.sim.useAbility(at);
@@ -149,24 +149,18 @@ export class Battle extends Phaser.Scene {
       this.keyAim = false;
       this.lastAim = { ...this.lastAim, power: 0 };
     });
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (this.panDrag === null) return;
-      this.pan(this.panDrag - p.x);
-      this.panDrag = p.x;
-    });
     // Aiming listens to the whole window, so pulling back past the edge of the picture still works.
     const pull = (e: PointerEvent) => {
       if (!this.drag || !e.isPrimary) return;
       const box = this.game.canvas.getBoundingClientRect();
-      const dx = this.drag.x - ((e.clientX - box.left) * VIEW_W) / box.width;
-      const dy = this.drag.y - ((e.clientY - box.top) * VIEW_H) / box.height;
+      const dx = this.drag.x - ((e.clientX - box.left) * ARENA_W) / box.width;
+      const dy = this.drag.y - ((e.clientY - box.top) * ARENA_H) / box.height;
       const power = Math.min(1, Math.hypot(dx, dy) / MAX_DRAG);
       if (Math.floor(power * 16) !== Math.floor(this.lastAim.power * 16)) audio.creak(power);
       const angle = power > 0.02 ? clamp(Math.atan2(dy, Math.max(dx, 0.01)), -1.5, 0.3) : this.lastAim.angle;
       this.lastAim = { angle, power };
     };
     const release = () => {
-      this.panDrag = null;
       if (this.sim.held) this.sim.release();
       if (!this.drag) return;
       this.drag = null;
@@ -186,7 +180,6 @@ export class Battle extends Phaser.Scene {
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('blur', cancel);
     });
-    this.input.on('wheel', (_p: unknown, _o: unknown, dx: number, dy: number) => this.pan((Math.abs(dx) > Math.abs(dy) ? dx : dy) * 0.6));
 
     const kb = this.input.keyboard;
     if (!kb) return;
@@ -201,14 +194,12 @@ export class Battle extends Phaser.Scene {
         if (this.drag || this.keyAim) { this.drag = null; this.keyAim = false; } else this.hud.pause();
         return;
       }
-      if (key === 'a') return this.pan(-60);
-      if (key === 'd') return this.pan(60);
       if (key === 'm') return this.hud.toggleSound();
+      if (this.moving) return;
       const turn = { arrowup: -0.02, arrowdown: 0.02 }[key];
       const push = { arrowright: 0.02, arrowleft: -0.02 }[key];
       if (turn || push) {
         this.keyAim = true;
-        this.intro = 0;
         this.lastAim = { angle: clamp(this.lastAim.angle + (turn ?? 0), -1.5, 0.3), power: clamp(this.lastAim.power + (push ?? 0), 0.1, 1) };
         audio.creak(this.lastAim.power);
       } else if (key === ' ' && !e.repeat) {
@@ -229,18 +220,8 @@ export class Battle extends Phaser.Scene {
     return ballsOnly && e?.type !== 'ball' ? null : e;
   }
 
-  pan(dx: number): void {
-    this.intro = 0;
-    this.panBy += dx;
-    this.lingerUntil = this.clock + 4;
-    this.lookAt = { x: clamp((this.lookAt?.x ?? this.camX) + dx, 0, this.maxX), y: 0 };
-  }
-  get maxX(): number {
-    return Math.max(0, this.sim.width + 130 - VIEW_W);
-  }
-
   select(i: number): void {
-    if (this.stage.busy || this.queued || i === this.selected || i >= this.sim.ammo.length) return;
+    if (this.moving || this.stage.busy || this.queued || i === this.selected || i >= this.sim.ammo.length) return;
     this.selected = i;
     audio.click();
     this.hud.refreshCards();
@@ -256,6 +237,10 @@ export class Battle extends Phaser.Scene {
     let dt = real * (save.settings.speed || 1) * (this.slowFor > 0 ? 0.3 : this.ballClose() ? 0.45 : 1);
     if (this.freeze > 0) {
       this.freeze -= real;
+      dt = 0;
+    }
+    if (this.travel > 0) {
+      this.roll(real);
       dt = 0;
     }
     if (this.sim.held) this.sim.moveHand(this.pointer());
@@ -277,7 +262,8 @@ export class Battle extends Phaser.Scene {
     this.syncSprites(this.acc / STEP);
     this.drawGuide();
     this.drawHand(real);
-    this.moveCamera(real);
+    const calm = !this.over && !this.moving && !this.aim && !this.sim.held && this.sim.shots.size === 0 && !(this.setup.tutorial && this.sim.throwsUsed < 2);
+    this.chatter.update(real, calm);
     this.fx.update(dt || real * 0.1);
     audio.intensity(clamp(this.sim.chain / 25, 0, 1));
   }
@@ -292,7 +278,6 @@ export class Battle extends Phaser.Scene {
   private fire(aim: Aim): void {
     this.queued = null;
     this.keyAim = false;
-    this.lookAt = null;
     const slot = this.selected;
     audio.fling(aim.power);
     this.stage.pose('point', 900);
@@ -325,62 +310,35 @@ export class Battle extends Phaser.Scene {
     }
   }
 
-  // --- camera -------------------------------------------------------------
+  // --- moving up ----------------------------------------------------------
 
-  private moveCamera(dt: number): void {
-    const cam = this.cameras.main;
-    this.intro = Math.max(0, this.intro - dt);
-    const shot = this.leadShot();
-    const { held } = this.sim;
-    let x: number;
-    let y = 0;
-    let pace = 4;
-    const incoming = [...this.sim.balls.values()].find((b) => !b.returned);
-    if (this.intro > 0.9) return void cam.setScroll(Math.round(this.camX), -HORIZON);
-    if (held) {
-      // Lean towards the edge the hand is reaching for.
-      const px = this.input.activePointer.x;
-      x = this.camX + (px > VIEW_W - 130 ? 260 : px < 130 ? -260 : 0) * 0.5;
-      y = this.camY;
-    } else if (this.sim.vortexes.length) {
-      x = this.sim.vortexes[0].x - VIEW_W * 0.5;
-    } else if (this.sim.tunnels.length) {
-      x = this.sim.tunnels[0].x - VIEW_W * 0.5;
-      pace = 6;
-    } else if (shot && shot.sinceImpact < 1) {
-      const q = shot.body.getPosition();
-      x = q.x * PPM - VIEW_W * 0.42;
-      y = Math.min(0, q.y * PPM + HORIZON - 150);
-      pace = 7;
-      this.lingerUntil = this.clock + 2.6;
-      this.lookAt = { x: clamp(x, 0, this.maxX), y: 0 };
-    } else if (incoming && !this.aim) {
-      x = incoming.body.getPosition().x * PPM - VIEW_W * 0.5;
-    } else if (this.aim) {
-      // Never move the view while someone is taking aim.
-      return void cam.setScroll(Math.round(this.camX), Math.round(this.camY) - HORIZON);
-    } else if (this.lookAt && (this.clock < this.lingerUntil || this.sim.ammo.length === 0 || this.nearFort())) {
-      const p = this.input.activePointer;
-      // Resting the pointer at the edge of the screen scrolls the view.
-      const inside = p.y > 70 && p.y < VIEW_H - 92 && !p.wasTouch && this.game.input.isOver;
-      if (inside && p.x > VIEW_W - 26) this.lookAt.x += 420 * dt;
-      if (inside && p.x < 26) this.lookAt.x -= 420 * dt;
-      this.lookAt.x = clamp(this.lookAt.x, 0, this.maxX);
-      x = this.lookAt.x;
-    } else {
-      const p = this.input.activePointer;
-      if (this.game.input.isOver && !p.wasTouch && p.x > VIEW_W - 26 && p.y > 70 && p.y < VIEW_H - 92) this.lookAt = { x: this.camX, y: 0 };
-      x = 8;
-    }
-    if (this.over) pace = 2;
-    const k = Math.min(1, dt * pace);
-    this.camX = clamp(lerp(this.camX, x, k), 0, this.maxX);
-    this.camY = clamp(lerp(this.camY, y, k), -900, 0);
-    cam.setScroll(Math.round(this.camX), Math.round(this.camY) - HORIZON);
+  /** The next stronghold has been built out of sight. Hand the old sprites over and roll towards it. */
+  private setOff(): void {
+    for (const s of [...this.sprites.values(), ...[...this.extras.values()].flat(), ...this.fires.values(), ...this.shields.values()]) this.leaving.push({ o: s, x: s.x });
+    for (const map of [this.sprites, this.extras, this.fires, this.shields, this.flashes]) map.clear();
+    this.trail = [];
+    this.chatter.clear();
+    this.travel = TRAVEL;
+    this.slide = ARENA_W;
+    this.selected = 0;
+    this.hud.refreshCards();
+    this.reload();
+    audio.stomp();
   }
-  /** Keep looking at the fortress while the pointer is busy there. */
-  private nearFort(): boolean {
-    return !this.input.activePointer.wasTouch && this.camX > 40 && this.pointer().x > FORT_X - 40 && this.game.input.isOver;
+  private roll(dt: number): void {
+    this.travel = Math.max(0, this.travel - dt);
+    const t = 1 - this.travel / TRAVEL;
+    const before = this.slide;
+    this.slide = Math.round(ARENA_W * (1 - (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2)));
+    for (const { o, x } of this.leaving) o.setX(x + this.slide - ARENA_W);
+    this.stage.roll(before - this.slide);
+    this.fx.drift(this.slide - before);
+    if (Math.random() < 0.4) this.fx.puff(PIVOT.x - 40 + Math.random() * 80, GROUND_Y - 3, 0.7);
+    if (this.travel > 0) return;
+    this.leaving.forEach(({ o }) => o.destroy());
+    this.leaving = [];
+    this.hud.arrive();
+    this.chatter.arrived();
   }
 
   // --- drawing ------------------------------------------------------------
@@ -395,7 +353,7 @@ export class Battle extends Phaser.Scene {
       const q = e.body.getPosition();
       const x = lerp(e.px, q.x, alpha) * PPM;
       const y = lerp(e.py, q.y, alpha) * PPM;
-      s.setPosition(x, y).setRotation(lerp(e.pa, e.body.getAngle(), alpha));
+      s.setPosition(x + this.slide, y).setRotation(lerp(e.pa, e.body.getAngle(), alpha));
       if (e.type === 'block') this.dressBlock(e, s);
       else if (e.type === 'foe') this.dressFoe(e, s);
       else if (e.type === 'shot') this.dressShot(e, s);
@@ -419,8 +377,9 @@ export class Battle extends Phaser.Scene {
     for (let j = this.sim.world.getJointList(); j; j = j.getNext()) {
       if (j.getType() !== 'rope-joint') continue;
       const [a, b] = [j.getAnchorA(), j.getAnchorB()];
-      g.lineStyle(3, num(C.ink)).lineBetween(a.x * PPM, a.y * PPM, b.x * PPM, b.y * PPM);
-      g.lineStyle(1, num(C.wood0)).lineBetween(a.x * PPM, a.y * PPM, b.x * PPM, b.y * PPM);
+      const [ax, bx] = [a.x * PPM + this.slide, b.x * PPM + this.slide];
+      g.lineStyle(3, num(C.ink)).lineBetween(ax, a.y * PPM, bx, b.y * PPM);
+      g.lineStyle(1, num(C.wood0)).lineBetween(ax, a.y * PPM, bx, b.y * PPM);
     }
     const { vortexes, tunnels } = this.sim;
     while (this.voids.length < vortexes.length) this.voids.push(this.add.sprite(0, 0, 'void-0').setDepth(DEPTH.world - 1).play('void'));
@@ -453,7 +412,7 @@ export class Battle extends Phaser.Scene {
   }
 
   private dressBlock(e: Block, s: Phaser.GameObjects.Image): void {
-    s.setTexture(blockTexture(this, e.mat, e.w, e.h, damageStage(e.hp, e.maxHp), e.id % 3, this.setup.region, e.shape));
+    s.setTexture(blockTexture(this, e.mat, e.w, e.h, damageStage(e.hp, e.maxHp), e.id % 3, this.setup.region, e.shape, e.look));
     const flag = this.extras.get(e.id)?.[0];
     flag?.setPosition(s.x + Math.sin(s.rotation) * (e.h / 2), s.y - Math.cos(s.rotation) * (e.h / 2)).setRotation(s.rotation);
     if (e.mat === 'ward' && Math.random() < 0.2) this.fx.mote(s.x + (Math.random() - 0.5) * 16, s.y, 0, -30, C.glass0, 0.6, 1);
@@ -461,11 +420,14 @@ export class Battle extends Phaser.Scene {
 
   private dressFoe(f: Foe, s: Phaser.GameObjects.Image): void {
     const v = f.body.getLinearVelocity();
-    let scared = Math.hypot(v.x, v.y) > 1.5 || f.hp < f.maxHp * 0.5 || f.burn > 0 || f === this.sim.held;
+    let scared = Math.hypot(v.x, v.y) > 1.5 || (f.hp < f.maxHp * 0.5 && !this.chatter.speaking(f)) || f.burn > 0 || f === this.sim.held;
     for (const shot of this.sim.shots.values()) {
       if (Phaser.Math.Distance.Between(shot.body.getPosition().x * PPM, shot.body.getPosition().y * PPM, s.x, s.y) < 170) scared = true;
     }
-    s.setTexture(`${f.kind}-${scared ? 'panic' : 'idle'}`);
+    const pose = scared ? 'panic' : this.chatter.pose(f);
+    s.setTexture(`${f.kind}-${pose}`);
+    // Laughing shakes the whole hero.
+    if (pose === 'laugh') s.y -= Math.abs(Math.sin(this.clock * 16 + f.id)) * 3;
     let bubble = this.shields.get(f.id);
     if (f.shield && !bubble) this.shields.set(f.id, (bubble = this.add.image(0, 0, 'shield').setDepth(DEPTH.world + 2)));
     bubble?.setVisible(f.shield).setPosition(s.x, s.y).setScale(1 + Math.sin(this.clock * 5) * 0.04);
@@ -518,6 +480,10 @@ export class Battle extends Phaser.Scene {
         if (Math.random() < 0.12) this.fx.mote(s.x + (Math.random() - 0.5) * wide, s.y - tall / 2, (Math.random() - 0.5) * 20, -50, C.imp0, 0.7, 1);
       } else fire?.setVisible(false);
     }
+    if (e.type === 'foe' && e.dazed && Math.random() < 0.25) {
+      const a = this.clock * 7 + Math.random() * 0.6;
+      this.fx.mote(s.x + Math.cos(a) * 13, s.y - e.h / 2 - 8 + Math.sin(a) * 4, 0, 0, C.gold0, 0.25, 2);
+    }
     const f = this.flashes.get(e.id) ?? 0;
     if (f > 0) {
       this.flashes.set(e.id, f - 1);
@@ -531,6 +497,14 @@ export class Battle extends Phaser.Scene {
     const g = this.guide.clear();
     g.fillStyle(num(C.cream0), 0.4);
     for (const d of this.trail) g.fillRect(Math.round(d.x), Math.round(d.y), 2, 2);
+    // Whoever sails over the top of the screen gets a marker there.
+    for (const s of this.sim.shots.values()) {
+      const q = s.body.getPosition();
+      const y = 8 - GRASS;
+      if (s.mini || q.y * PPM > y - 24) continue;
+      const x = clamp(q.x * PPM, 14, ARENA_W - 14);
+      g.fillStyle(num(C.ink)).fillTriangle(x, y - 4, x - 13, y + 17, x + 13, y + 17).fillStyle(num(C.gold1)).fillTriangle(x, y + 1, x - 8, y + 14, x + 8, y + 14);
+    }
     const { aim } = this;
     if (!aim || aim.power < 0.08) return;
     const v = launchSpeed(aim.power, this.setup.mods.launch * ENGINES[this.setup.engine].speed);
@@ -645,6 +619,7 @@ export class Battle extends Phaser.Scene {
         break;
       case 'ignite':
         audio.burn();
+        this.chatter.burning(e.id);
         break;
       case 'freeze':
         audio.freeze();
@@ -654,6 +629,7 @@ export class Battle extends Phaser.Scene {
       case 'hurt':
         this.flashes.set(e.id, 4);
         this.popup(e.x, e.y - 14, String(e.amount), e.crit ? C.gold0 : C.cream0, e.crit ? 2 : 1);
+        this.chatter.hurt(e.id);
         break;
       case 'immune':
         audio.denied();
@@ -666,6 +642,8 @@ export class Battle extends Phaser.Scene {
         audio.poof();
         fx.puff(e.x, e.y, e.mini ? 0.9 : 1.4);
         if (e.kind === 'mole' && !e.mini) audio.dig();
+        break;
+      case 'settled':
         this.onThrowDone();
         break;
       case 'gold':
@@ -717,6 +695,7 @@ export class Battle extends Phaser.Scene {
       case 'grab':
         audio.grab();
         fx.ring(e.x, e.y, 34, C.lord0);
+        this.chatter.grabbed();
         if (!this.grabbedOnce) { this.grabbedOnce = true; this.hud.grabbed(); }
         break;
       case 'fling':
@@ -734,9 +713,63 @@ export class Battle extends Phaser.Scene {
         audio.wave();
         this.hud.shout(`WAVE ${e.n}`, C.cream0);
         this.selected = 0;
-        this.lookAt = null;
         this.hud.refreshCards();
         this.reload();
+        break;
+      case 'cleared':
+        this.drag = this.queued = null;
+        this.keyAim = false;
+        audio.crown(2);
+        this.stage.pose('cheer', 2400);
+        this.hud.shout(e.left > 1 ? `STRONGHOLD DOWN! ${e.left} MORE BEHIND IT` : 'STRONGHOLD DOWN! ONE MORE BEHIND IT', C.gold1);
+        break;
+      case 'advance':
+        this.setOff();
+        break;
+      case 'dodge':
+        audio.swoop();
+        fx.puff(e.x, e.y + 10, 1);
+        this.popup(e.x, e.y - 24, 'DODGED!', C.lord0, 2);
+        this.chatter.dodged(e.id);
+        break;
+      case 'clang':
+        audio.hit('iron', 30);
+        fx.burst(e.x, e.y, 10, [C.gold0, '#ffffff'], 200, 0, 0.3);
+        this.popup(e.x, e.y - 24, 'CLANG!', C.steel0, 1);
+        break;
+      case 'snack':
+        audio.repair();
+        fx.burst(e.x, e.y, 8, [C.slime0, C.slime1], 60, -60);
+        this.popup(e.x, e.y - 20, 'YUM!', C.slime0, 1);
+        break;
+      case 'dong':
+        audio.dong();
+        fx.ring(e.x, e.y, e.r, C.gold0);
+        fx.shake(4, 200);
+        this.popup(e.x, e.y + 20, 'DONG!', C.gold1, 2);
+        this.chatter.rang(e.ids);
+        break;
+      case 'free':
+        audio.reveal(1);
+        this.popup(e.x, e.y - 20, 'FREEDOM!', C.slime0, 2);
+        this.release(e.x, e.y);
+        break;
+      case 'song':
+        audio.lute();
+        this.popup(e.x, e.y - 22, 'LA LA LA!', C.lord0, 1);
+        break;
+      case 'honk':
+        audio.honk();
+        this.popup(e.x, e.y - 16, 'HONK!', C.cream0, 2);
+        break;
+      case 'tax':
+        audio.buy();
+        this.popup(e.x, e.y - 24, `TAXED ${e.amount} GOLD`, C.coral, 2);
+        break;
+      case 'spill':
+        audio.ignite();
+        fx.ring(e.x, e.y, e.r, C.imp0);
+        fx.burst(e.x, e.y, 30, [C.gold0, C.imp0, C.imp1], e.r * 3, 60, 0.6);
         break;
       case 'gravity':
         audio.gravity(e.factor < 1 ? 'low' : e.factor > 1 ? 'high' : 'normal');
@@ -793,46 +826,33 @@ export class Battle extends Phaser.Scene {
       { y: 160, duration: 880, ease: 'Quad.In' },
     ] });
     if (e.last) this.slowFor = boss ? 1.8 : 1.1;
-    else if (!boss) {
-      this.stage.pose('cheer', 1100);
-      this.say(pickLine(KILL_LINES), 1300);
-    }
+    else if (!boss) this.stage.pose('cheer', 1100);
+    this.chatter.evicted(e);
   }
   private onThrowDone(): void {
-    if (this.over || this.sim.shots.size > 0 || this.sim.ammo.length === 0) return;
-    if (this.killsThisThrow === 0 && this.breaksThisThrow === 0) {
-      this.stage.pose('sulk', 1300);
-      this.say(pickLine(MISS_LINES), 1500);
-    }
+    if (this.over || this.moving) return;
+    this.chatter.threw(this.killsThisThrow, this.breaksThisThrow);
   }
 
+  /** One small bird, off to tell everybody. */
+  private release(x: number, y: number): void {
+    const bird = this.add.graphics({ x, y }).setDepth(DEPTH.fx + 3);
+    let t = 0;
+    this.tweens.add({ targets: bird, x: x + 260, y: y - 420, duration: 2200, ease: 'Sine.In', onComplete: () => bird.destroy(), onUpdate: () => {
+      const up = Math.floor(t++ / 5) % 2;
+      bird.clear().fillStyle(num(C.ink)).fillRect(-6, -5, 14, 10).fillStyle(num(C.gold1)).fillRect(-5, -4, 10, 8).fillStyle(num(C.imp0)).fillRect(5, -2, 3, 2)
+        .fillStyle(num(C.ink)).fillRect(2, -2, 2, 2).fillStyle(num(C.gold0)).fillRect(-4, up ? -10 : 0, 6, 6);
+    } });
+  }
   private popup(x: number, y: number, str: string, color: string, scale: number): void {
-    const t = text(this, x, y - 8, str, scale, color).setOrigin(0.5).setDepth(DEPTH.fx + 4);
-    this.tweens.add({ targets: t, y: y - 40, duration: 900, ease: 'Cubic.Out', onComplete: () => t.destroy() });
+    const t = text(this, x, Math.max(48 - GRASS, y - 8), str, scale, color).setOrigin(0.5).setDepth(DEPTH.fx + 4);
+    this.tweens.add({ targets: t, y: t.y - 32, duration: 900, ease: 'Cubic.Out', onComplete: () => t.destroy() });
   }
-  private say(line: string, ms: number): void {
-    if (this.camX > 60) return; // the lord is out of sight
-    this.bubble?.destroy();
-    const label = text(this, 8, 6, line, 2, C.cream0);
-    const w = Math.ceil(label.width) + 16;
-    const g = this.add.graphics();
-    g.fillStyle(num(C.ink)).fillRect(0, 2, w, 28).fillRect(2, 0, w - 4, 32);
-    g.fillStyle(num(C.night1)).fillRect(2, 2, w - 4, 28);
-    g.fillStyle(num(C.ink)).fillTriangle(30, 31, 44, 31, 34, 48);
-    const b = this.add.container(8, GROUND_Y - 118, [g, label]).setDepth(DEPTH.hud);
-    this.bubble = b;
-    this.time.delayedCall(ms, () => {
-      b.destroy();
-      if (this.bubble === b) this.bubble = null;
-    });
-  }
-
   private finish(won: boolean): void {
     this.over = true;
     this.drag = this.queued = null;
     this.keyAim = false;
-    this.bubble?.destroy();
-    this.bubble = null;
+    this.chatter.clear();
     this.stage.load(null);
     this.stage.pose(won ? 'cheer' : 'sulk', 600000);
     if (won) audio.win();
@@ -846,7 +866,7 @@ export class Battle extends Phaser.Scene {
     });
   }
   get title(): string {
-    return this.setup.blueprint.name;
+    return this.sim.blueprint.name;
   }
   get place(): string {
     return REGIONS[this.setup.region].name;

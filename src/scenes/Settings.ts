@@ -15,7 +15,9 @@ export class Settings extends Phaser.Scene {
 
   create(data: { from: string }): void {
     const { settings } = save;
-    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, num(C.ink), 0.78).setInteractive();
+    // Battles use a bigger picture; keep the menu in the middle of it.
+    this.cameras.main.setScroll((VIEW_W - this.scale.width) / 2, (VIEW_H - this.scale.height) / 2);
+    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W * 1.3, VIEW_H * 1.3, num(C.ink), 0.78).setInteractive();
     const m = new Menu(this);
     box(this.add.graphics(), 190, 20, 580, 500, { edge: C.gold1 });
     centred(this, VIEW_W / 2, 36, 'SETTINGS', 4, C.gold1);

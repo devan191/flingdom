@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { C } from '../art/palette';
-import { audio } from '../audio/audio';
 import { HORIZON, VIEW_W } from '../config';
 import { route, startRun } from '../run/flow';
 import { affordable } from '../run/progress';
@@ -43,7 +42,7 @@ export class Title extends Phaser.Scene {
   }
 
   private firstTime(m: Menu): void {
-    const b = button(m, VIEW_W / 2 - 150, 270, 300, 64, { label: 'PLAY', scale: 4, tone: 'main', onPress: () => go(this, 'intro') });
+    const b = button(m, VIEW_W / 2 - 150, 270, 300, 64, { label: 'PLAY', scale: 4, tone: 'main', onPress: () => go(this, 'story', { id: 'prologue', then: 'start' }) });
     m.setFocus(b.item);
     button(m, VIEW_W / 2 - 100, 350, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
   }
@@ -103,44 +102,3 @@ export class Title extends Phaser.Scene {
     });
   }
 }
-
-/** Two quick pages of story, then straight into the first battle. */
-export class Intro extends Phaser.Scene {
-  constructor() {
-    super('intro');
-  }
-  create(): void {
-    backdrop(this, 3, 0.35);
-    const m = enter(this, 'title');
-    const pages: [string, string[]][] = [
-      ['LAST TUESDAY, WHILE YOU WERE IN THE BATH, THE HEROES TOOK YOUR CASTLE. "UNPAID RENT," THEY SAID.', ['king-idle', 'knight-idle', 'bailiff-idle']],
-      ['THEY FORGOT TWO THINGS. YOU STILL HAVE A CATAPULT. AND YOUR MONSTERS REALLY, REALLY ENJOY BEING THROWN.', ['slime-idle', 'imp-idle', 'lord-cheer', 'ghost-idle', 'golem-idle']],
-    ];
-    let page = -1;
-    let shown: Phaser.GameObjects.GameObject[] = [];
-    const done = () => {
-      save.introSeen = true;
-      startRun(this);
-    };
-    const next = () => {
-      page++;
-      if (page >= pages.length) return done();
-      shown.forEach((o) => o.destroy());
-      const [str, cast] = pages[page];
-      shown = cast.map((key, i) => {
-        const p = pic(this, VIEW_W / 2 + (i - (cast.length - 1) / 2) * 130, 180, key, 110);
-        this.tweens.add({ targets: p, y: 170, duration: 420, yoyo: true, repeat: -1, delay: i * 90 });
-        return p;
-      });
-      shown.push(centred(this, VIEW_W / 2, 270, str, 3, C.cream0, 800));
-      b.set({ label: page === pages.length - 1 ? 'FLING THEM' : 'NEXT' });
-      if (page) audio.click();
-    };
-    const b = button(m, VIEW_W / 2 - 130, 440, 260, 56, { label: 'NEXT', scale: 3, tone: 'main', onPress: () => next() });
-    button(m, 850, 480, 100, 44, { label: 'SKIP', tone: 'quiet', onPress: done });
-    m.onBack = done;
-    next();
-    m.setFocus(b.item);
-  }
-}
-

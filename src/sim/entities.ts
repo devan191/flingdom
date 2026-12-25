@@ -1,4 +1,5 @@
 import type { Body } from 'planck';
+import type { ShapeKind } from './shapes';
 import type { FoeKind, Level, Material, MonsterKind } from './defs';
 
 interface EntityBase {
@@ -6,6 +7,8 @@ interface EntityBase {
   body: Body;
   /** Transform before the latest step (metres), for smooth rendering. */
   px: number; py: number; pa: number;
+  /** Speed before the latest step, in m/s. */
+  pace: number;
   dead: boolean;
   /** Hardest knock this step, who dealt it, and the weight usually carried. */
   peak: number; by: Entity | null; load: number;
@@ -16,7 +19,9 @@ interface EntityBase {
 }
 export interface Block extends EntityBase {
   type: 'block';
-  mat: Material; w: number; h: number; shape: 'box' | 'roof' | 'ball';
+  mat: Material; w: number; h: number; shape: ShapeKind;
+  /** Furniture is a block with a costume, see art/props.ts. */
+  look?: string;
   hp: number; maxHp: number;
   flag: boolean;
 }
@@ -28,6 +33,8 @@ export interface Foe extends EntityBase {
   /** Throws until a bombardier fires, or whether an archer/mage may still react. */
   charge: number;
   phase: number;
+  /** Ears still ringing: misses the next turn. */
+  dazed: boolean;
 }
 export interface Shot extends EntityBase {
   type: 'shot';
@@ -65,11 +72,12 @@ export type SimEvent =
   | ({ t: 'quake'; r: number } & At)
   | ({ t: 'erupt'; r: number } & At)
   | ({ t: 'splinters' } & At)
+  | ({ t: 'spill'; r: number } & At)
   | ({ t: 'ignite'; id: number } & At)
   | ({ t: 'freeze'; r: number } & At)
   | ({ t: 'hurt'; id: number; amount: number; crit: boolean } & At)
   | ({ t: 'immune'; id: number } & At)
-  | ({ t: 'kill'; kind: FoeKind; vx: number; vy: number; last: boolean } & At)
+  | ({ t: 'kill'; id: number; kind: FoeKind; vx: number; vy: number; last: boolean } & At)
   | ({ t: 'poof'; kind: MonsterKind; mini: boolean } & At)
   | ({ t: 'gold'; amount: number; chain: number } & At)
   | ({ t: 'refund'; kind: MonsterKind } & At)
@@ -81,8 +89,16 @@ export type SimEvent =
   | ({ t: 'grab' } & At) | ({ t: 'fling'; speed: number } & At)
   | { t: 'heart'; delta: number } | { t: 'saved' }
   | { t: 'wave'; n: number }
+  /** A stronghold has fallen and another stands behind it; then the moment it comes into view. */
+  | { t: 'cleared'; left: number } | { t: 'advance'; stage: number }
+  | ({ t: 'dodge'; id: number } & At) | ({ t: 'clang'; id: number } & At) | ({ t: 'snack' } & At) | ({ t: 'song'; id: number } & At)
+  /** Bells daze heroes, lanterns burn, birds pay for their freedom. */
+  | ({ t: 'dong'; r: number; ids: number[] } & At) | ({ t: 'free' } & At)
+  | ({ t: 'honk'; id: number } & At) | ({ t: 'tax'; id: number; amount: number } & At)
   | { t: 'gravity'; factor: number }
   | { t: 'march' } | { t: 'phase'; kind: FoeKind }
+  /** A throw is over and the dust is down. */
+  | { t: 'settled' }
   | { t: 'won' } | { t: 'lost' };
 
 export type Outcome = 'playing' | 'won' | 'lost';

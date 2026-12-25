@@ -5,9 +5,13 @@ import { VIEW_W } from '../config';
 import { route } from '../run/flow';
 import type { MapNode } from '../run/map';
 import { checkAchievements } from '../run/progress';
-import { choices, enterNode, here, run } from '../run/state';
+import { choices, enterNode, hash, here, run } from '../run/state';
 import type { NodeKind } from '../run/types';
 import { FOES, REGIONS } from '../sim/defs';
+import { save } from '../store';
+import { BANTER } from '../story/script';
+import { feelings } from '../story/when';
+import { banter } from './Story';
 import { ensureTexture } from './textures';
 import { centred, enter, go, hideTip, hotspot, pic, RosterBar, showTip, toastAchievements, TopBar } from './ui';
 
@@ -89,6 +93,10 @@ export class MapScene extends Phaser.Scene {
     const token = at ? spot(at) : { x: 34, y: 262 };
     const lord = this.add.image(token.x, token.y + (at ? -8 : 20), 'lord-idle').setOrigin(0.5, 1).setDepth(8);
     this.tweens.add({ targets: lord, y: lord.y - 4, duration: 380, yoyo: true, repeat: -1 });
+    // Somebody always has something to say on the road, but not at every single stop.
+    const talk = BANTER.filter((b) => (b.needs ?? 0) <= feelings(save.story) && feelings(save.story) <= (b.until ?? 9));
+    const pick = hash(r.seed, 'banter', r.loop, r.region, r.path.length);
+    if (pick % 3) { const b = talk[(pick >>> 3) % talk.length]; banter(this, b.who, b.say); }
     toastAchievements(this, checkAchievements(r), false);
     m.onBack = () => go(this, 'title');
   }

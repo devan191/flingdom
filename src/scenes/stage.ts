@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
 import type { LordPose } from '../art/sprites';
-import { ARM_LENGTH, GROUND_Y, HORIZON, PIVOT, VIEW_W } from '../config';
+import { ARENA_W, ARM_LENGTH, GRASS, GROUND_Y, PIVOT } from '../config';
 import type { EngineKind, Unit } from '../sim/defs';
 import { DEPTH } from './fx';
-import { ENGINE_ANCHORS, LAYERS, ensureRegion } from './textures';
+import { BLEED, ENGINE_ANCHORS, LAYERS, ensureRegion } from './textures';
 
 export type Pose = LordPose | 'cast';
 const deg = Phaser.Math.DegToRad;
 
-/** Backdrop, evicted lord and siege engine. The camera's rest position is scroll (0, -HORIZON). */
+/** Backdrop, evicted lord and siege engine. The camera never moves from scroll (0, -GRASS). */
 export class Stage {
   readonly lord: Phaser.GameObjects.Image;
   private arm: Phaser.GameObjects.Image;
@@ -21,23 +21,29 @@ export class Stage {
   private swinging: (() => void) | null = null;
   private kick = 0;
   private poseUntil = 0;
+  private speakUntil = 0;
   private t = 0;
+  private readonly base: Phaser.GameObjects.Image;
+  private readonly land: { o: Phaser.GameObjects.Image; pace: number; x: number }[];
+  private readonly soil: Phaser.GameObjects.TileSprite;
+  /** How far the whole party has rolled, in pixels, and how hard it is bouncing. */
+  private rolled = 0;
+  private bounce = 0;
   private readonly rest: number;
   private readonly swings: boolean;
 
-  constructor(scene: Phaser.Scene, region = 0, private engine: EngineKind = 'catapult', worldWidth = VIEW_W) {
+  constructor(scene: Phaser.Scene, region = 0, private engine: EngineKind = 'catapult') {
     ensureRegion(scene, region);
     // Only the catapult swings; the others point where they shoot.
     this.swings = engine === 'catapult';
     this.rest = this.swings ? deg(212) : deg(-24);
     this.angle = this.target = this.rest;
 
-    const layer = (name: 'sky' | 'far' | 'hills', depth: number, fx: number, fy: number) =>
-      scene.add.image(-24, LAYERS[name].y - HORIZON * fy, `${name}-${region}`).setOrigin(0).setDepth(depth).setScrollFactor(fx, fy);
-    layer('sky', DEPTH.sky, 0, 0);
-    layer('far', DEPTH.far, 0.12, 0.25);
-    layer('hills', DEPTH.hills, 0.35, 0.6);
-    scene.add.tileSprite(-300, GROUND_Y - 8, worldWidth + 1200, LAYERS.ground.h, `ground-${region}`).setOrigin(0).setDepth(DEPTH.ground);
+    // Distant things pass by more slowly when the party moves on.
+    this.land = ([['sky', 0], ['far', 0.08], ['hills', 0.23]] as const).map(([name, pace]) => ({
+      o: scene.add.image(-BLEED, LAYERS[name].y - GRASS, `${name}-${region}`).setOrigin(0).setDepth(DEPTH[name]), pace, x: -BLEED,
+    }));
+    this.soil = scene.add.tileSprite(-BLEED, LAYERS.ground.y - GRASS, ARENA_W + BLEED * 2, LAYERS.ground.h, `ground-${region}`).setOrigin(0).setDepth(DEPTH.ground);
 
     this.lord = scene.add.image(48, GROUND_Y + 1, 'lord-idle').setDepth(DEPTH.props + 4);
     this.lord.setOrigin(0.5, 1 - 2 / this.lord.height);
@@ -45,7 +51,7 @@ export class Stage {
     this.arm = scene.add.image(PIVOT.x, PIVOT.y, `eng-${engine}-arm`).setOrigin(a.arm.x / a.arm.w, a.arm.y / a.arm.h).setDepth(DEPTH.world + 2);
     if (this.swings) this.arm.setFlipY(true).setOrigin(a.arm.x / a.arm.w, 1 - a.arm.y / a.arm.h);
     this.rider = scene.add.image(0, 0, 'slime-idle').setDepth(DEPTH.world + 1).setVisible(false);
-    scene.add.image(PIVOT.x, PIVOT.y, `eng-${engine}-base`).setOrigin(a.base.x / a.base.w, a.base.y / a.base.h).setDepth(DEPTH.world + 3);
+    this.base = scene.add.image(PIVOT.x, PIVOT.y, `eng-${engine}-base`).setOrigin(a.base.x / a.base.w, a.base.y / a.base.h).setDepth(DEPTH.world + 3);
   }
 
   load(unit: Unit | null): void {
@@ -70,6 +76,17 @@ export class Stage {
     this.lord.setTexture(`lord-${p}`);
     this.poseUntil = this.t + ms / 1000;
   }
+  /** Moves the lord's mouth for a moment. */
+  speak(seconds: number): void {
+    this.speakUntil = this.t + seconds;
+  }
+  /** Moves the country past by some pixels. */
+  roll(dx: number): void {
+    this.rolled += dx;
+    this.bounce = Math.min(1, dx / 8);
+    for (const l of this.land) l.o.x = Math.round(l.x - this.rolled * l.pace);
+    this.soil.tilePositionX = this.rolled;
+  }
   jolt(): void {
     this.kick = 1;
   }
@@ -92,8 +109,12 @@ export class Stage {
       const quick = this.aimed !== null;
       this.angle += (this.target - this.angle) * Math.min(1, dt * (quick ? 22 : 5));
     }
+    // Wheels on a bad road.
+    const bump = -Math.abs(Math.round(Math.sin(this.t * 22) * 4 * this.bounce));
+    this.bounce = Math.max(0, this.bounce - dt * 4);
+    this.base.setY(PIVOT.y + bump);
     const back = this.swings ? 0 : -this.kick * 12;
-    this.arm.setPosition(PIVOT.x + Math.cos(this.angle) * back, PIVOT.y + Math.sin(this.angle) * back).setRotation(this.angle);
+    this.arm.setPosition(PIVOT.x + Math.cos(this.angle) * back, PIVOT.y + bump + Math.sin(this.angle) * back).setRotation(this.angle);
 
     this.hop = Math.max(0, this.hop - dt * 3.5);
     this.rider.setVisible(this.riding !== null);
@@ -106,16 +127,17 @@ export class Stage {
         const lift = 15 + hop;
         this.rider.setPosition(
           PIVOT.x + Math.cos(this.angle) * ARM_LENGTH - Math.sin(this.angle) * lift,
-          PIVOT.y + Math.sin(this.angle) * ARM_LENGTH + Math.cos(this.angle) * lift,
+          PIVOT.y + bump + Math.sin(this.angle) * ARM_LENGTH + Math.cos(this.angle) * lift,
         );
       } else {
         const out = this.engine === 'cannon' ? 44 : 20 - this.kick * 24;
-        this.rider.setPosition(PIVOT.x + Math.cos(this.angle) * out, PIVOT.y + Math.sin(this.angle) * out - 12 - hop);
+        this.rider.setPosition(PIVOT.x + Math.cos(this.angle) * out, PIVOT.y + bump + Math.sin(this.angle) * out - 12 - hop);
       }
     }
 
-    if (this.t > this.poseUntil) this.lord.setTexture(this.t % 4 > 3.85 ? 'lord-blink' : 'lord-idle');
-    this.lord.y = GROUND_Y + 1 - (this.lord.texture.key === 'lord-cheer' ? Math.abs(Math.round(Math.sin(this.t * 11) * 7)) : 0);
+    if (this.t < this.speakUntil && this.t % 0.24 < 0.13) this.lord.setTexture('lord-talk');
+    else if (this.t > this.poseUntil || this.t < this.speakUntil) this.lord.setTexture(this.t % 4 > 3.85 ? 'lord-blink' : 'lord-idle');
+    this.lord.y = GROUND_Y + 1 - (this.lord.texture.key === 'lord-cheer' ? Math.abs(Math.round(Math.sin(this.t * 11) * 7)) : 0) + bump;
     this.lord.setScale(1, 1 + (Math.sin(this.t * 3) > 0.4 ? 0.03 : 0));
   }
 }

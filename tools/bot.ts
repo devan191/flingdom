@@ -39,7 +39,7 @@ export function play(o: BotOptions): Battle {
     for (let i = 0; i < 9 && b.held; i++) { y += 26; x += 8; b.moveHand({ x, y }); tick(); }
     b.release();
   };
-  for (let guard = 0; b.outcome === 'playing' && guard < 60 * 400; guard++) {
+  for (let guard = 0; b.outcome === 'playing' && guard < 60 * 700; guard++) {
     if (o.useHand !== false && guard % 45 === 0 && !b.held && r() < 0.5) handTurn();
     if (b.canThrow && b.foes.size) {
       const wards = [...b.blocks.values()].filter((k) => k.mat === 'ward');

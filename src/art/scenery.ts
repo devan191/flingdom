@@ -1,4 +1,4 @@
-import { HORIZON, VIEW_H, VIEW_W } from '../config';
+import { ARENA_H, ARENA_W, GRASS, HORIZON, VIEW_H, VIEW_W } from '../config';
 import { makeRng } from '../sim/rng';
 import { C } from './palette';
 import { blaze } from './fxart';
@@ -6,13 +6,15 @@ import { Px, bayer } from './px';
 
 /** Layers are drawn a little wider than the screen so they can drift and shake. */
 export const BLEED = 24;
-export const LAYER_W = VIEW_W + BLEED * 2;
-/** Size of each layer and the screen y of its top edge while the camera rests. */
+export const LAYER_W = ARENA_W + BLEED * 2;
+/** Menus are smaller than the battlefield: they show the same country, shifted by this much. */
+export const INSET = { x: (ARENA_W - VIEW_W) / 2, y: GRASS - HORIZON };
+/** Size of each layer and the screen y of its top edge in a battle. */
 export const LAYERS = {
-  sky: { w: LAYER_W, h: VIEW_H + 32, y: -16 },
-  far: { w: 1500, h: 300, y: HORIZON - 290 },
-  hills: { w: 2000, h: 150, y: HORIZON - 138 },
-  ground: { w: 512, h: 110, y: HORIZON - 8 },
+  sky: { w: LAYER_W, h: ARENA_H + 32, y: -16 },
+  far: { w: 1500, h: 300, y: GRASS - 290 },
+  hills: { w: 2000, h: 150, y: GRASS - 138 },
+  ground: { w: 512, h: 110, y: GRASS - 8 },
 };
 type Rng = () => number;
 
@@ -105,17 +107,24 @@ function castle(scale: number, wall: string, roof: string, light: string, flag: 
 function sky(region: number): Px {
   const { w, h } = LAYERS.sky;
   const p = new Px(w, h);
-  const ground = HORIZON + 16;
+  const ground = GRASS + 16;
+  // Suns and moons were placed for the smaller menu screen.
+  const sun = () => p.from(INSET.x, INSET.y);
+  const plain = () => p.from(0, 0);
   if (region === 0) {
     gradient(p, [C.night0, C.night1, C.plum, C.rose, C.coral, C.peach, C.butter], ground - 26);
-    stars(p, makeRng(42), 150, 200, C.cream0, C.coral);
+    stars(p, makeRng(42), 220, 300, C.cream0, C.coral);
+    sun();
     p.ellipse(330, 330, 58, 58, C.butter).ellipse(330, 330, 53, 53, C.cream0);
     for (const [y, n] of [[342, 1], [353, 2], [366, 3], [379, 5]]) p.rect(262, y, 136, n, C.peach);
-    streaks(p, makeRng(5), 24, 90, 300, (y) => (y < 150 ? [C.rose, C.plum] : y < 235 ? [C.coral, C.rose] : [C.butter, C.coral]));
+    p.from(0, INSET.y);
+    streaks(p, makeRng(5), 30, 20, 300, (y) => (y < 150 ? [C.rose, C.plum] : y < 235 ? [C.coral, C.rose] : [C.butter, C.coral]));
+    plain();
   } else if (region === 1) {
     gradient(p, [C.night0, C.deep0, C.deep1, C.deep2, C.aur2, C.frost2], ground - 10, 1.4);
-    stars(p, makeRng(9), 260, 300, C.frost0, C.frost3);
+    stars(p, makeRng(9), 340, 380, C.frost0, C.frost3);
     // Curtains of aurora: bright hem, fading upwards.
+    p.from(0, 60);
     const ribbons: [number, number, number, string[]][] = [[150, 34, 0, [C.aur0, C.aur1, C.aur2]], [215, 24, 2.1, [C.aur0, C.aur1, C.deep2]], [110, 20, 4, [C.lord0, C.lord1, C.lord2]]];
     for (const [base, amp, ph, col] of ribbons) for (let x = 0; x < w; x++) {
       const y0 = base + Math.sin(x / 120 + ph) * amp + Math.sin(x / 47 + ph * 2) * amp * 0.35;
@@ -125,28 +134,33 @@ function sky(region: number): Px {
         if (v * 0.95 > bayer(x, Math.round(y0 - j)) + 0.12) p.set(x, y0 - j, j < 4 ? col[0] : v > 0.55 ? col[1] : col[2]);
       }
     }
+    sun();
     p.ball(770, 100, 26, 26, [C.frost0, C.frost0, C.frost1, C.frost2]).ellipse(762, 92, 5, 5, C.frost1).ellipse(779, 108, 4, 4, C.frost1).ellipse(770, 113, 2, 2, C.frost1);
+    plain();
   } else if (region === 2) {
     gradient(p, [C.storm0, C.storm1, C.storm2, C.sand2, C.sand1, C.gold1, C.gold0], ground - 40, 1.25);
     const r = makeRng(77);
-    for (let k = 0; k < 11; k++) cloud(p, r, k * 104 - 10, 40 + r() * 26, 2.2 + r(), [C.storm2, C.storm1, C.storm1, C.storm0]);
-    for (let k = 0; k < 8; k++) cloud(p, r, r() * w, 130 + r() * 60, 0.9 + r() * 0.7, [C.sand0, C.sand1, C.sand2, C.storm2]);
+    for (let k = 0; k < 13; k++) cloud(p, r, k * 104 - 10, 40 + r() * 26, 2.2 + r(), [C.storm2, C.storm1, C.storm1, C.storm0]);
+    for (let k = 0; k < 11; k++) cloud(p, r, r() * w, 140 + r() * 130, 0.9 + r() * 0.7, [C.sand0, C.sand1, C.sand2, C.storm2]);
     // One honest fork of lightning, and rain far out at sea.
+    sun();
     let [x, y] = [742, 78];
     for (let k = 0; k < 15; k++) { const [nx, ny] = [x + (r() - 0.45) * 22, y + 9 + r() * 9]; p.line(x, y, nx, ny, '#ffffff').line(x + 1, y, nx + 1, ny, C.gold0); if (k === 5) p.line(x, y, x - 26, y + 34, C.gold0).line(x - 26, y + 34, x - 22, y + 58, C.gold0); x = nx; y = ny; }
     for (let k = 0; k < 170; k++) { const rx = 80 + r() * 210; const ry = 110 + r() * 230; p.line(rx, ry, rx - 5, ry + 12, C.sand2); }
     p.ellipse(560, 366, 40, 40, C.gold0).ellipse(560, 366, 34, 34, '#ffffff');
+    plain();
     // The sea.
     const sea = ground - 72;
     for (let yy = sea; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
-      const glint = Math.abs(xx - 560) < 26 + (yy - sea) * 1.1;
+      const glint = Math.abs(xx - 560 - INSET.x) < 26 + (yy - sea) * 1.1;
       const wave = Math.sin(xx / (5 + (yy - sea) / 6) + yy * 2.1) + Math.sin(xx / 17 + yy);
       p.data[yy * w + xx] = glint && wave > 0.15 ? C.gold0 : wave > 1.25 ? C.sand1 : (yy - sea) / 90 > bayer(xx, yy) ? C.deep1 : C.deep2;
     }
     p.rect(0, sea, w, 1, C.gold0);
   } else {
     gradient(p, [C.ink, C.night0, C.lord3, C.night1, C.plum, C.lord2], ground - 20, 1.3);
-    stars(p, makeRng(4), 320, 380, '#ffffff', C.lord0);
+    stars(p, makeRng(4), 420, 480, '#ffffff', C.lord0);
+    sun();
     p.ellipse(700, 150, 78, 78, C.lord3).ellipse(700, 150, 66, 66, C.cream1).ball(700, 150, 62, 62, ['#ffffff', C.cream0, C.cream0, C.cream1, C.cream2], 0.8);
     for (const [x, y, q] of [[676, 130, 11], [722, 168, 14], [712, 116, 6], [682, 180, 7], [740, 136, 5]]) p.ellipse(x, y, q, q * 0.85, C.cream1).ellipse(x + 1, y + 1, q - 2, q * 0.85 - 2, C.cream2);
     const r = makeRng(31);
@@ -154,7 +168,9 @@ function sky(region: number): Px {
       for (let k = 0; k < 18; k++) { const t = (k / 18) * 6.283; for (let j = 0.35; j <= 1; j += 0.09) { const drop = j * j * q * 0.22; p.rect(x + Math.cos(t) * q * j, y + Math.sin(t) * q * j + drop, j > 0.85 ? 2 : 1, j > 0.85 ? 2 : 1, j > 0.62 ? a : b); } }
       for (let k = 0; k < 14; k++) p.set(x + (r() - 0.5) * q * 2, y + (r() - 0.4) * q * 2, a);
     }
-    streaks(p, r, 12, 230, 400, () => [C.lord2, C.lord3], 1.3);
+    p.from(0, INSET.y);
+    streaks(p, r, 15, 230, 400, () => [C.lord2, C.lord3], 1.3);
+    plain();
   }
   return p;
 }

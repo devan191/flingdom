@@ -94,7 +94,7 @@ export const RELICS: RelicDef[] = [
   relic('smuggler', "SMUGGLER'S LEDGER", 'rare', '10% OF BROKEN BLOCKS TURN INTO POWDER KEGS', (m) => { m.scavenge += 0.1; }),
   relic('titan', 'TITAN GAUNTLET', 'rare', 'THE DEMON HAND COSTS HALF AND HITS TWICE AS HARD', (m) => { m.handCost *= 0.5; m.handDamage *= 2; m.handForce *= 1.6; }),
   relic('sun', 'PET SUN', 'rare', 'EXPLOSIONS DEAL 60% MORE DAMAGE AND ARE 30% BIGGER', (m) => { m.blastDamage *= 1.6; m.blastRadius *= 1.3; }),
-  relic('leech', 'GOLDEN LEECH', 'rare', 'EVERY 400 GOLD EARNED IN A BATTLE MENDS A HEART', (m) => { m.goldHeal = 400; }),
+  relic('leech', 'GOLDEN LEECH', 'rare', 'EVERY 120 GOLD EARNED IN A BATTLE MENDS A HEART', (m) => { m.goldHeal = 120; }),
   relic('hydra', 'HYDRA CONTRACT', 'rare', 'THROWS HAVE A 40% CHANCE TO COPY THEMSELVES. -10% DAMAGE', (m) => { m.echo += 0.4; m.power *= 0.9; }),
   relic('meteor', 'POCKET METEOR', 'rare', 'EVERYTHING HITS 50% HARDER AND SHAKES THE GROUND', (m) => { m.power *= 1.5; m.quake += 1; }),
   relic('contract', 'FINE PRINT', 'rare', 'SEE ONE MORE REWARD EVERY TIME', undefined, { run: { extraChoice: 1 } }),

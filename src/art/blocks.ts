@@ -1,6 +1,8 @@
 import type { Material } from '../sim/defs';
 import { makeRng } from '../sim/rng';
+import { archParts, type ShapeKind } from '../sim/shapes';
 import { C } from './palette';
+import { drawProp } from './props';
 import { Px, bayer } from './px';
 
 interface Theme {
@@ -89,16 +91,169 @@ function wood(p: Px, w: number, h: number, t: Theme, r: () => number): void {
   if (thick >= 10 && len >= 40) for (const a of [6, len - 9]) for (let b = 1; b < thick - 1; b++) { put(a, b, C.steel2); put(a + 1, b, C.steel1); put(a + 2, b, C.steel3); }
 }
 
-export type Shape = 'box' | 'roof' | 'ball';
+type Skin = (p: Px, w: number, h: number, v: number, r: () => number, region: number) => void;
+const W = '#ffffff';
+/** Every pixel on its own, given its position. */
+const each = (p: Px, w: number, h: number, f: (x: number, y: number) => string) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p.data[y * w + x] = f(x, y); };
 
-export function drawBlock(mat: Material, w: number, h: number, stage: 0 | 1 | 2, variant: number, region = 0, shape?: Shape): Px {
+/** How each building material looks, before cracks and outline. */
+const SKINS: Partial<Record<Material, Skin>> = {
+  brick: (p, w, h, v, r, region) => {
+    const [hi, mid, lo, mortar] = [[C.peach, C.wood1, C.wood2, C.cream3], [C.coral, C.rose, C.plum, C.frost2], [C.wood1, C.wood2, C.wood3, C.sand3], [C.coral, C.imp2, C.imp3, C.royal3]][region] ?? [];
+    p.rect(0, 0, w, h, mortar);
+    for (let y = 0, row = v; y < h; y += 6, row++) for (let x = row % 2 ? -6 : 0; x < w; x += 12) {
+      const t = r();
+      p.rect(x + 1, y, 11, 5, t < 0.25 ? lo : t > 0.85 ? hi : mid).rect(x + 1, y, 11, 1, t < 0.25 ? mid : hi).rect(x + 1, y + 4, 11, 1, lo);
+    }
+  },
+  marble: (p, w, h, v, r) => {
+    if (h > w * 1.4 && w >= 10) { // a proper column
+      each(p, w, h, (x) => (x % 4 === 3 ? C.cream2 : x < w * 0.3 ? W : x > w * 0.75 ? C.cream1 : C.cream0));
+      for (const [y, k] of [[0, 0], [2, 1], [h - 3, 1], [h - 5, 0]]) p.rect(0, y, w, 3, k ? C.cream1 : C.cream0).rect(0, y, w, 1, W).rect(0, y + 2, w, 1, C.cream3);
+      if (h > 60) p.rect(0, h / 2 - 2, w, 4, C.gold1).rect(0, h / 2 - 2, w, 1, C.gold0).rect(0, h / 2 + 1, w, 1, C.gold2);
+      return;
+    }
+    each(p, w, h, (x, y) => (bayer(x, y) < (y / h) * 0.4 ? C.cream1 : C.cream0));
+    for (let k = 0; k < 2 + (w * h) / 500; k++) { let [x, y] = [r() * w, r() * h]; for (let i = 0; i < 22; i++) { p.set(x, y, k % 2 ? C.cream2 : C.royal0); x += 1; y += r() < 0.6 ? (k + v) % 2 ? 1 : -1 : 0; } }
+    p.rect(0, 1, w, 1, W).rect(0, h - 2, w, 1, C.cream2);
+    if (h >= 12 && w > 40) p.rect(0, 3, w, 1, C.gold1);
+  },
+  bamboo: (p, w, h, v) => {
+    const wide = w > h;
+    const [len, thick] = wide ? [w, h] : [h, w];
+    const n = Math.max(1, Math.round(thick / 5));
+    for (let b = 0; b < thick; b++) for (let a = 0; a < len; a++) {
+      const cane = Math.min(n - 1, Math.floor((b * n) / thick));
+      const u = (b * n) / thick - cane;
+      const knot = (a + cane * 7 + v * 3) % 15;
+      const c = knot === 0 ? C.grass2 : knot === 1 ? C.slime0 : u < 0.3 ? C.sand0 : u > 0.75 ? C.grass1 : C.grass0;
+      if (wide) p.set(a, b, c); else p.set(b, a, c);
+    }
+    if (len > 30) for (const a of [5, len - 8]) for (let b = 0; b < thick; b++) for (let k = 0; k < 3; k++) if (wide) p.set(a + k, b, k === 1 ? C.wood1 : C.wood2); else p.set(b, a + k, k === 1 ? C.wood1 : C.wood2);
+  },
+  bone: (p, w, h, v) => {
+    each(p, w, h, (x, y) => (bayer(x, y) < 0.25 + (y / h) * 0.3 ? C.cream2 : C.cream1));
+    const skull = (x: number, y: number) => p.art(x, y, ['.wwwwww.', 'wwwwwwwe', 'wkkwwkke', 'wkkwwkke', 'wwwkkwwe', '.wkwkwe.', '.wkwkwe.'], { w: C.cream0, e: C.cream2, k: C.ink });
+    if (h > w * 1.5) for (let y = 0; y < h; y += 8) p.rect(0, y, w, 2, C.cream3).rect(2, y + 2, w - 4, 5, C.cream0).rect(1, y + 3, w - 2, 3, C.cream0).rect(w - 3, y + 2, 1, 5, C.cream2);
+    else if (h < 18) for (let x = 0; x < w; x += 16) p.rect(x + 2, h / 2 - 2, 13, 4, C.cream0).rect(x + 2, h / 2 + 1, 13, 1, C.cream3).rect(x + 1, h / 2 - 4, 3, 3, C.cream0).rect(x + 1, h / 2 + 1, 3, 3, C.cream0).rect(x + 13, h / 2 - 4, 3, 3, C.cream0).rect(x + 13, h / 2 + 1, 3, 3, C.cream0);
+    else for (let y = 3, row = v; y + 7 < h; y += 10, row++) for (let x = row % 2 ? 2 : 6; x + 8 < w; x += 12) skull(x, y);
+  },
+  clay: (p, w, h, v) => {
+    each(p, w, h, (x, y) => (x < 2 || y < 2 ? C.peach : bayer(x, y) < (x / w) * 0.5 ? C.wood2 : C.wood1));
+    const y0 = Math.round(h * 0.4);
+    if (h >= 12) for (let x = 0; x < w; x++) p.rect(x, y0 + Math.abs(((x + v * 3) % 8) - 4), 1, 2, C.cream0).set(x, y0 - 3, C.cream0).set(x, y0 + 8, C.cream0);
+  },
+  copper: (p, w, h, v, r) => {
+    each(p, w, h, (x, y) => (y < 2 || x < 2 ? C.wood0 : bayer(x, y) < 0.3 ? C.wood2 : C.wood1));
+    for (let k = 0; k < w / 5; k++) { const x = Math.floor(r() * w); const l = 3 + r() * h * 0.7; for (let y = 0; y < l; y++) if (bayer(x, y) > y / l - 0.1) p.set(x, y, C.aur1).set(x + 1, y, C.aur2); }
+    for (let x = 5; x < w - 2; x += 10) p.set(x, 3, C.gold0).set(x, h - 4, C.gold0);
+    if (h > 24) for (let y = 13 + v; y < h - 4; y += 14) p.rect(0, y, w, 1, C.wood3).rect(0, y + 1, w, 1, C.wood0);
+  },
+  bronze: (p, w, h) => {
+    each(p, w, h, (x, y) => { const u = h > w ? x / w : y / h; return u < 0.18 ? C.gold0 : u < 0.5 ? C.gold2 : bayer(x, y) > 0.5 ? C.gold2 : C.gold3; });
+    for (let k = 4; k < Math.max(w, h); k += 16) if (h > w) p.rect(0, k, w, 3, C.gold1).rect(0, k + 2, w, 1, C.gold3); else p.rect(k, 0, 3, h, C.gold1).rect(k + 2, 0, 1, h, C.gold3);
+  },
+  obsidian: (p, w, h, v) => each(p, w, h, (x, y) => {
+    const a = (x * 2 + y * 3 + v * 7) % 37;
+    const b = (x * 3 - y * 2 + 400) % 29;
+    return a < 1 ? C.glow : a < 4 ? C.lord2 : b < 6 ? C.lord3 : a > 24 ? C.ink : C.night0;
+  }),
+  thatch: (p, w, h, v, r) => {
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { const band = (y + ((x * 5) % 4)) % 11; p.data[y * w + x] = band === 0 ? C.sand4 : band === 1 ? C.sand3 : (x * 7 + Math.floor(y / 11) * 3 + v) % 5 < 2 ? C.sand1 : (x * 3 + y) % 9 === 0 ? C.sand0 : C.gold2; }
+    for (let k = 0; k < (w * h) / 80; k++) p.rect(r() * w, r() * h, 1, 4, C.sand0);
+  },
+  hay: (p, w, h, v, r) => {
+    p.rect(0, 0, w, h, C.gold1);
+    for (let k = 0; k < (w * h) / 14; k++) p.rect(r() * w - 2, r() * h, 3 + r() * 4, 1, [C.gold0, C.gold2, C.sand2, C.gold0][(k + v) % 4]);
+    if (w > 24) for (const x of [w * 0.25, w * 0.75]) p.rect(x, 0, 2, h, C.wood3);
+  },
+  cloth: (p, w, h, v) => {
+    const [a, b, c] = [[C.imp1, C.imp2, C.cream0], [C.blue1, C.blue2, C.gold0], [C.lord1, C.lord2, C.cream0]][v % 3];
+    each(p, w, h, (x, y) => { const s = Math.floor(x / 8) % 2; const fold = (x % 8) > 5; return y > h - 5 && Math.abs((x % 8) - 3.5) + (y - h + 5) > 4.6 ? b : s ? (fold ? b : a) : fold ? C.cream2 : c; });
+    p.rect(0, 0, w, 2, C.gold1);
+  },
+  paper: (p, w, h, v, r) => {
+    for (let y = 0; y < h; y++) p.rect(0, y, w, 1, y % 4 === 3 ? C.cream3 : y % 4 === 0 ? C.cream0 : C.cream1);
+    for (let k = 0; k < (w * h) / 130; k++) p.rect(r() * w, Math.floor((r() * h) / 4) * 4 + 1, 4, 2, [C.imp1, C.blue1, C.gold1, C.slime2][(k + v) % 4]);
+    if (h > 16) p.rect(w * 0.4, 0, 3, h, C.imp1);
+  },
+  crystal: (p, w, h, v) => {
+    const cx = (w - 1) / 2;
+    for (let y = 0; y < h; y++) {
+      const half = Math.min(1, 0.12 + (y / h) * 3) * (w / 2);
+      for (let x = Math.ceil(cx - half); x <= cx + half; x++) { const u = (x - cx) / half; p.set(x, y, u < -0.5 ? C.pink : u < 0.05 ? C.glow : u < 0.55 ? C.lord0 : bayer(x, y) > 0.5 ? C.lord1 : C.rose); }
+    }
+    p.line(cx - w * 0.2, h * 0.2, cx - w * 0.2, h * 0.7, W).set(cx + w * 0.2, h * (0.4 + v * 0.1), W);
+  },
+  jelly: (p, w, h, v, r) => {
+    const [a, b, c, d] = [[C.slime0, C.slime1, C.slime2, C.slime3], [C.pink, C.coral, C.imp1, C.imp2], [C.glow, C.lord0, C.lord1, C.lord2]][v % 3];
+    each(p, w, h, (x, y) => (y < 3 || x < 2 ? a : bayer(x, y) < (y / h) * 0.55 ? c : b));
+    for (let k = 0; k < (w * h) / 150; k++) { const [x, y] = [4 + r() * (w - 8), 5 + r() * (h - 9)]; p.rect(x, y, 2, 2, a).set(x + 1, y + 1, d); }
+    p.rect(4, 4, Math.max(2, w * 0.35), 2, W).rect(4, 7, 2, Math.max(1, h * 0.25), W);
+  },
+  pumpkin: (p, w, h, v) => {
+    each(p, w, h, (x, y) => { const u = ((x + 4) % 10) / 10; return u < 0.12 ? C.wood2 : u < 0.4 ? C.wood0 : bayer(x, y) < (y / h) * 0.5 ? C.wood1 : C.imp0; });
+    p.rect(w / 2 - 2, 0, 5, 4, C.slime3).rect(w / 2 - 1, 0, 3, 3, C.slime2);
+    if (v === 0 && w >= 24) p.art(w / 2 - 6, h / 2 - 4, ['.kk.....kk..', 'kkkk...kkkk.', '............', 'k..........k', 'kkk.kkk.kkk.', '.kkkkkkkkk..', '...kk.kk....'], { k: C.ink });
+  },
+  cheese: (p, w, h, _v, r) => {
+    each(p, w, h, (x, y) => (y < 4 ? (y < 2 ? C.imp0 : C.imp1) : bayer(x, y) < (y / h) * 0.35 ? C.gold2 : C.gold1));
+    p.rect(0, 4, w, 1, C.gold0);
+    for (let k = 0; k < (w * h) / 170; k++) { const q = 1.5 + r() * 2.5; const [x, y] = [3 + r() * (w - 6), 8 + r() * Math.max(1, h - 12)]; p.ellipse(x, y, q, q, C.gold2).ellipse(x + 0.6, y + 0.6, q - 1, q - 1, C.gold3); }
+  },
+  cake: (p, w, h, v) => {
+    each(p, w, h, (x, y) => (y % 14 > 10 ? C.imp1 : y % 14 > 8 ? C.cream0 : bayer(x, y) < 0.3 ? C.wood1 : C.wood0));
+    const icing = [C.pink, W, C.glass0][v % 3];
+    for (let x = 0; x < w; x++) p.rect(x, 0, 1, Math.min(h - 3, 4 + Math.round(Math.abs(Math.sin(x / 3.4 + v)) * 4)), icing);
+    p.rect(0, 1, w, 1, W);
+    if (w >= 30) for (let x = 6; x < w - 4; x += 12) p.rect(x, 1, 3, 3, C.imp1).set(x, 1, C.coral);
+    else if (h > 24) for (let y = 14; y < h - 6; y += 10) p.rect(w / 2 - 1, y, 3, 3, C.imp1).set(w / 2 - 1, y, C.coral);
+  },
+  coal: (p, w, h, v, r) => {
+    p.rect(0, 0, w, h, C.night0);
+    for (let k = 0; k < (w * h) / 24; k++) p.ball(r() * w, r() * h, 3 + r() * 2, 3, [C.steel2, C.steel3, C.night1, C.ink]);
+    for (let k = 0; k < 2 + v; k++) p.rect(r() * w, r() * h, 2, 1, C.imp0);
+  },
+};
+
+/** The same colour, darker or lighter. */
+function tint(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `#${[n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.min(255, Math.round(v * k)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+export type Shape = ShapeKind;
+/** Whether a pixel belongs to a block of this shape. */
+function inside(shape: ShapeKind, x: number, y: number, w: number, h: number): boolean {
+  const [u, v] = [(x + 0.5) / w, (y + 0.5) / h];
+  switch (shape) {
+    case 'roof': return Math.abs(x + 0.5 - w / 2) <= 5 + (w / 2 - 5) * v;
+    case 'dome': return Math.pow(u * 2 - 1, 2) + Math.pow(1 - v, 2) <= 1;
+    case 'wedgeL': return u + v >= 1;
+    case 'wedgeR': return u <= v;
+    case 'arch': {
+      const { leg, top } = archParts(w, h);
+      const half = w / 2 - leg;
+      const dx = Math.abs(x + 0.5 - w / 2);
+      if (dx >= half || y < top) return true;
+      const rise = Math.min(half, (h - top) * 0.6);
+      return y < top + rise && Math.pow(dx / half, 2) + Math.pow((top + rise - y) / rise, 2) > 1;
+    }
+    default: return true;
+  }
+}
+
+export function drawBlock(mat: Material, w: number, h: number, stage: 0 | 1 | 2, variant: number, region = 0, shape?: Shape, look?: string): Px {
   w = Math.max(3, Math.round(w));
   h = Math.max(3, Math.round(h));
   const p = new Px(w, h);
   const t = THEMES[region] ?? THEMES[0];
   const r = makeRng(variant * 977 + w * 31 + h);
   const roof = shape === 'roof' || (mat === 'roof' && !shape);
-  if (shape === 'ball') {
+  const skin = SKINS[mat];
+  if (look) p.blit(drawProp(look, w, h, variant), 0, 0);
+  else if (skin) skin(p, w, h, variant, r, region);
+  else if (shape === 'ball') {
     const [cx, cy, rx, ry] = [(w - 1) / 2, (h - 1) / 2, (w - 1) / 2, (h - 1) / 2];
     if (mat === 'balloon') {
       const set = region === 2 ? [[C.imp0, C.imp1, C.imp2, C.imp3], [C.cream0, C.cream0, C.cream1, C.cream3]] : [[C.blue0, C.blue1, C.blue2, C.blue3], [C.gold0, C.gold1, C.gold1, C.gold2]];
@@ -202,6 +357,22 @@ export function drawBlock(mat: Material, w: number, h: number, stage: 0 | 1 | 2,
     p.rect(0, 3, w, 2, C.steel2).rect(0, h - 5, w, 2, C.steel2).set(2, 3, C.steel0).set(2, h - 5, C.steel0);
     p.art((w >> 1) - 2, (h >> 1) - 2, ['..y..', '.yy..', 'yyyyy', '..yy.', '..y..'], { y: C.gold1 });
   }
+  if (!look && shape && (skin || shape !== 'roof') && shape !== 'box' && shape !== 'ball') {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!inside(shape, x, y, w, h)) p.data[y * w + x] = null;
+    if (shape === 'dome') { // light rolling over the curve
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!p.get(x, y)) continue;
+        const u = (x / w) * 2 - 1;
+        if (u > 0.45 && bayer(x, y) < (u - 0.35) * 0.9) p.set(x, y, tint(p.get(x, y)!, 0.72));
+      }
+      p.line(w * 0.24, h * 0.55, w * 0.36, h * 0.28, W).line(w * 0.24 + 1, h * 0.55, w * 0.36 + 1, h * 0.28, W); for (let x = 1; x < w - 1; x++) { const c = p.get(x, h - 4); if (c) p.set(x, h - 4, tint(c, 0.72)); }
+    }
+    if (shape === 'arch') { // the keystone: the same stuff, a little brighter
+      const { top } = archParts(w, h);
+      const mid = Math.floor(w / 2);
+      for (let y = 1; y < top + 4; y++) for (let x = mid - 5; x < mid + 5; x++) { const c = p.get(x, y); if (c) p.set(x, y, tint(c, x < mid + 3 && x > mid - 5 ? 1.16 : 0.66)); }
+    }
+  }
   if (stage && mat !== 'chassis') p.crack(stage, variant + w * 3 + h * 5, mat === 'glass' || mat === 'ward' ? '#ffffff' : mat === 'ice' ? C.frost4 : C.ink);
   const edge: number[] = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -223,6 +394,26 @@ export const DEBRIS_COLORS: Record<Material, string[]> = {
   balloon: [C.imp0, C.imp1, C.gold1],
   ward: [C.glow, C.lord0, C.lord1],
   chassis: [C.steel1, C.steel2, C.steel3],
+  brick: [C.wood1, C.wood2, C.wood3],
+  marble: [W, C.cream0, C.cream2],
+  bamboo: [C.grass0, C.sand0, C.grass1],
+  bone: [C.cream0, C.cream1, C.cream2],
+  clay: [C.peach, C.wood1, C.wood2],
+  copper: [C.wood0, C.aur1, C.wood2],
+  bronze: [C.gold0, C.gold2, C.gold3],
+  obsidian: [C.lord1, C.night1, C.ink],
+  thatch: [C.sand0, C.sand1, C.sand2],
+  hay: [C.gold0, C.gold1, C.gold2],
+  cloth: [C.cream0, C.imp1, C.imp2],
+  paper: [W, C.cream0, C.cream1],
+  crystal: [C.glow, C.pink, C.lord1],
+  jelly: [C.slime0, C.slime1, C.slime2],
+  pumpkin: [C.wood0, C.imp0, C.wood1],
+  cheese: [C.gold0, C.gold1, C.gold2],
+  cake: [C.pink, C.cream0, C.wood1],
+  coal: [C.steel3, C.night0, C.ink],
+  oil: [C.gold1, C.storm1, C.storm0],
+  chill: [W, C.frost1, C.frost3],
 };
 
 /** One chip of rubble. */

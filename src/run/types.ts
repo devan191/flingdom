@@ -7,6 +7,8 @@ export type NodeKind = 'battle' | 'elite' | 'boss' | 'shop' | 'event' | 'rest' |
 /** Handed to the battle scene: scene.start('battle', setup). */
 export interface BattleSetup {
   blueprint: Blueprint;
+  /** The strongholds behind it, in order. */
+  further: Blueprint[];
   region: number; // 0..3
   /** Battles fought so far, for heroes' health scaling (see difficulty). */
   difficulty: number; // 1 = first battle, grows ~0.12 per floor

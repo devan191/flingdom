@@ -1,6 +1,6 @@
 /** Development only: jump straight into any battle from the browser console. Not part of the build. */
 import type Phaser from 'phaser';
-import { makeFortress, type FortKind } from './levels/index';
+import { makeSiege, type FortKind } from './levels/index';
 import type { BattleSetup } from './run/types';
 import type { Battle } from './scenes/Battle';
 import type { MonsterKind, Unit } from './sim/defs';
@@ -44,9 +44,9 @@ export function devTools(game: Phaser.Game) {
         seen[top] = (seen[top] ?? 0) + 1;
         const b = game.scene.getScene('battle') as Battle;
         if (hearts && hasRun()) run().hearts = run().maxHearts = hearts;
-        if (top === 'battle' && !b.over) {
+        if (top === 'battle' && !b.over && !b.moving) {
           const { sim } = b;
-          if (sim.tappable && Math.random() < 0.4) sim.useAbility({ x: 700 + Math.random() * 500, y: -80 });
+          if (sim.tappable && Math.random() < 0.4) sim.useAbility({ x: 450 + Math.random() * 600, y: -80 });
           else if (sim.dread > 40 && Math.random() < 0.3) {
             const e = [...sim.foes.values(), ...sim.blocks.values()][Math.floor(Math.random() * 12)];
             const q = e?.body.getPosition();
@@ -67,6 +67,8 @@ export function devTools(game: Phaser.Game) {
       const r = run();
       return { seen, region: r.region, phase: r.phase, battles: r.stats.battles, hearts: r.hearts, gold: r.gold };
     },
+    /** dev.story('after-3') plays one scene. */
+    story: (id: string) => { const s = game.scene.getScenes(true)[0]; s.scene.start('story', { id, then: 'codex' }); },
     fresh: () => setRun(newRun({ seed: 7 })),
     run,
     scene: () => game.scene.getScene('battle'),
@@ -74,8 +76,9 @@ export function devTools(game: Phaser.Game) {
     async battle(region: number, kind: FortKind, depth: number, seed: number, monsters: string, relics: string[] = [], extra: Partial<BattleSetup> = {}) {
       const difficulty = 1 + 0.12 * (region * 8 + depth);
       const roster = monsters.split(' ').map((m): Unit => ({ kind: m.replace(/\d/, '') as MonsterKind, level: Number(m.match(/\d/)?.[0] ?? 1) as Unit['level'] }));
+      const [blueprint, ...further] = makeSiege({ region, kind, depth, difficulty, seed });
       const setup: BattleSetup = {
-        blueprint: makeFortress({ region, kind, depth, difficulty, seed }), region, difficulty, kind, roster, engine: 'catapult',
+        blueprint, further, region, difficulty, kind, roster, engine: 'catapult',
         mods: modsFrom(relics), relics, hearts: 5, maxHearts: 6, seed, tutorial: false, ...extra,
       };
       for (const s of game.scene.getScenes(true)) if (s.scene.key !== 'title') s.scene.stop();
@@ -84,7 +87,7 @@ export function devTools(game: Phaser.Game) {
       await wait(200);
       game.scene.getScene('title').scene.start('battle', setup);
       await wait(200);
-      return setup.blueprint.name;
+      return [setup.blueprint, ...setup.further].map((b) => b.name);
     },
   };
 }

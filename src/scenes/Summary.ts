@@ -31,12 +31,14 @@ export class Summary extends Phaser.Scene {
     audio.win();
     const again = r.loop > 0;
     const story = again
-      ? 'THE KING APPEALED. THE KING LOST. AGAIN. YOU HAVE STARTED KEEPING HIS CROWN BY THE DOOR.'
-      : 'THE KING LANDS IN A HAYSTACK THREE COUNTIES AWAY. YOUR CHAIR IS STILL WARM, WHICH IS DISGUSTING. BUT IT IS YOURS.';
+      ? 'ALDOUS APPEALED. ALDOUS LOST. HE STAYED FOR SUPPER ANYWAY, AND LEFT HIS CROWN BY THE DOOR.'
+      : r.mode === 'daily' ? 'THE SUMMONS IS ANSWERED. THE CHAIR IS YOURS UNTIL MIDNIGHT.'
+      : save.wins > 0 ? 'THE KETTLE IS ON. SAME TIME NEXT YEAR? CLAUSE TEN SAYS SO, AND YOU WROTE IT YOURSELF.'
+      : 'THE KETTLE IS ON. THERE ARE TWO CUPS OUT, AND A THIRD FOR WHOEVER COMES NEXT. IT STILL HURTS A LITTLE. THAT IS HOW YOU KNOW IT IS WORKING.';
     centred(this, VIEW_W / 2, 50, again ? 'EVICTED AGAIN!' : 'HOME SWEET HOME', 5, C.gold1);
-    const cast = ['slime-idle', 'imp-idle', 'lord-cheer', 'ghost-idle', 'golem-idle'];
+    const cast = ['slime-idle', 'imp-idle', 'lord-cheer', 'keep-cup', 'king-idle', 'ghost-idle', 'golem-idle'];
     cast.forEach((k, i) => {
-      const p = pic(this, VIEW_W / 2 + (i - 2) * 130, 180, k, 110);
+      const p = pic(this, VIEW_W / 2 + (i - 3) * 122, 180, k, 110);
       this.tweens.add({ targets: p, y: 164, duration: 300, yoyo: true, repeat: -1, delay: i * 70 });
     });
     centred(this, VIEW_W / 2, 262, story, 2, C.cream0, 720);

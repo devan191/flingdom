@@ -2,7 +2,7 @@
  * Bots play complete runs: map, battles, rewards, shops, events, bosses.
  * Usage: node campaign.js [first seed] [runs] [aim error in degrees]
  */
-import { makeFortress } from '../src/levels/index';
+import { makeSiege } from '../src/levels/index';
 import { chooseOption, openEvent } from '../src/run/events';
 import { applyBattle, nextStage, openPending } from '../src/run/progress';
 import { buyHeal, openShop, takeReward } from '../src/run/rewards';
@@ -32,12 +32,12 @@ function visit(r: RunState, rand: () => number, log: string[]): void {
     for (const it of shop.relics) if (!it.sold && pay(r, it.price)) { gainRelic(r, it.id); it.sold = true; }
     leaveNode(r);
   } else {
-    const setup = battleSetup(r, makeFortress);
+    const setup = battleSetup(r, makeSiege);
     const b = play({ ...setup, error });
     log.push(`${kind === 'battle' ? 'b' : kind === 'elite' ? 'E' : 'BOSS'}${r.region + 1}.${node.row} ${b.outcome === 'won' ? '' : 'LOST '}h${r.hearts}>${b.hearts} w${b.wave} t${b.throwsUsed} g${b.gold}`);
     if (b.outcome === 'playing') throw new Error(`stuck battle: ${setup.blueprint.id}`);
     applyBattle(r, { won: b.outcome === 'won', hearts: Math.max(0, b.hearts), gold: b.gold, waves: b.wave, throws: b.throwsUsed, bestChain: b.bestChain, blocks: b.broken, kills: b.kills, handFlings: b.handFlings });
-    if (!r.seenPlaces.includes(setup.blueprint.id)) r.seenPlaces.push(setup.blueprint.id);
+    for (const { id } of [setup.blueprint, ...setup.further]) if (!r.seenPlaces.includes(id)) r.seenPlaces.push(id);
   }
   for (let i = 0; r.phase === 'reward' && i < 5; i++) {
     const stage = r.pending!.stages[0];

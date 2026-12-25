@@ -1,5 +1,6 @@
 import type { Scene } from 'phaser';
 import { drawFont, drawLogo } from '../art/font';
+import { drawKeepsake } from '../art/keepsakes';
 import type { Px } from '../art/px';
 import { LAYERS, drawCamp, drawLayer, drawMapPaper, type LayerName } from '../art/scenery';
 import * as S from '../art/sprites';
@@ -7,7 +8,7 @@ import { ENGINES, FOES, MATERIALS, MONSTERS, type EngineKind, type FoeKind, type
 import { RELICS } from '../sim/relics';
 
 export { ENGINE_ANCHORS } from '../art/engines';
-export { BLEED, LAYERS, LAYER_W } from '../art/scenery';
+export { BLEED, INSET, LAYERS, LAYER_W } from '../art/scenery';
 
 const rgba = new Map<string, number>();
 function pack(hex: string): number {
@@ -34,9 +35,9 @@ export function addTexture(scene: Scene, key: string, px: Px): string {
 export const CHIPS = 5;
 export const MATERIAL_LIST = Object.keys(MATERIALS) as Material[];
 
-export function blockTexture(scene: Scene, mat: Material, w: number, h: number, stage: 0 | 1 | 2, variant: number, region = 0, shape?: S.Shape): string {
-  const key = `b${region}-${mat}-${shape ?? 'd'}-${Math.round(w)}x${Math.round(h)}-${stage}-${variant}`;
-  return scene.textures.exists(key) ? key : addTexture(scene, key, S.drawBlock(mat, w, h, stage, variant, region, shape));
+export function blockTexture(scene: Scene, mat: Material, w: number, h: number, stage: 0 | 1 | 2, variant: number, region = 0, shape?: S.Shape, look?: string): string {
+  const key = `b${region}-${look ?? mat}-${shape ?? 'd'}-${Math.round(w)}x${Math.round(h)}-${stage}-${variant}`;
+  return scene.textures.exists(key) ? key : addTexture(scene, key, S.drawBlock(mat, w, h, stage, variant, region, shape, look));
 }
 
 type Art = Record<string, () => Px>;
@@ -50,8 +51,10 @@ export function catalogue(): Art {
   }
   art['ghost-phase'] = () => S.drawMonster('ghost', 'phase');
   art['ghost3-phase'] = () => S.drawMonster('ghost', 'phase', true);
-  for (const k of Object.keys(FOES) as FoeKind[]) { art[`${k}-idle`] = () => S.drawFoe(k, false); art[`${k}-panic`] = () => S.drawFoe(k, true); }
-  for (const q of ['idle', 'blink', 'point', 'cheer', 'sulk', 'cast'] as const) art[`lord-${q}`] = () => S.drawLord(q);
+  for (const k of Object.keys(FOES) as FoeKind[]) for (const q of S.FOE_POSES) art[`${k}-${q}`] = () => S.drawFoe(k, q);
+  Object.assign(art, { 'wren-old': () => S.drawWren(true), 'wren-old-talk': () => S.drawWren(true, true), 'wren-young': () => S.drawWren(false), 'wren-young-talk': () => S.drawWren(false, true) });
+  for (const k of ['chest', 'hare', 'duck', 'egg', 'needle', 'letter', 'cup'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
+  for (const q of ['idle', 'blink', 'talk', 'point', 'cheer', 'sulk', 'cast'] as const) art[`lord-${q}`] = () => S.drawLord(q);
   for (const k of Object.keys(ENGINES) as EngineKind[]) { art[`eng-${k}-base`] = () => S.drawEngine(k, 'base'); art[`eng-${k}-arm`] = () => S.drawEngine(k, 'arm'); }
   for (const r of RELICS) art[`relic-${r.id}`] = () => S.drawRelic(r.id);
   for (const n of ['battle', 'elite', 'boss', 'shop', 'event', 'rest', 'treasure', 'done'] as const) art[`node-${n}`] = () => S.drawNode(n);

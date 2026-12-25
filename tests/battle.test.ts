@@ -82,7 +82,7 @@ describe('monsters', () => {
   it('fire spreads through timber but not stone', () => {
     const wood = plain((q) => { for (let i = 0; i < 8; i++) q.add('wood', i * 24, 0, 24, 40); });
     const b = battle({ blueprint: wood, roster: [unit('cinder')] });
-    b.throwMonster(0, -0.2, 0.75);
+    b.throwMonster(0, -0.1, 0.6);
     expect(count(run(b, 12), 'break')).toBeGreaterThan(5);
   });
   it('frozen blocks break more easily', () => {
@@ -187,6 +187,35 @@ describe('heroes fight back', () => {
   });
 });
 
+describe('the end of a throw', () => {
+  it.each(MONSTER_KINDS)('is announced once for %s, even when it hits nothing', (kind) => {
+    const b = battle({ blueprint: plain((q) => { q.add('stone', 300, 0, 60, 40); q.foe('squire', 330, 40); }), roster: [unit(kind, 3), unit('imp', 3)], engine: 'catapult' });
+    b.throwMonster(0, -1.45, 0.3);
+    const ev = run(b, 14);
+    expect(count(ev, 'settled')).toBe(1);
+  });
+});
+
+describe('things that hang', () => {
+  const hit = (look: string, mat: 'bronze' | 'glass' | 'iron') => {
+    const b = battle({ blueprint: plain((q) => { q.add(mat, 60, 0, 22, 22, { look }); q.add('hay', 90, 0, 30, 20); q.foe('priest', 150, 0); }), roster: [unit('imp', 3)], engine: 'ballista' });
+    b.throwMonster(0, -0.12, 0.8);
+    return { b, ev: run(b, 4, () => { const s = b.tappable; if (s && s.body.getPosition().x * PPM > FORT_X + 30) b.useAbility({ x: 0, y: 0 }); }) };
+  };
+  it('a struck bell dazes the heroes around it', () => {
+    const { ev } = hit('bell', 'bronze');
+    expect(count(ev, 'dong')).toBeGreaterThan(0);
+  });
+  it('a broken lantern starts a fire', () => {
+    const { ev } = hit('lantern', 'glass');
+    expect(count(ev, 'spill')).toBe(1);
+  });
+  it('a broken cage frees the bird, once', () => {
+    const { ev } = hit('cage', 'iron');
+    expect(count(ev, 'free')).toBe(1);
+  });
+});
+
 describe('waves and outcomes', () => {
   it('a failed wave costs a heart and refills the roster, until none are left', () => {
     const b = battle({ blueprint: plain(() => {}), hearts: 2 });
@@ -203,6 +232,38 @@ describe('waves and outcomes', () => {
     const ev = run(b, 5, () => { const s = b.tappable; if (s && s.body.getPosition().x * PPM > FORT_X + 40) b.useAbility({ x: 0, y: 0 }); });
     expect(count(ev, 'won')).toBe(1);
     expect(b.outcome).toBe('won');
+  });
+  it('moves on to the next stronghold when one is cleared, at no cost', () => {
+    const near = () => plain(() => {}, 'squire', 60);
+    const b = battle({ blueprint: near(), further: [near(), near()], roster: [unit('imp'), unit('slime')], hearts: 3 });
+    expect([b.stage, b.stages]).toEqual([0, 3]);
+    const old = new Set([...b.entities()].map((e) => e.id));
+    const clear = () => {
+      b.throwMonster(0, -0.1, 0.72);
+      return run(b, 6, () => { const s = b.tappable; if (s && s.body.getPosition().x * PPM > FORT_X + 40) b.useAbility({ x: 0, y: 0 }); });
+    };
+    const first = clear();
+    expect([count(first, 'cleared'), count(first, 'advance'), count(first, 'won')]).toEqual([1, 1, 0]);
+    expect([b.stage, b.outcome, b.foes.size, b.ammo.length, b.hearts, b.wave]).toEqual([1, 'playing', 1, 2, 3, 1]);
+    expect([...b.entities()].some((e) => old.has(e.id))).toBe(false);
+    clear();
+    const last = clear();
+    expect([count(last, 'cleared'), count(last, 'won')]).toEqual([0, 1]);
+    expect([b.stage, b.outcome, b.kills]).toEqual([2, 'won', 3]);
+  });
+  it('allows no throwing or grabbing while moving on', () => {
+    const near = () => plain(() => {}, 'squire', 60);
+    const b = battle({ blueprint: near(), further: [near()], roster: [unit('imp'), unit('slime')], mods: modsFrom(['candle', 'candle']) });
+    b.throwMonster(0, -0.1, 0.72);
+    for (let i = 0; i < 5 / STEP && b.advanceIn === null; i++) {
+      const s = b.tappable;
+      if (s && s.body.getPosition().x * PPM > FORT_X + 40) b.useAbility({ x: 0, y: 0 });
+      b.step();
+    }
+    expect(b.advanceIn).not.toBeNull();
+    const block = [...b.blocks.values()][0].body.getPosition();
+    expect(b.canThrow).toBe(false);
+    expect(b.grab({ x: block.x * PPM, y: block.y * PPM })).toBe(false);
   });
   it('wards protect a boss', () => {
     const b = battle({ blueprint: plain((q) => q.add('ward', 0, 0, 16, 24), 'archmage', 60), roster: [unit('imp', 3)] });

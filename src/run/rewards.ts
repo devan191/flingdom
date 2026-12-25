@@ -43,7 +43,7 @@ function mixedStage(rng: Rng, r: RunState): Reward[] {
 export function makePending(r: RunState, kind: NodeKind, result: BattleResult | null): Pending {
   const rng = rngFor(r, 'reward');
   const earned = Math.round((result?.gold ?? 0) * (r.ascension >= 7 ? 0.8 : 1));
-  const interest = result ? Math.min(250, Math.floor(r.gold * has(r, 'interest'))) : 0;
+  const interest = result ? Math.min(60, Math.floor(r.gold * has(r, 'interest'))) : 0;
   if (kind === 'treasure') return { title: 'UNATTENDED LUGGAGE', gold: 60 + Math.floor(rng() * 8) * 10, interest: 0, hearts: 0, stages: [relicStage(rng, r)] };
   if (kind === 'elite') return { title: 'ELITE EVICTED!', gold: earned, interest, hearts: 0, stages: [relicStage(rng, r), mixedStage(rng, r)] };
   if (kind === 'boss') return { title: 'LEASE RECLAIMED!', gold: earned, interest, hearts: 2, stages: [relicStage(rng, r, 'rare'), mixedStage(rng, r)] };

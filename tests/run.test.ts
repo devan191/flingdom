@@ -91,9 +91,9 @@ function campaign(seed: number, o: { winRate?: number; loops?: number; mode?: 'n
     expect(new Set(r.relics).size).toBe(r.relics.length);
   };
   const fight = () => {
-    const s = battleSetup(r, make);
+    const s = battleSetup(r, (q) => [make(q)]);
     expect(s.roster).toEqual(r.roster);
-    expect(battleSetup(r, make)).toEqual(s);
+    expect(battleSetup(r, (q) => [make(q)])).toEqual(s);
     r.seenPlaces.push(s.blueprint.id);
     return applyBattle(r, result({ won: g() < (o.winRate ?? 1), hearts: Math.max(1, r.hearts - (g() < 0.3 ? 1 : 0)), gold: 200 + Math.floor(g() * 500) }));
   };

@@ -10,7 +10,7 @@ function walker(k: Kit): void {
   const cols: [number, number, 'stone' | 'iron'][] = [
     [c - 90, 20, 'stone'], [c - 60, 16, 'iron'], [c + 44, 16, 'iron'], [c + 70, 20, 'stone'],
   ];
-  let y = k.level(base, 60, cols, c - 90, c + 90, [], { mat: 'stone', slab: 16 });
+  let y = k.level(base, 74, cols, c - 90, c + 90, [], { mat: 'stone', slab: 16 });
   k.seat('reginald', c, base);
   y = k.storey(c - 80, y, 160, 44, { bays: 2, wall: 'stone', inner: 'wood', wallW: 16, floor: 'wood', slab: 12 });
   y = k.storey(c - 66, y, 132, 40, { bays: 2, wall: 'stone', inner: 'wood', wallW: 14, floor: 'wood', over: 12, slab: 12 });
@@ -35,7 +35,7 @@ function appraisal(k: Kit): void {
   }
   // His office: tall enough for the hat.
   const office = y;
-  y = k.storey(22, y, w - 44, 62, { wall: 'ice', wallW: 20, floor: 'ice', slab: 14, over: 16 });
+  y = k.storey(22, y, w - 44, 76, { wall: 'ice', wallW: 20, floor: 'ice', slab: 14, over: 16 });
   k.seat('archmage', cx, office);
   k.add('ward', cx - 8, y, 16, 24);
   k.teeth(8, y, 34, 'ice', 12, 14, 8);
@@ -95,46 +95,40 @@ function airship(k: Kit): void {
 }
 
 function throne(k: Kit): void {
-  // Outer walls.
-  const W = 880;
+  const W = 716;
   const c = W / 2;
-  for (const [i, x] of [0, W - 80].entries()) {
-    const t = k.tower(x, 0, 80, 5 - i, { h: 46, wall: 'stone', floor: 'stone', wallW: 18, slab: 12 });
-    k.roof(x, t.top, 80, 84, true);
-  }
-  for (const x of [84, W - 84 - 116]) {
-    let y = 0;
-    for (let f = 0; f < 2; f++) y = k.storey(x, y, 116, 46, { bays: 2, wall: 'stone', inner: 'iron', floor: 'stone' });
-    k.teeth(x, y, 116, 'stone', 14, 16, 20);
-  }
-  // Inner towers, each guarding a ward.
-  for (const x of [204, W - 204 - 88]) {
-    const t = k.tower(x, 0, 88, 5, { h: 46, wall: 'stone', vary: 'iron', floor: 'stone', wallW: 18, slab: 12 });
-    const shrine = k.storey(x + 6, t.top, 76, 44, { wall: 'glass', wallW: 12, floor: 'iron' });
+  // Inner towers, each guarding a ward, with the outer wall leaning on them.
+  for (const [i, x] of [0, W - 88].entries()) {
+    const t = k.tower(x, 0, 88, 5 - i, { h: 46, wall: 'marble', vary: 'iron', floor: 'marble', wallW: 18, slab: 12 });
+    const shrine = k.storey(x + 6, t.top, 76, 44, { wall: 'glass', wallW: 12, floor: 'bronze' });
     k.add('ward', x + 36, t.top, 16, 24);
-    k.roof(x + 4, shrine, 80, 78, true);
+    k.dome(x + 4, shrine, 80, 44, 'gold', true);
+  }
+  for (const x of [94, W - 94 - 108]) {
+    let y = 0;
+    for (let f = 0; f < 2; f++) y = k.storey(x, y, 108, 46, { bays: 2, wall: 'marble', inner: 'bronze', floor: 'marble' });
+    k.teeth(x, y, 108, 'marble', 14, 16, 20);
   }
   // The keep, with your chair in it.
   const kw = 284;
   const kx = c - kw / 2;
-  const hall = 78;
   let y = k.mass(kx, 0, kw, 1, 'stone', 71, 28);
-  const wall: [number, number, 'stone' | 'iron'][] = [
-    [kx, 22, 'stone'], [kx + 26, 18, 'iron'], [c - 62, 18, 'stone'], [c + 44, 18, 'stone'], [kx + kw - 44, 18, 'iron'], [kx + kw - 22, 22, 'stone'],
-  ];
   const throneFloor = y;
-  y = k.level(y, hall, wall, kx, kx + kw, [c - 53, c + 53], { mat: 'stone', slab: 16 });
-  k.add('gold', c - 40, throneFloor, 18, 14);
-  k.add('gold', c + 24, throneFloor, 18, 14);
+  const wall: [number, number, 'stone' | 'iron'][] = [
+    [kx, 22, 'stone'], [kx + 26, 18, 'iron'], [c - 66, 18, 'stone'], [c + 48, 18, 'stone'], [kx + kw - 44, 18, 'iron'], [kx + kw - 22, 22, 'stone'],
+  ];
+  y = k.level(y, 82, wall, kx, kx + kw, [c - 57, c + 57], { mat: 'stone', slab: 16 });
+  k.add('gold', c - 47, throneFloor, 18, 14);
+  k.add('gold', c + 29, throneFloor, 18, 14);
   k.seat('king', c, throneFloor);
   for (let f = 0; f < 3; f++) {
     const inset = f * 8;
     y = k.storey(kx + inset, y, kw - inset * 2, 46, { bays: 3, wall: 'stone', inner: f % 2 ? 'glass' : 'iron', wallW: 20, innerW: 16, floor: f === 1 ? 'iron' : 'stone', slab: 12 });
   }
-  y = k.storey(c - 82, y, 164, 44, { bays: 2, wall: 'stone', inner: 'glass', wallW: 18, floor: 'stone', slab: 12, over: 10 });
+  y = k.storey(c - 82, y, 164, 44, { bays: 2, wall: 'marble', inner: 'glass', wallW: 18, floor: 'marble', slab: 12, over: 10 });
   k.add('ward', c - 8, y, 16, 24);
-  k.roof(c - 90, y, 56, 60, true);
-  k.roof(c + 34, y, 56, 60, true);
+  k.roof(c - 90, y, 56, 46, true);
+  k.roof(c + 34, y, 56, 46, true);
 }
 
 export const BOSSES: Arch[] = [
