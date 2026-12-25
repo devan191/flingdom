@@ -150,19 +150,21 @@ export class Battle extends Phaser.Scene {
       this.lastAim = { ...this.lastAim, power: 0 };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (this.panDrag !== null) {
-        this.pan(this.panDrag - p.x);
-        this.panDrag = p.x;
-        return;
-      }
-      if (!this.drag) return;
-      const dx = this.drag.x - p.x;
-      const dy = this.drag.y - p.y;
+      if (this.panDrag === null) return;
+      this.pan(this.panDrag - p.x);
+      this.panDrag = p.x;
+    });
+    // Aiming listens to the whole window, so pulling back past the edge of the picture still works.
+    const pull = (e: PointerEvent) => {
+      if (!this.drag || !e.isPrimary) return;
+      const box = this.game.canvas.getBoundingClientRect();
+      const dx = this.drag.x - ((e.clientX - box.left) * VIEW_W) / box.width;
+      const dy = this.drag.y - ((e.clientY - box.top) * VIEW_H) / box.height;
       const power = Math.min(1, Math.hypot(dx, dy) / MAX_DRAG);
       if (Math.floor(power * 16) !== Math.floor(this.lastAim.power * 16)) audio.creak(power);
       const angle = power > 0.02 ? clamp(Math.atan2(dy, Math.max(dx, 0.01)), -1.5, 0.3) : this.lastAim.angle;
       this.lastAim = { angle, power };
-    });
+    };
     const release = () => {
       this.panDrag = null;
       if (this.sim.held) this.sim.release();
@@ -170,8 +172,20 @@ export class Battle extends Phaser.Scene {
       this.drag = null;
       if (this.lastAim.power > 0.08) this.queued = { ...this.lastAim };
     };
-    this.input.on('pointerup', release);
-    this.input.on('pointerupoutside', release);
+    const cancel = () => {
+      this.drag = null;
+      release();
+    };
+    window.addEventListener('pointermove', pull);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
+    this.events.once('shutdown', () => {
+      window.removeEventListener('pointermove', pull);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
+    });
     this.input.on('wheel', (_p: unknown, _o: unknown, dx: number, dy: number) => this.pan((Math.abs(dx) > Math.abs(dy) ? dx : dy) * 0.6));
 
     const kb = this.input.keyboard;
@@ -343,8 +357,8 @@ export class Battle extends Phaser.Scene {
     } else if (incoming && !this.aim) {
       x = incoming.body.getPosition().x * PPM - VIEW_W * 0.5;
     } else if (this.aim) {
-      x = this.aim.power * Math.min(300, this.maxX);
-      this.lookAt = null;
+      // Never move the view while someone is taking aim.
+      return void cam.setScroll(Math.round(this.camX), Math.round(this.camY) - HORIZON);
     } else if (this.lookAt && (this.clock < this.lingerUntil || this.sim.ammo.length === 0 || this.nearFort())) {
       const p = this.input.activePointer;
       // Resting the pointer at the edge of the screen scrolls the view.

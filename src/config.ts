@@ -20,4 +20,4 @@ export const RELEASE = { x: PIVOT.x + 6, y: PIVOT.y - ARM_LENGTH };
 export const MIN_SPEED = 14;
 export const MAX_SPEED = 47;
 /** Drag distance (in game pixels) that gives full power. */
-export const MAX_DRAG = 150;
+export const MAX_DRAG = 120;
