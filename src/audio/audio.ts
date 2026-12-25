@@ -32,7 +32,7 @@ class Audio {
   /** Browsers only allow sound after a click, tap or key press. */
   unlock(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended' && !document.hidden) void this.ctx.resume();
+      if (this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume();
       return;
     }
     if (typeof AudioContext === 'undefined') return;
@@ -91,6 +91,19 @@ class Audio {
     });
     window.setInterval(() => this.schedule(), 40);
     if (this.wanted) this.startDeck(this.wanted, 0.4);
+  }
+
+  /** True while the browser is holding back music the player would want to hear. */
+  get waiting(): boolean {
+    return !!this.ctx && this.ctx.state !== 'running' && !save.muted && this.musicVol > 0;
+  }
+  /** Calls back once sound is allowed. Returns a way to stop listening. */
+  whenAwake(run: () => void): () => void {
+    const { ctx } = this;
+    const check = () => { if (ctx?.state === 'running') { stop(); run(); } };
+    const stop = () => ctx?.removeEventListener('statechange', check);
+    ctx?.addEventListener('statechange', check);
+    return stop;
   }
 
   // --- volume -------------------------------------------------------------

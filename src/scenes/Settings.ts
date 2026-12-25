@@ -76,7 +76,7 @@ export class Settings extends Phaser.Scene {
     if (playing) {
       button(m, 220, 392, 240, 44, { label: 'SAVE AND QUIT', onPress: () => leave(() => persist()) });
       button(m, 470, 392, 240, 44, { label: 'ABANDON RUN', tone: 'quiet', onPress: () => confirm(m, 'GIVE UP?', 'THIS RUN WILL BE LOST, ALONG WITH ITS DEEDS.', 'ABANDON', () => leave(() => setRun(null))) });
-    } else button(m, 220, 392, 490, 44, { label: 'ERASE ALL PROGRESS', tone: 'quiet', onPress: () => confirm(m, 'ERASE EVERYTHING?', 'DEEDS, UNLOCKS, RECORDS AND YOUR RUN. THIS CANNOT BE UNDONE.', 'ERASE', () => leave(() => { setRun(null); resetSave(); })) });
+    } else button(m, 220, 392, 490, 44, { label: 'ERASE ALL PROGRESS', tone: 'quiet', onPress: () => confirm(m, 'ERASE EVERYTHING?', 'DEEDS, UNLOCKS, RECORDS AND ALL RUNS. THIS CANNOT BE UNDONE.', 'ERASE', () => leave(() => { setRun(null); resetSave(); })) });
     const done = button(m, VIEW_W / 2 - 120, 452, 240, 52, { label: 'DONE', scale: 3, tone: 'main', onPress: close });
     m.setFocus(done.item);
   }

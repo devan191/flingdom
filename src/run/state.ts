@@ -71,7 +71,11 @@ export function shuffle<T>(r: Rng, list: readonly T[]): T[] {
   return a;
 }
 
-// --- the one active run ---------------------------------------------------
+// --- the active run, and the two that can wait ----------------------------
+
+/** A daily and an ordinary run are saved apart, so both can be in progress. */
+export type Slot = 'run' | 'dailyRun';
+const slotOf = (r: RunState): Slot => (r.mode === 'daily' ? 'dailyRun' : 'run');
 
 let current: RunState | null = null;
 export const hasRun = (): boolean => current !== null;
@@ -79,19 +83,37 @@ export function run(): RunState {
   if (!current) throw new Error('No run in progress');
   return current;
 }
+/** Starts playing a run, or ends the active one. The other slot is left alone. */
 export function setRun(r: RunState | null): void {
+  if (!r && current) save[slotOf(current)] = null;
   current = r;
   autosave();
 }
 /** Remembers the run so it can be continued after closing the page. */
 export function autosave(): void {
-  save.run = current;
+  if (current) save[slotOf(current)] = current;
   persist();
 }
-export function loadRun(): RunState | null {
-  current = validRun(save.run) ? save.run : null;
-  if (!current && save.run) { save.run = null; persist(); }
-  return current;
+/** The run waiting in a slot. A damaged one is thrown away. */
+export function savedRun(slot: Slot): RunState | null {
+  const r = save[slot];
+  if (validRun(r)) return r;
+  if (r) dropRun(slot);
+  return null;
+}
+export function dropRun(slot: Slot): void {
+  save[slot] = null;
+  persist();
+}
+/** Puts the active run back in its slot. */
+export function parkRun(): void {
+  autosave();
+  current = null;
+}
+/** Picks a waiting run up again. */
+export function resumeRun(slot: Slot): boolean {
+  current = savedRun(slot);
+  return current !== null;
 }
 export function validRun(r: unknown): r is RunState {
   const x = r as RunState | null;

@@ -25,6 +25,8 @@ export interface Save {
   seen: { monsters: string[]; evolved: string[]; foes: string[]; relics: string[]; places: string[] };
   totals: { kills: number; blocks: number; handFlings: number; gold: number };
   run: RunState | null;
+  /** The Daily Summons in progress, kept apart so it never costs you your run. */
+  dailyRun: RunState | null;
 }
 const KEY = 'flingdom.save.v2';
 
@@ -34,7 +36,7 @@ export function blankSave(): Save {
     introSeen: false, taught: false, deeds: 0, upgrades: {}, ascension: 0, engine: 'catapult', runs: 0, wins: 0,
     bestScore: 0, bestLoop: 0, daily: {}, achievements: [], story: [], feats: [],
     seen: { monsters: [], evolved: [], foes: [], relics: [], places: [] },
-    totals: { kills: 0, blocks: 0, handFlings: 0, gold: 0 }, run: null,
+    totals: { kills: 0, blocks: 0, handFlings: 0, gold: 0 }, run: null, dailyRun: null,
   };
 }
 
@@ -61,6 +63,11 @@ export function parseSave(json: string | null): Save {
   try {
     const s = graft(blank, JSON.parse(json ?? '{}'));
     s.version = 2;
+    // Older saves kept a daily in the one shared slot.
+    if (s.run?.mode === 'daily') {
+      s.dailyRun ??= s.run;
+      s.run = null;
+    }
     if (![1, 1.5, 2].includes(s.settings.speed)) s.settings.speed = 1;
     if (!['catapult', 'ballista', 'cannon'].includes(s.engine)) s.engine = 'catapult';
     s.settings.music = Math.min(1, Math.max(0, s.settings.music));

@@ -9,7 +9,7 @@ import { ENGINES, type EngineKind } from '../sim/defs';
 import { persist, save } from '../store';
 import { ensureTexture } from './textures';
 import { box, button, centred, confirm, deeds, enter, go, hotspot, label, tile, toastAchievements, type Button } from './ui';
-import { hasRun, setRun } from '../run/state';
+import { savedRun } from '../run/state';
 import { wrap } from '../run/wrap';
 
 const wrapTo = (s: string, w: number) => wrap(s, w, 2);
@@ -124,7 +124,7 @@ export class Camp extends Phaser.Scene {
 
     const start = () => startRun(this, { ascension: this.rent });
     const b = button(m, 726, 396, 218, 100, { label: 'SET OUT', scale: 4, tone: 'main', onPress: () => {
-      if (hasRun()) confirm(m, 'START OVER?', 'YOUR CURRENT RUN WILL BE ABANDONED.', 'START OVER', () => { setRun(null); start(); });
+      if (savedRun('run')) confirm(m, 'START OVER?', 'YOUR CURRENT RUN WILL BE ABANDONED.', 'START OVER', start);
       else start();
     } });
     show(this.chosen);

@@ -7,7 +7,7 @@ import { ACHIEVEMENTS, applyBattle, checkAchievements, endRun, nextStage, openPe
 import { buyHeal, choiceCount, describe as blurb, openShop, rerollShop, takeReward } from '../src/run/rewards';
 import { battleSetup, type FortressRequest } from '../src/run/setup';
 import {
-  ROSTER_MAX, addUnit, choices, difficulty, enterNode, gainRelic, hash, here, leaveNode, levelUp, newRun, renewLease, validRun, type RunState,
+  ROSTER_MAX, addUnit, choices, difficulty, enterNode, dropRun, gainRelic, hasRun, hash, here, leaveNode, levelUp, newRun, parkRun, renewLease, resumeRun, run, savedRun, setRun, validRun, type RunState,
 } from '../src/run/state';
 import type { BattleResult } from '../src/run/types';
 import { MONSTERS, MONSTER_KINDS } from '../src/sim/defs';
@@ -249,6 +249,68 @@ describe('progress', () => {
     const real = campaign(4, { winRate: 0.9 });
     expect(validRun(parseSave(JSON.stringify({ ...blankSave(), run: real })).run)).toBe(true);
     expect(parseSave('{"upgrades":{"sofa":"x","hearth":1}}').upgrades).toEqual({ hearth: 1 });
+  });
+});
+
+describe('two runs at once', () => {
+  beforeEach(() => setRun(null));
+  /** What a reload would find. */
+  const reload = () => { const s = parseSave(JSON.stringify(save)); parkRun(); Object.assign(save, s); };
+  const both = () => {
+    setRun(newRun({ seed: 11 }));
+    run().gold = 77;
+    parkRun();
+    setRun(newRun({ mode: 'daily', date: '2026-05-05' }));
+    run().gold = 5;
+  };
+
+  it('starting a daily leaves the ordinary run alone, even after a reload', () => {
+    both();
+    reload();
+    expect(hasRun()).toBe(false);
+    expect(resumeRun('run')).toBe(true);
+    expect([run().seed, run().gold, run().mode]).toEqual([11, 77, 'normal']);
+    parkRun();
+    expect(resumeRun('dailyRun')).toBe(true);
+    expect([run().gold, run().mode]).toEqual([5, 'daily']);
+  });
+  it('ending or abandoning one keeps the other', () => {
+    both();
+    setRun(null);
+    expect(savedRun('dailyRun')).toBeNull();
+    expect(savedRun('run')?.gold).toBe(77);
+    both();
+    parkRun();
+    dropRun('run');
+    expect(savedRun('run')).toBeNull();
+    expect(savedRun('dailyRun')?.gold).toBe(5);
+  });
+  it('keeps each kind in its own slot through a new lease', () => {
+    both();
+    renewLease(run());
+    parkRun();
+    expect(savedRun('dailyRun')?.loop).toBe(1);
+    resumeRun('run');
+    renewLease(run());
+    parkRun();
+    expect(savedRun('run')?.mode).toBe('endless');
+    expect(savedRun('dailyRun')?.mode).toBe('daily');
+  });
+  it('moves a daily out of the old shared slot', () => {
+    const { dailyRun: _, ...old } = { ...blankSave(), run: newRun({ mode: 'daily', date: '2026-05-05' }) };
+    const s = parseSave(JSON.stringify(old));
+    expect(s.run).toBeNull();
+    expect(validRun(s.dailyRun)).toBe(true);
+    const { dailyRun: __, ...plain } = { ...blankSave(), run: newRun({ seed: 3 }) };
+    expect(parseSave(JSON.stringify(plain)).run?.seed).toBe(3);
+  });
+  it('throws away a damaged run without touching the other', () => {
+    both();
+    parkRun();
+    (save as unknown as { dailyRun: unknown }).dailyRun = { v: 1, mode: 'daily' };
+    expect(resumeRun('dailyRun')).toBe(false);
+    expect(save.dailyRun).toBeNull();
+    expect(savedRun('run')?.gold).toBe(77);
   });
 });
 

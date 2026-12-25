@@ -430,10 +430,10 @@ export function pickUnit(m: Menu, title: string, note: string, ok: (u: Unit, i: 
     keep(button(m, VIEW_W / 2 - 110, y + 212, 220, 42, { label: cancel, onPress: close }));
   });
 }
-export function confirm(m: Menu, title: string, body: string, yes: string, act: () => void): void {
+export function confirm(m: Menu, title: string, body: string, yes: string, act: () => void, no?: { label: string; act: () => void }): void {
   modal(m, 520, 210, title, (x, y, close, keep) => {
     keep(centred(m.scene, VIEW_W / 2, y + 66, body, 2, C.cream1, 460)).setDepth(D.modal + m.layer * 5 + 2);
-    keep(button(m, x + 30, y + 146, 220, 44, { label: 'CANCEL', onPress: close }));
+    keep(button(m, x + 30, y + 146, 220, 44, { label: no?.label ?? 'CANCEL', onPress: () => { close(); no?.act(); } }));
     keep(button(m, x + 270, y + 146, 220, 44, { label: yes, tone: 'main', onPress: () => { close(); act(); } }));
   });
 }

@@ -18,6 +18,10 @@ import { save } from './store';
 
 audio.musicVolume = save.settings.music;
 audio.fxVolume = save.settings.fx;
+// Some browsers allow sound straight away. The rest want a press first, and any press anywhere will do:
+// a mouse counts when it goes down, a finger only when it lifts.
+audio.unlock();
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(type, () => audio.unlock(), { capture: true, passive: true });
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
