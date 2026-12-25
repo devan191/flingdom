@@ -1,10 +1,8 @@
 /** The places you walk through, as plain data. Nothing here draws anything. */
 import { drawScenery, type Floor, type Scenery } from '../art/world';
 import { makeRng } from '../sim/rng';
-import { hash, here, type RunState } from '../run/state';
-import type { NodeKind } from '../run/types';
 import type { SongName } from '../audio/song';
-import { EVICTED, FOLK, HALL, LOOKS, type Folk } from '../story/folk';
+import { HALL, LOOKS, type Folk } from '../story/folk';
 import type { SetName } from '../story/script';
 
 /** The strip of ground you can walk on: y runs from 0 at the back to 100 at the front. */
@@ -20,9 +18,6 @@ export interface Room {
   anchor: number;
   /** Where you walk in, and where you stand once the business here is done. */
   start: number;
-  goal: { kind: NodeKind; x: number; done: boolean } | null;
-  /** Roads out of here, at the right hand edge. */
-  roads: boolean;
   song: SongName;
 }
 
@@ -34,7 +29,7 @@ export function sizeOf(k: Scenery): { w: number; h: number } {
 }
 
 interface Theme { back: Scenery[]; front: Scenery[]; behind?: Scenery[]; /** Shown once, somewhere good. */ star: Scenery }
-const THEMES: Theme[][] = [
+export const THEMES: Theme[][] = [
   [
     { star: 'cottage', back: ['oak', 'cottage', 'well', 'mailbox', 'bush', 'maple'], front: ['fence', 'bush'] },
     { star: 'windmill', back: ['hay', 'scarecrow', 'fence', 'cart', 'oak', 'hay'], front: ['hay', 'fence'] },
@@ -64,7 +59,7 @@ function dress(room: Room, theme: Theme, rng: () => number, clear: [number, numb
   const pick = <T>(l: readonly T[]) => l[Math.floor(rng() * l.length)];
   const blocked = (x: number, half: number) => !!clear && x + half > clear[0] && x - half < clear[1];
   const look = (k: Scenery) => (LOOKS[k] ? pick(LOOKS[k]) : undefined);
-  const spots = room.goal || room.roads ? room.width - 260 : room.width - 80;
+  const spots = room.width - 80;
   const starAt = clear ? Math.max(260, clear[0] * 0.45) : room.width * 0.4;
   let starred = false;
   for (let x = 60, i = Math.floor(rng() * 9); x < spots;) {
@@ -82,7 +77,7 @@ function dress(room: Room, theme: Theme, rng: () => number, clear: [number, numb
   for (const k of theme.behind ?? []) for (let x = 300 + rng() * 300; x < room.width - 200; x += 620 + rng() * 300) if (!blocked(x, 110)) room.things.push({ k, x: Math.round(x), y: -8, scale: 2, behind: true, look: look(k) });
 }
 const empty = (region: number, width: number, more: Partial<Room> = {}): Room => ({
-  region, floor: region as Floor, indoors: false, width, things: [], people: [], anchor: 480, start: 140, goal: null, roads: false, song: SONGS[region], ...more,
+  region, floor: region as Floor, indoors: false, width, things: [], people: [], anchor: 480, start: 140, song: SONGS[region], ...more,
 });
 const thing = (k: Scenery, x: number, y = -8, more: Partial<Thing> = {}): Thing => ({ k, x, y, scale: 2, look: LOOKS[k]?.[0], ...more });
 
@@ -105,7 +100,7 @@ export function setRoom(set: SetName, region: number): Room {
     return room;
   }
   if (set === 'camp') return { ...empty(region, 960, { song: 'tea' }), things: [thing('tent', 760, -2), thing(region === 1 ? 'pine' : region === 2 ? 'crates' : region === 3 ? 'topiary' : 'oak', 150), thing('luggage', 640, 6)] };
-  if (set === 'arrive') return arrive(region, false);
+  if (set === 'arrive') return arrive(region);
   const room = empty(region, 1500, { anchor: 760, start: 200 });
   dress(room, THEMES[region][0], makeRng(77 + region), set === 'ruin' || set === 'boss' ? [860, 1300] : null);
   if (set === 'ruin') room.things.push(thing('rubble', 960, -4), thing('rubble', 1130, -8, { flip: true }));
@@ -113,8 +108,8 @@ export function setRoom(set: SetName, region: number): Room {
 }
 
 /** The first sight of a new country. */
-function arrive(region: number, roads: boolean): Room {
-  const room = empty(region, 1500, { roads, anchor: 480 });
+function arrive(region: number): Room {
+  const room = empty(region, 1500, { anchor: 480 });
   const own: Thing[][] = [
     [thing('oak', 110), thing('windmill', 330), thing('fence', 520, -4), thing('scarecrow', 650, -4), thing('waterfall', 860, -10), thing('booth', 1090), thing('maple', 1260), thing('bush', 420, 113, { look: undefined })],
     [thing('pine', 100), thing('snowman', 250, -2), thing('frozenfall', 460, -10), thing('pine', 640), thing('cabinet', 780), thing('cabinet', 880, -8, { look: LOOKS.cabinet![1] }), thing('igloo', 1060), thing('penguin', 1190, 2), thing('pine', 1290), thing('icicle', 300, 113, { look: undefined })],
@@ -122,51 +117,5 @@ function arrive(region: number, roads: boolean): Room {
     [thing('topiary', 90), thing('hedge', 230), thing('statue', 380), thing('fountain', 620, -4), thing('banner', 790), thing('gate', 980, -10, { look: '> Your own front gate. They have oiled the hinges. It used to squeak, and you used to know who was coming in.' }), thing('banner', 1170, -10, { look: undefined }), thing('grave', 1270, -2), thing('hedge', 420, 113, { look: undefined })],
   ];
   room.things.push(...own[region]);
-  return room;
-}
-
-/** Where people may stand and chat without being in the way. */
-function settle(room: Room, list: Folk[], rng: () => number, n: number, xs: number[]): void {
-  const pool = [...list];
-  for (let i = 0; i < n && pool.length; i++) {
-    const [f] = pool.splice(Math.floor(rng() * pool.length), 1);
-    room.people.push({ ...f, id: `folk${room.people.length}`, x: Math.round(xs[i % xs.length] + rng() * 60), y: Math.round(4 + rng() * 26), left: rng() < 0.7 });
-  }
-}
-
-/** The room for wherever a run is right now. The same stop always looks the same. */
-export function roomFor(r: RunState, feelings: number, foes: string[] = []): Room {
-  const node = here(r);
-  const fits = (f: Folk) => (f.needs ?? 0) <= feelings && feelings <= (f.until ?? 9);
-  if (!node) {
-    const room = arrive(r.region, true);
-    if (r.mode !== 'daily') settle(room, FOLK[r.region].filter(fits), makeRng(hash(r.seed, 'arrive', r.loop, r.region)), 1, [980]);
-    return room;
-  }
-  const rng = makeRng(hash(r.seed, 'room', r.loop, r.region, node.id));
-  const done = r.phase !== 'node';
-  const fort = node.kind === 'battle' || node.kind === 'elite' || node.kind === 'boss';
-  const x = fort ? 1080 : 820;
-  const room = empty(r.region, fort ? 1760 : 1440, { roads: true, goal: { kind: node.kind, x, done }, anchor: fort ? x - 300 : 480 });
-  room.start = done ? x - 170 : 140;
-  const reach = fort ? 250 : 130;
-  const theme = THEMES[r.region][Math.floor(rng() * THEMES[r.region].length)];
-  dress(room, theme, rng, [x - reach, x + reach]);
-  // Somebody to talk to on the way, now and then two.
-  const talkers = FOLK[r.region].filter(fits);
-  const first = hash(r.seed, 'folk', r.loop, r.region) % talkers.length;
-  const next = Array.from({ length: talkers.length }, (_, i) => talkers[(first + node.row + i) % talkers.length]);
-  room.people.push(...next.slice(0, rng() < 0.3 ? 2 : 1).map((f, i): Person => ({ ...f, id: `folk${i}`, x: Math.round(330 + i * 190 + rng() * 80), y: Math.round(4 + rng() * 24), left: true })));
-  if (fort && done) {
-    for (const [dx, y] of [[-130, -6], [10, -10], [150, -4]]) room.things.push(thing('rubble', x + dx, y, { flip: dx > 0 }));
-    const lines = [...EVICTED.any, ...EVICTED[r.region as 0 | 1 | 2 | 3]];
-    const from = hash(r.seed, 'evicted', r.region, node.id) % lines.length;
-    [...new Set(foes)].slice(0, 2).forEach((key, i) => {
-      room.people.push({ id: `out${i}`, key, name: 'Somebody with no roof', pitch: 260 + i * 90, text: lines[(from + i) % lines.length], x: x + 60 + i * 170, y: 18 + i * 14, left: true });
-      room.things.push(thing('luggage', x + 112 + i * 170, 12 + i * 14, { look: undefined, scale: 1 }));
-    });
-  }
-  if (node.kind === 'shop') room.things.push(thing('wagon', x + 60, -4));
-  if (node.kind === 'rest') room.things.push(thing('tent', x + 130, -6), thing('luggage', x - 100, 2, { look: undefined }));
   return room;
 }

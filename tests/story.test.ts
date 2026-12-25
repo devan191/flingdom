@@ -83,7 +83,7 @@ describe('story', () => {
     for (const m of MEMORIES) { expect(art.has(m.icon), m.icon).toBe(true); expect(readable(m.name)).toEqual([]); }
   });
   it('everybody on the road has something sensible to say', () => {
-    for (const f of FOLK.flat()) { expect(readable(f.name)).toEqual([]); expect(art.has(`${f.key}-talk`), f.key).toBe(true); check(f.name, parse(f.text), [f.key]); }
+    for (const f of FOLK.flat()) { expect(readable(f.name)).toEqual([]); expect(art.has(`${f.key}-talk`), f.key).toBe(true); check(f.name, parse(f.text), [f.key]); expect(f.again, f.name).toBeTruthy(); check(f.name, parse(f.again!), [f.key]); }
     const kinds = FOE_KINDS as readonly string[] as string[];
     [...GUARDS.flat(), ...ELITES, ...REMATCH, ...Object.values(EVICTED).flat(), ...PEDDLER, ...CAMPSITE, ...TREASURE, ...STRANGER, ...Object.values(HALL)].forEach((t) => check(t.slice(0, 40), parse(t), kinds));
     for (const list of Object.values(PARTY_TALK)) for (let n = 0; n <= 4; n++) expect(list.some((t) => t.needs <= n && n <= t.until)).toBe(true);

@@ -40,7 +40,9 @@ export function devTools(game: Phaser.Game) {
       };
       game.loop.sleep();
       while (performance.now() < until) {
-        for (let i = 0; i < 40; i++) game.step((clock += 1000 / 60), 1000 / 60);
+        // Only one frame in forty is drawn; the rest only have to happen.
+        for (let i = 0; i < 39; i++) game.headlessStep((clock += 1000 / 60), 1000 / 60);
+        game.step((clock += 1000 / 60), 1000 / 60);
         const top = game.scene.getScenes(true).map((s) => s.scene.key).filter((k) => k !== 'hud').pop()!;
         seen[top] = (seen[top] ?? 0) + 1;
         const b = game.scene.getScene('battle') as Battle;
@@ -58,8 +60,8 @@ export function devTools(game: Phaser.Game) {
         } else {
           const r = Math.random();
           if (top === 'settings' || top === 'help') press('Escape', 27);
-          else if (top === 'world' && r < 0.8) (game.scene.getScene('world') as World).march();
-          else if (r < 0.55) press('Enter', 13);
+          else if ((top === 'world' || top === 'field') && r < 0.9) (game.scene.getScene(top) as World).march();
+          else if (r < 0.55 || top === 'opening') press('Enter', 13);
           else press(...([['ArrowDown', 40], ['ArrowUp', 38], ['ArrowLeft', 37], ['ArrowRight', 39]] as [string, number][])[Math.floor(Math.random() * 4)]);
         }
         await wait(0);

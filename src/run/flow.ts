@@ -32,7 +32,7 @@ export function route(scene: Phaser.Scene): void {
   if (id) return go(scene, 'world', { scene: id });
   if (r.phase === 'won' || r.phase === 'lost') return go(scene, 'summary');
   if (r.phase === 'reward') return go(scene, 'reward');
-  go(scene, 'world', {});
+  go(scene, 'field', {});
 }
 
 /** Steps into whatever is waiting at this stop: a cart, a fire, a stranger or a suitcase. */

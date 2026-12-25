@@ -20,6 +20,8 @@ export interface Save {
   achievements: string[];
   /** Story scenes already told. */
   story: string[];
+  /** Short names of the things people on the road have said to you, so that they can think of something else. */
+  heard: string[];
   /** First-time feats that have already paid out deeds. */
   feats: string[];
   seen: { monsters: string[]; evolved: string[]; foes: string[]; relics: string[]; places: string[] };
@@ -34,7 +36,7 @@ export function blankSave(): Save {
   return {
     version: 2, muted: false, settings: { music: 0.7, fx: 0.9, shake: true, flash: true, speed: 1, chatter: 1 },
     introSeen: false, taught: false, deeds: 0, upgrades: {}, ascension: 0, engine: 'catapult', runs: 0, wins: 0,
-    bestScore: 0, bestLoop: 0, daily: {}, achievements: [], story: [], feats: [],
+    bestScore: 0, bestLoop: 0, daily: {}, achievements: [], story: [], heard: [], feats: [],
     seen: { monsters: [], evolved: [], foes: [], relics: [], places: [] },
     totals: { kills: 0, blocks: 0, handFlings: 0, gold: 0 }, run: null, dailyRun: null,
   };

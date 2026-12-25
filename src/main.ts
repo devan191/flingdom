@@ -13,6 +13,8 @@ import { Summary } from './scenes/Summary';
 import { Help } from './scenes/Help';
 import { Hud } from './scenes/Hud';
 import { Title } from './scenes/Title';
+import { Field } from './scenes/Field';
+import { Opening } from './scenes/Opening';
 import { World } from './scenes/World';
 import { save } from './store';
 
@@ -35,7 +37,7 @@ const game = new Phaser.Game({
   banner: false,
   audio: { noAudio: true }, // sound is synthesised in src/audio
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [Title, World, Battle, Hud, Reward, Shop, Event, Rest, Summary, Camp, Codex, Settings, Help],
+  scene: [Title, Opening, World, Field, Battle, Hud, Reward, Shop, Event, Rest, Summary, Camp, Codex, Settings, Help],
 });
 game.canvas?.setAttribute('aria-label', 'Unwept, the game');
 

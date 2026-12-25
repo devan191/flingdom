@@ -5,6 +5,7 @@ import { drawEmote, EMOTES } from '../art/emotes';
 import type { Px } from '../art/px';
 import { LAYERS, drawCamp, drawLayer, type LayerName } from '../art/scenery';
 import { drawBackwall } from '../art/backwall';
+import { drawVoid, paintGround, type GroundPlan } from '../art/ground';
 import { drawGloom } from '../art/gloom';
 import * as S from '../art/sprites';
 import { drawFloor, drawPeddler, drawScenery, drawWall, framesOf, stepping, type Floor, type Scenery } from '../art/world';
@@ -108,6 +109,36 @@ export function backwallTexture(scene: Scene, mat: Material, w: number, h: numbe
 export function ensureFloor(scene: Scene, floor: Floor): string {
   const key = `floor-${floor}`;
   return scene.textures.exists(key) ? key : addTexture(scene, key, drawFloor(floor));
+}
+/** A pool of light with no edge to it. */
+export function glow(scene: Scene, x: number, y: number, w: number, h: number, color: number, alpha: number): Phaser.GameObjects.Image {
+  if (!scene.textures.exists('glow-soft')) {
+    const tex = scene.textures.createCanvas('glow-soft', 128, 128)!;
+    const g = tex.context.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    tex.context.fillStyle = g;
+    tex.context.fillRect(0, 0, 128, 128);
+    tex.refresh();
+  }
+  return scene.add.image(x, y, 'glow-soft').setDisplaySize(w, h).setTint(color).setAlpha(alpha).setBlendMode('ADD');
+}
+/** The land around a whole region, painted in one go. Only one is kept, because they are big. */
+export function groundTexture(scene: Scene, plan: GroundPlan, name: string): string {
+  const key = `ground-${name}`;
+  if (scene.textures.exists(key)) return key;
+  for (const old of scene.textures.getTextureKeys()) if (old.startsWith('ground-')) scene.textures.remove(old);
+  const tex = scene.textures.createCanvas(key, plan.w, plan.h)!;
+  const img = tex.context.createImageData(plan.w, plan.h);
+  new Uint32Array(img.data.buffer).set(paintGround(plan));
+  tex.context.putImageData(img, 0, 0);
+  tex.refresh();
+  return key;
+}
+export function ensureVoid(scene: Scene, region: number): string {
+  const key = `below-${region}`;
+  return scene.textures.exists(key) ? key : addTexture(scene, key, drawVoid(region));
 }
 export function ensureWall(scene: Scene, kind: 'hall' | 'kitchen'): string {
   const key = `wall-${kind}`;

@@ -335,6 +335,10 @@ export class TopBar {
   constructor(private m: Menu, private title = '') {
     this.refresh();
   }
+  retitle(title: string): void {
+    this.title = title;
+    this.refresh();
+  }
   refresh(): void {
     this.bits.forEach((b) => b.destroy());
     this.bits = [];

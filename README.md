@@ -18,7 +18,7 @@ volunteered to be thrown.
 
 ## What is in it
 
-- **A story you walk through.** Four lands on foot with your friends behind you: people to talk to, things to look at, signposts to choose between, and scenes that play out where they happen.
+- **A story you walk through.** Four lands seen from above, with your friends behind you: roads that really fork, castles you can see before you choose them, people who never repeat themselves in one run, and scenes that play out where they happen.
 - **Buildings that come down under their own weight.** Castles, villages, monasteries, palaces and 48 stranger places, built fresh each time. Take out what holds them up and gravity does the rest.
 - **People inside with something to lose.** 15 kinds of hero, each with a name, a voice and a face. They bicker, they jeer when you miss, and they panic when you do not.
 - **Living scenery:** waterfalls, windmills, fountains, boats and whales, and balloons and biplanes that are worth hitting.

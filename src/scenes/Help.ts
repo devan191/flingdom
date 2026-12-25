@@ -129,7 +129,7 @@ const PAGES: Page[] = [
     p.say(L, 414, 'CHAINS: keep things breaking without a pause and each piece pays more.', { color: C.gold1, max: 800 });
   } },
   { title: 'THE ROAD HOME', draw: (p) => {
-    p.say(L, TOP, 'WALK with the arrow keys or WASD, or press where you want to go. Hold Shift to run. TALK and look at things with Z, or press on them. At the end of each road, signs show where the next ones lead:', { max: 820 });
+    p.say(L, TOP, 'WALK with the arrow keys or WASD, or press where you want to go. Hold Shift to run. TALK and look at things with Z, or press on them. Where the road splits, a sign on each branch shows what is at the end of it. Pick one, and the others close behind you:', { max: 820 });
     const stops: [string, string, string][] = [
       ['node-battle', 'BATTLE', 'Evict everyone, choose a reward.'], ['node-elite', 'ELITE', 'Harder. Always pays a relic.'],
       ['node-shop', 'SHOP', 'Buy monsters, relics and hearts.'], ['node-event', 'STRANGER', 'Something odd, and a choice.'],

@@ -38,6 +38,8 @@ export interface RunState {
   hearts: number; maxHearts: number; gold: number;
   roster: Unit[]; relics: string[]; engine: EngineKind;
   seenPlaces: string[]; seenEvents: string[];
+  /** Who stood where and who said what, so that nobody turns up twice. */
+  dealt: Record<string, string>;
   stats: RunStats;
   /** Counts random draws so a reroll differs but a reload doesn't. */
   nonce: number;
@@ -113,6 +115,8 @@ export function parkRun(): void {
 /** Picks a waiting run up again. */
 export function resumeRun(slot: Slot): boolean {
   current = savedRun(slot);
+  // Runs from before anybody kept count.
+  if (current) current.dealt ??= {};
   return current !== null;
 }
 export function validRun(r: unknown): r is RunState {
@@ -144,7 +148,7 @@ export function newRun(o: NewRun = {}): RunState {
     v: 1, seed, mode: o.mode ?? 'normal', date, ascension, loop: 0, region: 0, map: makeMap(hash(seed, 'map', 0, 0)), path: [],
     phase: 'map', hearts: maxHearts, maxHearts, gold: daily ? 0 : [0, 120, 240, 400][rank('sofa')],
     roster: START_ROSTER.map((kind) => ({ kind, level: 1 })), relics: [], engine: daily ? 'catapult' : o.engine ?? 'catapult',
-    seenPlaces: [], seenEvents: [],
+    seenPlaces: [], seenEvents: [], dealt: {},
     stats: { battles: 0, elites: 0, bosses: 0, floors: 0, kills: 0, blocks: 0, throws: 0, waves: 0, bestChain: 0, handFlings: 0, goldEarned: 0, heartsLost: 0, evolved: 0, merges: 0 },
     nonce: 0, pending: null, shop: null, event: null, deedsEarned: 0,
   };

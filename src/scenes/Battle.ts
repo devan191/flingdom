@@ -277,7 +277,7 @@ export class Battle extends Phaser.Scene {
     this.drawGuide();
     this.drawHand(real);
     const calm = !this.over && !this.moving && !this.aim && !this.sim.held && this.sim.shots.size === 0 && !(this.setup.tutorial && this.sim.throwsUsed < 2);
-    this.chatter.update(real, calm);
+    this.chatter.update(real, calm, !!this.drag || !!this.keyAim);
     this.fx.update(dt || real * 0.1);
     // The band leans in while something is in the air, and goes wild when everything is coming down.
     audio.intensity(this.over ? 0 : clamp(Math.max(this.sim.chain / 25, this.sim.shots.size ? 0.55 : this.aim ? 0.3 : 0.12), 0, 1));

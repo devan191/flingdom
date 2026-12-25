@@ -9,7 +9,7 @@ import { save } from '../store';
 import { MEMORIES, type SceneId } from '../story/script';
 import { backdrop, box, button, centred, enter, go, label, RARITY_COLOR, tile } from './ui';
 
-interface Entry { icon: string; known: boolean; name: string; lines: string; color: string; hint: string; scene?: SceneId }
+interface Entry { icon: string; known: boolean; name: string; lines: string; color: string; hint: string; scene?: SceneId | 'legend' }
 const TABS = ['MONSTERS', 'HEROES', 'RELICS', 'FEATS', 'MEMORIES'] as const;
 
 function entries(tab: number): Entry[] {
@@ -24,7 +24,7 @@ function entries(tab: number): Entry[] {
   });
   if (tab === 1) return FOE_KINDS.map((k) => ({ icon: `${k}-idle`, known: seen.foes.includes(k), name: FOES[k].name, lines: `${FOES[k].hint}\nHEALTH ${FOES[k].hp}   WORTH ${FOES[k].value} GOLD`, color: FOES[k].boss ? C.gold1 : C.blue0, hint: 'You have not evicted one of these yet.' }));
   if (tab === 2) return RELICS.map((x) => ({ icon: `relic-${x.id}`, known: seen.relics.includes(x.id), name: x.name, lines: x.text, color: RARITY_COLOR[x.rarity], hint: 'Still lost. Probably in a hero\'s cupboard.' }));
-  if (tab === 4) return MEMORIES.map(({ id, icon, name }) => ({ icon, known: save.story.includes(id), name, lines: 'Press to remember it again.', color: C.lord0, hint: id.startsWith('fire') ? 'Told by the fire, after a bad day.' : 'You have a feeling there was something here.', scene: id }));
+  if (tab === 4) return [{ id: 'legend' as const, icon: 'heart-on', name: 'HOW THEY TELL IT' }, ...MEMORIES].map(({ id, icon, name }) => ({ icon, known: save.story.includes(id), name, lines: 'Press to remember it again.', color: C.lord0, hint: id.startsWith('fire') ? 'Told by the fire, after a bad day.' : 'You have a feeling there was something here.', scene: id }));
   return ACHIEVEMENTS.map((a) => ({ icon: 'medal', known: save.achievements.includes(a.id), name: a.name, lines: a.text, color: C.gold1, hint: a.text }));
 }
 
@@ -54,7 +54,7 @@ export class Codex extends Phaser.Scene {
     const gap = tab === 2 ? 6 : 8;
     const left = (VIEW_W - cols * (size + gap) + gap) / 2;
     list.forEach((e, i) => {
-      const t = tile(m, left + (i % cols) * (size + gap), 124 + Math.floor(i / cols) * (size + gap), size, { icon: e.icon, dark: !e.known, edge: e.known ? e.color : C.night1, onPress: () => { audio.click(); if (e.scene && e.known) go(this, 'world', { scene: e.scene, codex: true }); else show(e); }, onFocus: () => show(e) });
+      const t = tile(m, left + (i % cols) * (size + gap), 124 + Math.floor(i / cols) * (size + gap), size, { icon: e.icon, dark: !e.known, edge: e.known ? e.color : C.night1, onPress: () => { audio.click(); if (e.scene === 'legend' && e.known) go(this, 'opening', { codex: true }); else if (e.scene && e.known) go(this, 'world', { scene: e.scene, codex: true }); else show(e); }, onFocus: () => show(e) });
       if (!e.known) t.root.setAlpha(0.7);
     });
     show(list.find((e) => e.known) ?? list[0]);

@@ -85,15 +85,22 @@ export class Title extends Phaser.Scene {
 
     parkRun();
     const hasRun = !!savedRun('run');
-    if (!save.introSeen && !hasRun && !savedRun('dailyRun')) this.firstTime(m);
+    // Until somebody has seen the story begin, that is what the big button does, whatever else they have played.
+    if (!save.story.includes('legend')) this.firstTime(m, hasRun);
     else this.menu(m, hasRun);
   }
 
-  private firstTime(m: Menu): void {
-    const b = button(m, VIEW_W / 2 - 150, 274, 300, 60, { label: 'BEGIN', scale: 3, onPress: () => go(this, 'world', { scene: 'home' }) });
+  private firstTime(m: Menu, hasRun: boolean): void {
+    const begin = () => go(this, 'opening');
+    const b = button(m, VIEW_W / 2 - 150, 264, 300, 60, { label: 'BEGIN', scale: 3, onPress: () => {
+      if (hasRun) confirm(m, 'BEGIN THE STORY?', 'It starts from the very beginning. The run that you left half finished will be abandoned.', 'BEGIN', () => { dropRun('run'); begin(); });
+      else begin();
+    } });
     m.setFocus(b.item);
-    button(m, VIEW_W / 2 - 150, 346, 300, 48, { label: 'HOW TO PLAY', onPress: () => openHelp(this) });
-    button(m, VIEW_W / 2 - 100, 404, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
+    let y = 334;
+    if (hasRun) { button(m, VIEW_W / 2 - 150, y, 300, 48, { label: 'CONTINUE OLD RUN', onPress: () => { if (resumeRun('run')) route(this); } }); y += 56; }
+    button(m, VIEW_W / 2 - 150, y, 300, 48, { label: 'HOW TO PLAY', onPress: () => openHelp(this) });
+    button(m, VIEW_W / 2 - 100, y + 58, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
   }
 
   private menu(m: Menu, hasRun: boolean): void {
