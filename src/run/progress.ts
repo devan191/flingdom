@@ -1,7 +1,7 @@
 /** What happens when battles and runs end: results, deeds, achievements. No drawing here. */
 import { save } from '../store';
 import { MONSTERS } from '../sim/defs';
-import { homeProgress, MAX_ASCENSION, UPGRADES, rank } from './meta';
+import { homeOf, homeProgress, MAX_ASCENSION, nextCost, roomsOf, type Home } from './meta';
 import { makePending } from './rewards';
 import { heal, here, leaveNode, type RunState } from './state';
 import type { BattleResult } from './types';
@@ -26,16 +26,16 @@ export const ACHIEVEMENTS: Achievement[] = [
   ach('rich', 'NOUVEAU LICHE', 'Carry 1500 gold', (r) => (r?.gold ?? 0) >= 1500),
   ach('evictor', 'MIND THE STEP', 'Defeat 300 heroes in total', () => save.totals.kills >= 300),
   ach('rubble', 'DUST', 'Break 5000 blocks in total', () => save.totals.blocks >= 5000),
-  ach('builder', 'FULLY FURNISHED', 'Rebuild your whole home', () => homeProgress() >= 1),
+  ach('builder', 'FULLY FURNISHED', 'Open up every room of a home', () => homeProgress(save) >= 1 || homeProgress(save.free) >= 1),
   ach('endless', 'ONCE MORE', 'Beat the king twice in one run', (r) => (r?.stats.bosses ?? 0) >= 8),
   ach('rent8', 'THE HARD WAY', 'Win at the highest difficulty', (r) => !!r && r.ascension >= MAX_ASCENSION && r.stats.bosses >= 4),
 ];
 
 /** Newly earned achievements, already recorded. Each is worth 2 deeds. */
-export function checkAchievements(r: RunState | null, b: BattleResult | null = null): Achievement[] {
+export function checkAchievements(r: RunState | null, b: BattleResult | null = null, home: Home = homeOf(r?.mode ?? 'story')): Achievement[] {
   const fresh = ACHIEVEMENTS.filter((a) => !save.achievements.includes(a.id) && a.test(r, b));
   for (const a of fresh) save.achievements.push(a.id);
-  save.deeds += fresh.length * 2;
+  home.deeds += fresh.length * 2;
   return fresh;
 }
 
@@ -112,7 +112,7 @@ export function endRun(r: RunState): RunEnd {
   if (evolved) feat('evolved', MONSTERS[evolved.kind].evolved, true, 3);
   feat('daily', 'DAILY CHALLENGE', r.mode === 'daily', 3);
   const total = lines.reduce((n, l) => n + l.deeds, 0);
-  save.deeds += total;
+  homeOf(r.mode).deeds += total;
   save.runs++;
   const points = score(r);
   let best = false;
@@ -136,4 +136,4 @@ export function endRun(r: RunState): RunEnd {
   return { score: points, best, won, lines, total, unlockedAscension };
 }
 
-export const affordable = (): boolean => UPGRADES.some((u) => (u.costs[rank(u.id)] ?? Infinity) <= save.deeds);
+export const affordable = (home: Home): boolean => roomsOf(home).some((u) => (nextCost(u.id, home) ?? Infinity) <= home.deeds);

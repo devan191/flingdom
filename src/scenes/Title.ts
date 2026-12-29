@@ -3,7 +3,8 @@ import { C } from '../art/palette';
 import { CAST, company } from '../story/script';
 import { audio } from '../audio/audio';
 import { VIEW_W } from '../config';
-import { route } from '../run/flow';
+import { route, startRun } from '../run/flow';
+import { homeOf } from '../run/meta';
 import { affordable } from '../run/progress';
 import { parkRun, resumeRun, savedRun } from '../run/state';
 import { save, startOver } from '../store';
@@ -98,8 +99,15 @@ export class Title extends Phaser.Scene {
   private firstTime(m: Menu): void {
     const x = VIEW_W / 2 - 150;
     m.setFocus(button(m, x, 264, 300, 60, { label: 'BEGIN', scale: 3, onPress: () => this.begin() }).item);
-    button(m, x, 334, 300, 48, { label: 'HOW TO PLAY', onPress: () => openHelp(this) });
-    button(m, VIEW_W / 2 - 100, 392, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
+    button(m, x, 332, 300, 44, { label: 'FREE PLAY', onPress: () => this.freePlay() });
+    button(m, x, 382, 300, 44, { label: 'HOW TO PLAY', onPress: () => openHelp(this) });
+    button(m, VIEW_W / 2 - 100, 432, 200, 44, { label: 'SETTINGS', tone: 'quiet', onPress: () => openSettings(this) });
+  }
+
+  /** The first time, straight onto the map. After that there is a home to go to, and perhaps a run to go on with. */
+  private freePlay(): void {
+    if (save.runs || savedRun('freeRun')) go(this, 'camp', { free: true });
+    else startRun(this);
   }
 
   private menu(m: Menu, hasRun: boolean): void {
@@ -115,8 +123,10 @@ export class Title extends Phaser.Scene {
     } });
     if (!hasRun) m.setFocus(b.item);
     y += hasRun ? 50 : 62;
+    button(m, x, y, 300, 44, { label: 'FREE PLAY', icon: 'icon-map', iconSize: 26, onPress: () => this.freePlay() });
+    y += 50;
     const home = button(m, x, y, 147, 44, { label: 'HOME', icon: 'deed', iconSize: 26, onPress: () => go(this, 'camp') });
-    if (affordable()) home.root.add(this.add.rectangle(136, 10, 10, 10, 0xffcf3f).setStrokeStyle(2, 0x1a1026));
+    if (affordable(homeOf('story'))) home.root.add(this.add.rectangle(136, 10, 10, 10, 0xffcf3f).setStrokeStyle(2, 0x1a1026));
     button(m, x + 153, y, 147, 44, { label: 'CODEX', icon: 'icon-codex', iconSize: 26, onPress: () => go(this, 'codex') });
     button(m, 756, 8, 146, 44, { label: 'HOW TO PLAY', tone: 'quiet', onPress: () => openHelp(this) });
     button(m, 908, 8, 46, 44, { icon: 'icon-gear', iconSize: 28, tone: 'quiet', onPress: () => openSettings(this) });

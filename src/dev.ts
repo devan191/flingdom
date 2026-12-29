@@ -23,7 +23,7 @@ export function devTools(game: Phaser.Game) {
       r.phase = 'node';
       r.shop = r.event = r.pending = null;
       change(r);
-      if (['battle', 'elite', 'boss'].includes(kind)) route(s); else visit(s);
+      if (r.mode !== 'story' || ['battle', 'elite', 'boss'].includes(kind)) route(s); else visit(s);
       await wait(1300);
     },
     /** Plays through the real screens, fast, pressing keys at random. Resolves with where it got to. */

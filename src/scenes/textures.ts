@@ -3,7 +3,7 @@ import { drawFont, drawLogo } from '../art/font';
 import { drawKeepsake } from '../art/keepsakes';
 import { drawEmote, EMOTES } from '../art/emotes';
 import type { Px } from '../art/px';
-import { LAYERS, drawCamp, drawLayer, type LayerName } from '../art/scenery';
+import { LAYERS, drawCamp, drawMapPaper, drawLayer, type LayerName } from '../art/scenery';
 import { drawBackwall } from '../art/backwall';
 import { drawFace, drawPortal, paintGround, type Face, type GroundPlan } from '../art/ground';
 import { drawFallen, drawLying, drawVillager, VILLAGERS } from '../art/villagers';
@@ -98,6 +98,9 @@ export function ensureGloom(scene: Scene): string {
 }
 export function ensureCamp(scene: Scene): string {
   return scene.textures.exists('camp-bg') ? 'camp-bg' : addTexture(scene, 'camp-bg', drawCamp());
+}
+export function ensurePaper(scene: Scene): string {
+  return scene.textures.exists('map-paper') ? 'map-paper' : addTexture(scene, 'map-paper', drawMapPaper());
 }
 /** Scenery for the road. Returns the texture; things that move also get an animation of the same name. */
 export function ensureScenery(scene: Scene, k: Scenery): { key: string; moves: boolean } {

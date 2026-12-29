@@ -68,7 +68,7 @@ const PAGES: Page[] = [
     });
   } },
   { title: 'YOUR FRIENDS', draw: (p) => {
-    p.say(L, TOP, 'You have FIVE THROWS. Choose who goes each time, at the bottom of the screen or with the number keys. If you run out, you lose a heart and get five more.', { max: 820 });
+    p.say(L, TOP, 'In the story you have FIVE THROWS. Choose who goes each time, at the bottom of the screen or with the number keys. If you run out, you lose a heart and get five more.', { max: 820 });
     // Only the ones who have turned up so far.
     const met = (Object.keys(MONSTERS) as MonsterKind[]).filter((k) => save.seen.monsters.includes(k)).sort((a, b) => Number(b === 'golem') - Number(a === 'golem')).slice(0, 6);
     (met.length ? met : ['golem'] as MonsterKind[]).forEach((k, i) => {
@@ -138,6 +138,22 @@ const PAGES: Page[] = [
       ['SAVING', 'It saves by itself, all the time.'],
     ];
     rows.forEach(([name, what], i) => { p.say(L, TOP + 6 + i * 56, name, { color: C.gold1 }); p.say(L + 130, TOP + 6 + i * 56, what, { color: C.cream1, max: 680 }); });
+  } },
+  { title: 'FREE PLAY', draw: (p) => {
+    p.say(L, TOP, 'No story, just castles. Four lands, four bosses and all twelve monsters. Pick your own way across the map. It is saved apart from the story, and never changes it.', { max: 820 });
+    const rows: [string, string, string][] = [
+      ['battle', 'FORTRESS', 'Win, and pick a reward.'], ['elite', 'STRONGHOLD', 'Harder. Always pays a relic.'],
+      ['shop', 'BLACK MARKET', 'Spend your gold.'], ['event', 'SOMETHING ODD', 'A choice to make.'],
+      ['rest', 'CAMPFIRE', 'Heal, or train a monster.'], ['treasure', 'LUGGAGE', 'A free relic.'],
+    ];
+    rows.forEach(([key, name, what], i) => {
+      const [x, y] = [L + 24 + (i % 2) * 420, 190 + Math.floor(i / 2) * 56];
+      p.pic(x, y + 16, `node-${key}`, 44);
+      p.say(x + 40, y, name, { color: C.gold1 });
+      p.say(x + 40, y + 20, what, { color: C.cream1, max: 356 });
+    });
+    p.say(L, 358, 'THROWS: everybody in your team goes once. If heroes are left after that, you lose a heart and the team goes again.', { max: 820 });
+    p.say(L, 412, 'TWO THE SAME merge into a stronger one. Lose every heart and the run is over, but the deeds you earned stay, to spend at home.', { color: C.gold1, max: 820 });
   } },
 ];
 

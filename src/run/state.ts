@@ -4,7 +4,7 @@ import { RELICS, RELIC_BY_ID } from '../sim/relics';
 import { makeRng } from '../sim/rng';
 import { makeMap, type MapNode } from './map';
 import { friends, LAST_LAND, storyMap } from './story';
-import { lockedMonsters, lockedRelics, rank } from './meta';
+import { homeOf, lockedMonsters, lockedRelics, rank } from './meta';
 
 export type Reward =
   | { type: 'monster'; unit: Unit }
@@ -25,7 +25,7 @@ export type Phase = 'map' | 'node' | 'reward' | 'won' | 'lost';
 export interface RunState {
   v: 1;
   seed: number;
-  /** The story, today's challenge, or a long random journey (only the checks still play those). */
+  /** The story; Free Play, which is 'normal' until the king has been beaten and 'endless' after; or today's challenge, which is not on any screen for now. */
   mode: 'story' | 'normal' | 'daily' | 'endless';
   /** UTC date of a daily run. */
   date: string;
@@ -83,11 +83,11 @@ export function shuffle<T>(r: Rng, list: readonly T[]): T[] {
   return a;
 }
 
-// --- the active run, and the two that can wait ----------------------------
+// --- the active run, and the ones that can wait ---------------------------
 
-/** A daily and an ordinary run are saved apart, so both can be in progress. */
-export type Slot = 'run' | 'dailyRun';
-const slotOf = (r: RunState): Slot => (r.mode === 'daily' ? 'dailyRun' : 'run');
+/** The story, Free Play and a daily are saved apart, so all of them can be in progress. */
+export type Slot = 'run' | 'freeRun' | 'dailyRun';
+const slotOf = (r: RunState): Slot => (r.mode === 'story' ? 'run' : r.mode === 'daily' ? 'dailyRun' : 'freeRun');
 
 let current: RunState | null = null;
 export const hasRun = (): boolean => current !== null;
@@ -151,13 +151,14 @@ export const utcDate = (now = new Date()): string => now.toISOString().slice(0, 
 export function newRun(o: NewRun = {}): RunState {
   const daily = o.mode === 'daily';
   const story = o.mode === 'story';
+  const home = homeOf(o.mode ?? 'normal');
   const date = daily ? o.date ?? utcDate() : '';
   const seed = daily ? hash('daily', date) : (o.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   const ascension = daily ? 0 : o.ascension ?? 0;
-  const maxHearts = 5 + (daily ? 0 : rank('hearth')) - (ascension >= 2 ? 1 : 0);
+  const maxHearts = 5 + (daily ? 0 : rank('hearth', home)) - (ascension >= 2 ? 1 : 0);
   const r: RunState = {
     v: 1, seed, mode: o.mode ?? 'normal', date, ascension, loop: 0, region: 0, map: story ? storyMap() : makeMap(hash(seed, 'map', 0, 0)), path: [],
-    phase: 'map', hearts: maxHearts, maxHearts, gold: daily ? 0 : [0, 120, 240, 400][rank('sofa')],
+    phase: 'map', hearts: maxHearts, maxHearts, gold: daily ? 0 : [0, 120, 240, 400][rank('sofa', home)],
     roster: (story ? friends() : START_ROSTER).map((kind) => ({ kind, level: 1 })), relics: [], engine: daily ? 'catapult' : o.engine ?? 'catapult',
     seenPlaces: [], seenEvents: [], dealt: {},
     stats: { battles: 0, elites: 0, bosses: 0, floors: 0, kills: 0, blocks: 0, throws: 0, waves: 0, bestChain: 0, handFlings: 0, goldEarned: 0, heartsLost: 0, evolved: 0, merges: 0 },
@@ -171,7 +172,7 @@ export function newRun(o: NewRun = {}): RunState {
     gainRelic(r, pick(g, RELICS.filter((x) => x.rarity === 'uncommon' && x.apply)).id);
   } else {
     if (ascension >= 8) r.roster.pop();
-    if (rank('nursery')) pick(makeRng(hash(seed, 'nursery')), r.roster).level = 2;
+    if (rank('nursery', home)) pick(makeRng(hash(seed, 'nursery')), r.roster).level = 2;
   }
   for (const u of r.roster) noteUnit(u);
   return r;
@@ -246,6 +247,10 @@ export function heal(r: RunState, n: number): number {
   if (r.hearts < before) r.stats.heartsLost += before - r.hearts;
   return r.hearts - before;
 }
+export function moreHearts(r: RunState, n: number): void {
+  r.maxHearts += n;
+  heal(r, n);
+}
 export function pay(r: RunState, gold: number): boolean {
   if (r.gold < gold) return false;
   r.gold -= gold;
@@ -311,7 +316,7 @@ export function rollRarity(rng: Rng, r: RunState, bonus = 0): Rarity {
 const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare'];
 
 export function rollRelics(rng: Rng, r: RunState, n: number, opts: { rarity?: Rarity; bonus?: number } = {}): string[] {
-  const locked = r.mode === 'daily' ? [] : lockedRelics();
+  const locked = r.mode === 'daily' ? [] : lockedRelics(homeOf(r.mode));
   const pool = RELICS.filter((x) => !r.relics.includes(x.id) && !locked.includes(x.id));
   const out: string[] = [];
   while (out.length < n) {
@@ -325,7 +330,7 @@ export function rollRelics(rng: Rng, r: RunState, n: number, opts: { rarity?: Ra
   return out;
 }
 export function rollUnits(rng: Rng, r: RunState, n: number, bonus = 0): Unit[] {
-  const locked = r.mode === 'daily' ? [] : lockedMonsters();
+  const locked = r.mode === 'daily' ? [] : lockedMonsters(homeOf(r.mode));
   const out: Unit[] = [];
   for (let guard = 0; out.length < n && guard < 200; guard++) {
     const want = rollRarity(rng, r, bonus + 0.05);
@@ -340,4 +345,4 @@ export const has = (r: RunState, key: 'discount' | 'extraChoice' | 'interest' | 
   r.relics.reduce((s, id) => s + (RELIC_BY_ID[id]?.run?.[key] ?? 0), 0);
 
 export const restHeal = (r: RunState): number =>
-  Math.max(1, 2 + has(r, 'restBonus') + (r.mode === 'daily' ? 0 : rank('kitchen')) - (r.ascension >= 5 ? 1 : 0));
+  Math.max(1, 2 + has(r, 'restBonus') + (r.mode === 'daily' ? 0 : rank('kitchen', homeOf(r.mode))) - (r.ascension >= 5 ? 1 : 0));

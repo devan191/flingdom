@@ -3,7 +3,7 @@ import { C } from '../art/palette';
 import { audio } from '../audio/audio';
 import { VIEW_W } from '../config';
 import { route, startRun } from '../run/flow';
-import { ASCENSIONS } from '../run/meta';
+import { ASCENSIONS, homeOf } from '../run/meta';
 import { checkAchievements, endRun, score, type RunEnd } from '../run/progress';
 import { goOn, moreToCome, renewLease, run, setRun, type RunState } from '../run/state';
 import { REGIONS } from '../sim/defs';
@@ -113,9 +113,9 @@ export class Summary extends Phaser.Scene {
     lines.forEach((l, i) => row(508, 158 + i * 25, l.name, `+${l.deeds}`, C.butter));
     pic(this, 524, 380, 'deed', 32);
     label(this, 550, 370, `+${end.total}`, 3, C.butter);
-    label(this, 902, 372, `YOU HAVE ${save.deeds}`, 2, C.cream1).setOrigin(1, 0);
+    label(this, 902, 372, `YOU HAVE ${homeOf(r.mode).deeds}`, 2, C.cream1).setOrigin(1, 0);
 
-    const home = button(m, 230, 430, 260, 66, { label: 'GO HOME', sub: 'SPEND DEEDS', scale: 3, tone: 'main', onPress: () => go(this, 'camp') });
+    const home = button(m, 230, 430, 260, 66, { label: 'GO HOME', sub: 'SPEND DEEDS', scale: 3, tone: 'main', onPress: () => go(this, 'camp', { free: true }) });
     button(m, 510, 430, 220, 66, { label: 'RETRY', sub: 'STRAIGHT BACK IN', scale: 3, onPress: () => startRun(this, r.mode === 'daily' ? { mode: 'daily' } : { ascension: r.ascension }) });
     m.onBack = () => go(this, 'title');
     m.setFocus(home.item);

@@ -1,7 +1,7 @@
 import type { Arch } from './index';
 import type { Kit } from './kit';
 
-/** Region 3: your own castle, redecorated, at full scale. */
+/** Region 3: the king's own castle, at full scale. */
 
 function greatHall(k: Kit): void {
   const bays = k.n(4, 6);

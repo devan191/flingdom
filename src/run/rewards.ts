@@ -1,6 +1,6 @@
 import { LEVEL_POWER, MONSTERS, type Rarity } from '../sim/defs';
 import { RELIC_BY_ID } from '../sim/relics';
-import { rank } from './meta';
+import { homeOf, rank } from './meta';
 import {
   addUnit, gainRelic, has, heal, levelUp, pay, pick, rngFor, rollRelics, rollUnits, swapUnit, canAdd,
   type Pending, type Reward, type Rng, type RunState, type ShopStock,
@@ -14,7 +14,7 @@ export const PRICES = {
   heal: 120, train: 240, remove: 80, reroll: 60,
 };
 
-export const choiceCount = (r: RunState): number => 3 + has(r, 'extraChoice') + (r.mode === 'daily' ? 0 : rank('gallery'));
+export const choiceCount = (r: RunState): number => 3 + has(r, 'extraChoice') + (r.mode === 'daily' ? 0 : rank('gallery', homeOf(r.mode)));
 
 function relicStage(rng: Rng, r: RunState, rarity?: Rarity): Reward[] {
   const ids = rollRelics(rng, r, choiceCount(r), { rarity, bonus: 0.12 });
@@ -98,7 +98,7 @@ function stock(r: RunState): Pick<ShopStock, 'relics' | 'units'> {
   const jitter = () => 0.9 + rng() * 0.2;
   const story = r.mode === 'story';
   return {
-    relics: rollRelics(rng, r, 3 + (story ? rank('gallery') : 0), { bonus: 0.06 }).map((id) => ({ id, price: priceOf(r, PRICES.relic[RELIC_BY_ID[id].rarity] * jitter()), sold: false })),
+    relics: rollRelics(rng, r, 3 + (story ? rank('gallery', homeOf(r.mode)) : 0), { bonus: 0.06 }).map((id) => ({ id, price: priceOf(r, PRICES.relic[RELIC_BY_ID[id].rarity] * jitter()), sold: false })),
     // Friends are not for sale.
     units: (story ? [] : rollUnits(rng, r, 3, 0.05)).map((unit) => ({ unit, price: priceOf(r, PRICES.unit[MONSTERS[unit.kind].rarity] * (unit.level === 2 ? 1.8 : 1) * jitter()), sold: false })),
   };

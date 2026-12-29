@@ -184,7 +184,7 @@ export class Hud extends Phaser.Scene {
     const { battle } = this;
     const { stages, boss } = battle.sim;
     this.announce(!boss && stages > 1 ? `${stages} strongholds, one behind the other. ` : '');
-    if (battle.setup.tutorial) this.time.delayedCall(2300, () => { if (this.thrown === 0) this.teach('Drag back, then let go', true); });
+    if (battle.setup.tutorial) this.time.delayedCall(2300, () => { if (this.thrown === 0) this.teach('Drag back,\nthen let go', true); });
   }
   /** Called when the next stronghold has rolled into place. */
   arrive(): void {
@@ -207,11 +207,12 @@ export class Hud extends Phaser.Scene {
   }
   private teach(line: string, gesture: boolean): void {
     this.dropCoach();
-    const label = text(this, 330, 350, line, 3, C.gold0).setOrigin(0.5);
+    // Well to the left, where nobody's speech bubble can cover it.
+    const label = text(this, 190, 330, line, 3, C.gold0).setOrigin(0.5);
     const g = this.add.graphics();
     this.coach = this.add.container(0, 0, [g, label]);
     if (!gesture) {
-      label.setX(CX);
+      label.setPosition(CX, 350);
       this.tweens.add({ targets: label, y: 342, duration: 500, yoyo: true, repeat: -1 });
       return;
     }

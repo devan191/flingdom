@@ -7,6 +7,7 @@ import { markSeen, persist, save } from '../store';
 import { applyBattle, checkAchievements, openPending } from './progress';
 import { battleSetup } from './setup';
 import { lost, opened, won, type News } from './story';
+import { homeOf } from './meta';
 import { autosave, heal, here, leaveNode, newRun, run, setRun, type NewRun, type RunState } from './state';
 import type { BattleResult } from './types';
 
@@ -19,13 +20,14 @@ export function seedFromUrl(): number | undefined {
 }
 
 export function startRun(scene: Phaser.Scene, o: NewRun = {}): void {
-  setRun(newRun({ seed: seedFromUrl(), engine: save.engine, ...o }));
+  setRun(newRun({ seed: seedFromUrl(), engine: homeOf(o.mode ?? 'normal').engine, ...o }));
   route(scene);
 }
 
 /** Goes wherever the run says we are. Used after every step and by CONTINUE. */
 export function route(scene: Phaser.Scene): void {
   const r = run();
+  if (r.mode !== 'story') return march(scene, r);
   const spot = `${r.loop}/${r.region}/${r.path.length}/${r.phase}`;
   const id = r.told === spot ? null : pendingScene(r, save.story);
   if (id) r.told = spot;
@@ -33,19 +35,28 @@ export function route(scene: Phaser.Scene): void {
   autosave();
   if (id) return go(scene, 'world', { scene: id });
   if (r.phase === 'won' || r.phase === 'lost') return go(scene, 'summary');
-  if (r.phase === 'reward') return go(scene, 'reward');
   go(scene, 'field', {});
 }
 
-/** Steps into whatever is waiting at this stop: a cart, a fire, a stranger or a suitcase. */
+/** Free Play has no road to walk: whatever has been picked on the map happens straight away. */
+function march(scene: Phaser.Scene, r: RunState): void {
+  const kind = here(r)?.kind;
+  if (r.phase === 'node' && kind === 'treasure') openPending(r, null);
+  autosave();
+  if (r.phase === 'won' || r.phase === 'lost') return go(scene, 'summary');
+  if (r.phase === 'reward') return go(scene, 'reward');
+  if (r.phase === 'map' || !kind) return go(scene, 'map');
+  if (kind === 'shop' || kind === 'event' || kind === 'rest') return go(scene, kind);
+  fight(scene);
+}
+
+/** Steps into whatever is waiting at this stop of the story: a cart, a fire or a suitcase. */
 export function visit(scene: Phaser.Scene): void {
   const r = run();
   const kind = here(r)!.kind;
-  const story = r.mode === 'story';
-  if (story && kind === 'treasure') { news(scene, opened(r)); return route(scene); }
-  if (story && kind === 'rest') { heal(r, r.maxHearts); leaveNode(r); return route(scene); }
-  if (kind === 'treasure') { openPending(r, null); autosave(); return go(scene, 'reward'); }
-  if (kind === 'shop' || kind === 'event' || kind === 'rest') return go(scene, kind);
+  if (kind === 'treasure') { news(scene, opened(r)); return route(scene); }
+  if (kind === 'rest') { heal(r, r.maxHearts); leaveNode(r); return route(scene); }
+  if (kind === 'shop') return go(scene, 'shop');
   fight(scene);
 }
 
@@ -68,7 +79,7 @@ const news = (scene: Phaser.Scene, list: News[]) => list.forEach((n) => tell(sce
 export function finishBattle(scene: Phaser.Scene, result: BattleResult): void {
   const r = run();
   if (r.phase !== 'node') return route(scene);
-  save.taught = true;
+  if (r.mode === 'story') save.taught = true; else save.free.taught = true;
   if (r.mode === 'story' && !result.won) {
     lost(r);
     return route(scene);

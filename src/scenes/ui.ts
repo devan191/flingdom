@@ -5,10 +5,10 @@ import { HORIZON, VIEW_H, VIEW_W } from '../config';
 import { MONSTERS, type Rarity, type Unit } from '../sim/defs';
 import { RELIC_BY_ID } from '../sim/relics';
 import type { Achievement } from '../run/progress';
+import type { Home } from '../run/meta';
 import { describe, unitIcon, unitName, type Blurb } from '../run/rewards';
 import { run, ROSTER_MAX } from '../run/state';
 import { wrap } from '../run/wrap';
-import { save } from '../store';
 import { text } from './fx';
 import { BLEED, ensureRegion, INSET, LAYERS } from './textures';
 
@@ -536,8 +536,8 @@ export function flushToasts(s: Phaser.Scene): void {
 }
 
 /** Shown on the first line of menus that spend deeds. */
-export function deeds(s: Phaser.Scene, x: number, y: number): { root: Phaser.GameObjects.Container; refresh: () => void } {
-  const t = text(s, 18, -8, String(save.deeds), 2, C.butter);
+export function deeds(s: Phaser.Scene, x: number, y: number, home: Home): { root: Phaser.GameObjects.Container; refresh: () => void } {
+  const t = text(s, 18, -8, String(home.deeds), 2, C.butter);
   const root = s.add.container(x, y, [pic(s, 0, 0, 'deed', 28), t]).setDepth(D.bar + 1);
-  return { root, refresh: () => t.setText(String(save.deeds)) };
+  return { root, refresh: () => t.setText(String(home.deeds)) };
 }

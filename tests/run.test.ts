@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { drawFont } from '../src/art/font';
 import { EVENTS, chooseOption, openEvent } from '../src/run/events';
 import { ELITE_FROM, REST_ROW, ROWS, TREASURE_ROW, makeMap, type MapNode } from '../src/run/map';
-import { ASCENSIONS, UPGRADES, buyUpgrade, rank } from '../src/run/meta';
+import { ASCENSIONS, UPGRADES, buyUpgrade, homeOf, lockedMonsters, rank, roomsOf } from '../src/run/meta';
 import { ACHIEVEMENTS, applyBattle, checkAchievements, endRun, nextStage, openPending } from '../src/run/progress';
 import { buyHeal, choiceCount, describe as blurb, openShop, rerollShop, takeReward } from '../src/run/rewards';
 import { battleSetup, type FortressRequest } from '../src/run/setup';
@@ -215,7 +215,8 @@ describe('progress', () => {
     const end = endRun(r);
     expect(end).toMatchObject({ won: true, best: true, unlockedAscension: 1 });
     expect(end.total).toBeGreaterThan(40);
-    expect(save.deeds).toBe(end.total);
+    expect(save.free.deeds).toBe(end.total);
+    expect(save.deeds).toBe(0);
     const again = endRun(campaign(6));
     expect(again.total).toBeLessThan(end.total);
     expect(again.unlockedAscension).toBeNull();
@@ -227,10 +228,10 @@ describe('progress', () => {
     const r = newRun({ seed: 1 });
     Object.assign(r.stats, { floors: 6, elites: 0, bosses: 0 });
     endRun(r);
-    expect(UPGRADES.some((u) => u.costs[0] <= save.deeds)).toBe(false); // 5 deeds: nearly there...
+    expect(UPGRADES.some((u) => u.costs[0] <= save.free.deeds)).toBe(false); // 5 deeds: nearly there...
     checkAchievements(r, result());
-    expect(buyUpgrade('sofa')).toBe(true); // ...and the first achievement tips it over
-    expect(rank('sofa')).toBe(1);
+    expect(buyUpgrade('sofa', save.free)).toBe(true); // ...and the first achievement tips it over
+    expect(rank('sofa', save.free)).toBe(1);
   });
   it('awards each achievement only once', () => {
     const r = campaign(9);
@@ -255,7 +256,7 @@ describe('progress', () => {
       expect(validRun(s.run)).toBe(false);
     }
     const real = campaign(4, { winRate: 0.9 });
-    expect(validRun(parseSave(JSON.stringify({ ...blankSave(), run: real })).run)).toBe(true);
+    expect(validRun(parseSave(JSON.stringify({ ...blankSave(), run: real })).freeRun)).toBe(true);
     expect(parseSave('{"upgrades":{"sofa":"x","hearth":1}}').upgrades).toEqual({ hearth: 1 });
   });
 });
@@ -276,7 +277,7 @@ describe('two runs at once', () => {
     both();
     reload();
     expect(hasRun()).toBe(false);
-    expect(resumeRun('run')).toBe(true);
+    expect(resumeRun('freeRun')).toBe(true);
     expect([run().seed, run().gold, run().mode]).toEqual([11, 77, 'normal']);
     parkRun();
     expect(resumeRun('dailyRun')).toBe(true);
@@ -286,11 +287,11 @@ describe('two runs at once', () => {
     both();
     setRun(null);
     expect(savedRun('dailyRun')).toBeNull();
-    expect(savedRun('run')?.gold).toBe(77);
+    expect(savedRun('freeRun')?.gold).toBe(77);
     both();
     parkRun();
-    dropRun('run');
-    expect(savedRun('run')).toBeNull();
+    dropRun('freeRun');
+    expect(savedRun('freeRun')).toBeNull();
     expect(savedRun('dailyRun')?.gold).toBe(5);
   });
   it('keeps each kind in its own slot through a new lease', () => {
@@ -298,10 +299,10 @@ describe('two runs at once', () => {
     renewLease(run());
     parkRun();
     expect(savedRun('dailyRun')?.loop).toBe(1);
-    resumeRun('run');
+    resumeRun('freeRun');
     renewLease(run());
     parkRun();
-    expect(savedRun('run')?.mode).toBe('endless');
+    expect(savedRun('freeRun')?.mode).toBe('endless');
     expect(savedRun('dailyRun')?.mode).toBe('daily');
   });
   it('moves a daily out of the old shared slot', () => {
@@ -310,7 +311,7 @@ describe('two runs at once', () => {
     expect(s.run).toBeNull();
     expect(validRun(s.dailyRun)).toBe(true);
     const { dailyRun: __, ...plain } = { ...blankSave(), run: newRun({ seed: 3 }) };
-    expect(parseSave(JSON.stringify(plain)).run?.seed).toBe(3);
+    expect(parseSave(JSON.stringify(plain)).freeRun?.seed).toBe(3);
   });
   it('throws away a damaged run without touching the other', () => {
     both();
@@ -318,7 +319,81 @@ describe('two runs at once', () => {
     (save as unknown as { dailyRun: unknown }).dailyRun = { v: 1, mode: 'daily' };
     expect(resumeRun('dailyRun')).toBe(false);
     expect(save.dailyRun).toBeNull();
-    expect(savedRun('run')?.gold).toBe(77);
+    expect(savedRun('freeRun')?.gold).toBe(77);
+  });
+});
+
+describe('Free Play', () => {
+  beforeEach(() => setRun(null));
+  /** Everything about the story that a player would notice changing. */
+  const tale = () => JSON.stringify([save.run, save.story, save.heard, save.deeds, save.upgrades, save.engine, save.taught]);
+
+  it('never touches the story, whatever happens in it', () => {
+    save.story = ['legend', 'q/walked'];
+    setRun(newRun({ mode: 'story', seed: 11 }));
+    parkRun();
+    save.achievements = ACHIEVEMENTS.map((a) => a.id);
+    const before = tale();
+    for (let s = 0; s < 12; s++) {
+      const r = campaign(s, { winRate: s % 2 ? 0.8 : 1 });
+      setRun(r);
+      checkAchievements(r, result({ throws: 2, bestChain: 70 }));
+      endRun(r);
+      setRun(null);
+    }
+    save.free.deeds = 999;
+    for (const u of UPGRADES) while (buyUpgrade(u.id, save.free));
+    save.free.engine = 'cannon';
+    expect(tale()).toBe(before);
+    expect(resumeRun('run')).toBe(true);
+    expect(run().mode).toBe('story');
+    parkRun();
+    // Nor does a story that is begun afterwards get any help from it.
+    const fresh = () => { save.story = ['q/walked']; const r = newRun({ mode: 'story', seed: 5 }); r.path = [0]; r.phase = 'node'; return battleSetup(r, (q) => [make(q)]); };
+    const helped = fresh();
+    save.free = blankSave().free;
+    expect(helped).toEqual(fresh());
+  });
+  it('is not lost when the story is started again, nor the other way round', () => {
+    setRun(newRun({ seed: 3 }));
+    parkRun();
+    startOver();
+    expect(savedRun('freeRun')?.seed).toBe(3);
+    setRun(newRun({ mode: 'story', seed: 11 }));
+    parkRun();
+    setRun(newRun({ seed: 4 }));
+    setRun(null);
+    expect(savedRun('run')?.seed).toBe(11);
+  });
+  it('can find all twelve monsters in the end, and shows how', () => {
+    expect(lockedMonsters(save.free)).toHaveLength(3);
+    save.free.upgrades = { kennel: 3 };
+    expect(lockedMonsters(save.free)).toHaveLength(0);
+    const met = new Set<string>();
+    for (let s = 0; s < 80; s++) {
+      const r = newRun({ seed: s });
+      r.path = [0]; r.phase = 'node';
+      openShop(r).units.forEach((u) => met.add(u.unit.kind));
+    }
+    expect(met.size).toBe(MONSTER_KINDS.length);
+  });
+  it('has its own rooms, and the story only has the ones that do something there', () => {
+    expect(roomsOf(homeOf('normal')).map((u) => u.id)).toEqual(expect.arrayContaining(['kennel', 'kitchen']));
+    expect(roomsOf(homeOf('story')).some((u) => u.free)).toBe(false);
+  });
+  it('teaches throwing once, and leaves the story to teach it again', () => {
+    const first = (mode: 'normal' | 'story') => { save.story = ['q/walked']; const r = newRun({ mode, seed: 5 }); r.path = [0]; r.phase = 'node'; return battleSetup(r, (q) => [make(q)]).tutorial; };
+    expect([first('normal'), first('story')]).toEqual([true, true]);
+    save.free.taught = true;
+    expect([first('normal'), first('story')]).toEqual([false, true]);
+    save.free.taught = false;
+    save.taught = true;
+    expect([first('normal'), first('story')]).toEqual([false, false]);
+  });
+  it('picks up a journey from before there was a story', () => {
+    const { freeRun: _, free: __, ...old } = { ...blankSave(), tale: 0, run: newRun({ seed: 21 }), deeds: 12 };
+    const s = parseSave(JSON.stringify(old));
+    expect([s.run, s.freeRun?.seed, s.deeds, s.free.deeds]).toEqual([null, 21, 12, 0]);
   });
 });
 
@@ -326,7 +401,7 @@ it('only uses letters the pixel font can draw', () => {
   const known = new Set(drawFont().chars.map((c) => String.fromCharCode(c.code)));
   const all = [
     ...EVENTS.flatMap((e) => [e.title, e.text, ...e.options.flatMap((o) => [o.label, o.hint])]),
-    ...UPGRADES.flatMap((u) => [u.name, u.room, ...u.ranks]), ...ASCENSIONS, ...ACHIEVEMENTS.flatMap((a) => [a.name, a.text]),
+    ...UPGRADES.flatMap((u) => [u.name, u.room, ...u.ranks, ...(u.freeRanks ?? [])]), ...ASCENSIONS, ...ACHIEVEMENTS.flatMap((a) => [a.name, a.text]),
     ...RELICS.flatMap((x) => [x.name, x.text]), ...Object.values(MONSTERS).flatMap((m) => [m.name, m.evolved, m.hint, m.evolvedHint, m.ability]),
   ];
   for (const s of all) for (const ch of s) expect(known.has(ch), `"${ch}" in ${s}`).toBe(true);

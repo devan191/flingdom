@@ -169,7 +169,7 @@ export const FOES: Record<FoeKind, FoeDef> = {
   reginald: foe('SIR REGINALD', 'His fortress walks towards you.', 320, 40, 58, 250, 0, true),
   archmage: foe('THE APPRAISER', 'Bends gravity. Smash the wards to hurt him.', 250, 38, 64, 300, 0, true),
   captain: foe('CAPTAIN ESCROW', 'Flies a galleon. Balloons pop.', 310, 40, 60, 350, 0, true),
-  king: foe('KING ALDOUS', 'He is sitting in your chair.', 290, 48, 66, 500, 0, true),
+  king: foe('KING ALDOUS', 'Has a cannon by the throne. Catch the ball and return it.', 290, 48, 66, 500, 0, true),
 };
 export const FOE_KINDS = Object.keys(FOES) as FoeKind[];
 
@@ -195,5 +195,5 @@ export const REGIONS: RegionDef[] = [
   { name: 'THE TOLL MARCHES', blurb: 'Farmland, toll roads and paperwork.', boss: 'reginald' },
   { name: 'THE FROZEN AUDIT', blurb: 'Ice palaces where every coin is counted.', boss: 'archmage' },
   { name: 'THE GILDED COAST', blurb: 'Ironworks, harbours and far too much gunpowder.', boss: 'captain' },
-  { name: 'YOUR OWN CASTLE', blurb: 'They have redecorated.', boss: 'king' },
+  { name: 'THE LAST CASTLE', blurb: 'Marble, gold leaf and nobody to talk to.', boss: 'king' },
 ];

@@ -50,6 +50,7 @@ export class Event extends Phaser.Scene {
         },
       }));
     });
+    m.setFocus(buttons.find((b) => b.item.enabled)?.item ?? null);
   }
 }
 

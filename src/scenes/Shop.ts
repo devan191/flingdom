@@ -83,6 +83,7 @@ export class Shop extends Phaser.Scene {
 
     button(m, VIEW_W / 2 - 130, 414, 260, 50, { label: 'LEAVE', scale: 3, onPress: () => this.leave() });
     m.onBack = () => this.leave();
+    m.setFocus(tiles[this.chosen]?.item ?? null);
   }
 
   private train(i: number): void {

@@ -1,7 +1,7 @@
 import { modsFrom } from '../sim/relics';
 import type { Blueprint } from '../sim/blueprint';
 import { save } from '../store';
-import { metaMods } from './meta';
+import { homeOf, metaMods } from './meta';
 import { difficulty, hash, here, type RunState } from './state';
 import { NOT_HERE, signOf, STOUT, THROWS } from './story';
 import type { BattleSetup } from './types';
@@ -36,8 +36,8 @@ export function battleSetup(r: RunState, make: (q: FortressRequest) => Blueprint
   return {
     blueprint, further, region: r.region, difficulty: difficulty(r), kind, seed,
     roster: r.roster.map((u) => ({ ...u })), engine: r.engine, relics: [...r.relics],
-    mods: modsFrom(r.relics, r.mode === 'daily' ? undefined : metaMods),
-    hearts: r.hearts, maxHearts: r.maxHearts, tutorial: !save.taught && r.stats.battles === 0,
+    mods: modsFrom(r.relics, r.mode === 'daily' ? undefined : metaMods(homeOf(r.mode))),
+    hearts: r.hearts, maxHearts: r.maxHearts, tutorial: !save.taught && (story || !save.free.taught) && r.stats.battles === 0,
     ...(story ? { throws: THROWS, stout: STOUT, story } : {}),
   };
 }

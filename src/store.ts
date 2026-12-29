@@ -1,5 +1,6 @@
 /** The save file. Private browsing can refuse storage, so failures are ignored. */
 import type { RunState } from './run/state';
+import type { EngineKind } from './sim/defs';
 
 export interface Settings { music: number; fx: number; shake: boolean; flash: boolean; speed: 1 | 1.5 | 2; /** How much everybody talks during a battle: 0 not at all, 1 now and then, 2 constantly. */ chatter: 0 | 1 | 2 }
 export interface Save {
@@ -13,7 +14,9 @@ export interface Save {
   upgrades: Record<string, number>;
   /** Highest rent increase available; 0 until the first win. */
   ascension: number;
-  engine: 'catapult' | 'ballista' | 'cannon';
+  engine: EngineKind;
+  /** Free Play has a home, a purse and unlocks of its own, so that nothing won there makes the story any easier. */
+  free: { deeds: number; upgrades: Record<string, number>; engine: EngineKind; taught: boolean };
   runs: number; wins: number;
   bestScore: number; bestLoop: number;
   daily: Record<string, number>;
@@ -31,6 +34,8 @@ export interface Save {
   seen: { monsters: string[]; evolved: string[]; foes: string[]; relics: string[]; places: string[] };
   totals: { kills: number; blocks: number; handFlings: number; gold: number };
   run: RunState | null;
+  /** The journey in progress in Free Play. */
+  freeRun: RunState | null;
   /** The Daily Summons in progress, kept apart so it never costs you your run. */
   dailyRun: RunState | null;
 }
@@ -44,7 +49,8 @@ export function blankSave(): Save {
     introSeen: false, taught: false, deeds: 0, upgrades: {}, ascension: 0, engine: 'catapult', runs: 0, wins: 0,
     bestScore: 0, bestLoop: 0, daily: {}, achievements: [], tale: TALE, story: [], remembered: [], heard: [], feats: [],
     seen: { monsters: [], evolved: [], foes: [], relics: [], places: [] },
-    totals: { kills: 0, blocks: 0, handFlings: 0, gold: 0 }, run: null, dailyRun: null,
+    totals: { kills: 0, blocks: 0, handFlings: 0, gold: 0 }, run: null, freeRun: null, dailyRun: null,
+    free: { deeds: 0, upgrades: {}, engine: 'catapult', taught: false },
   };
 }
 
@@ -79,15 +85,15 @@ export function parseSave(json: string | null): Save {
     const raw = JSON.parse(json ?? '{}');
     const s = graft(blank, raw);
     s.version = 2;
-    if (raw?.tale !== TALE) { s.tale = TALE; s.story = []; s.heard = []; s.run = null; refund(s); }
-    // Older saves kept a daily in the one shared slot.
-    if (s.run?.mode === 'daily') {
-      s.dailyRun ??= s.run;
+    // Older saves kept every kind of journey in the one slot.
+    if (s.run && s.run.mode !== 'story') {
+      if (s.run.mode === 'daily') s.dailyRun ??= s.run; else s.freeRun ??= s.run;
       s.run = null;
     }
+    if (raw?.tale !== TALE) { s.tale = TALE; s.story = []; s.heard = []; s.run = null; refund(s); }
     if (![1, 1.5, 2].includes(s.settings.speed)) s.settings.speed = 1;
     if (![0, 1, 2].includes(s.settings.chatter)) s.settings.chatter = 1;
-    if (!['catapult', 'ballista', 'cannon'].includes(s.engine)) s.engine = 'catapult';
+    for (const h of [s, s.free]) if (!['catapult', 'ballista', 'cannon'].includes(h.engine)) h.engine = 'catapult';
     s.settings.music = Math.min(1, Math.max(0, s.settings.music));
     s.settings.fx = Math.min(1, Math.max(0, s.settings.fx));
     return s;

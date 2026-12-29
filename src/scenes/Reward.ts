@@ -32,6 +32,7 @@ export class Reward extends Phaser.Scene {
     const left = (VIEW_W - (list.length * w + (list.length - 1) * 14)) / 2;
     const best = Math.max(...list.map((q) => ['common', 'uncommon', 'rare'].indexOf(describe(r, q).rarity)));
     this.time.delayedCall(220, () => audio.reveal(best));
+    const first = m.items.length;
     list.forEach((q, i) => {
       const merges = q.type === 'monster' && mergeIndex(r, q.unit) >= 0;
       card(m, Math.round(left + i * (w + 14)), 158, w, 262, {
@@ -40,6 +41,7 @@ export class Reward extends Phaser.Scene {
       });
     });
     button(m, VIEW_W / 2 - 150, 430, 300, 42, { label: `TAKE ${SKIP_GOLD} GOLD INSTEAD`, tone: 'quiet', onPress: () => { skipReward(r); audio.buy(); this.next(); } });
+    m.setFocus(m.items[first]);
   }
 
   private take(m: Menu, q: Prize): void {

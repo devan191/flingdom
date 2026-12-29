@@ -195,10 +195,10 @@ export const VOICES: Record<FoeKind, Voice> = {
   },
   king: {
     start: ['Who is it? We are having our breakfast.'],
-    idle: ['It is a very good chair. It creaks like somebody sighing.', 'There are two cups in the cupboard. We have only ever needed the one.', 'Great-grandmother used to tell us about a monster who lived here. She told it so fondly.', 'It is an awfully big castle, for one.', 'Is it true that you sat here for a hundred years? Did nobody knock?'],
+    idle: ['It is a very good chair. It creaks like somebody sighing.', 'We have forty bedrooms. We have tried all of them.', 'It is an awfully big castle, for one.', 'Nobody has ever come to see us without an appointment before.', 'Is it true that you sat in a chair for a hundred years? What was the chair like?'],
     incoming: ['Guards! Oh. Yes. You threw them out.', 'Is that one yours? It is waving at us.'],
     miss: ['Oh, hard luck! Sorry. We are supposed to laugh. Ha. Ha.', 'We felt a breeze. It was rather nice.', 'Is this what you do all day? It does look fun.'],
-    feeble: ['Careful. Some of this is yours.'],
+    feeble: ['Careful. That was a wedding present. Not to us.'],
     crash: ['That was the east wing! We had plans for the east wing!'],
     hurt: ['We are not amused! We are BRUISED!'],
     loss: ['Come back! There is toast!'],
