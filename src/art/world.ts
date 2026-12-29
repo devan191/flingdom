@@ -3,6 +3,7 @@ import { person, type FoePose } from './heroes';
 import { makeRng } from '../sim/rng';
 import { C } from './palette';
 import { W, LEAF, FALL, WOOD, STONE, ROYAL, STEEL, GOLD, px, slab, wall, roof, lit, crown, still, type Def } from './scenic';
+import { AFTERMATH } from './aftermath';
 import { MOURNING } from './mourning';
 import { Px, bayer } from './px';
 
@@ -195,6 +196,7 @@ export const SCENERY = {
   airship: still(() => px(150, 72, (p) => { p.ball(75, 26, 68, 24, [C.royal0, C.royal1, C.royal2, C.royal3]); for (let k = 0; k < 6; k++) for (let y = 3; y < 50; y++) if (p.get(20 + k * 22, y)) p.set(20 + k * 22, y, C.gold2); p.rect(4, 14, 16, 5, C.blue1).rect(4, 34, 16, 5, C.blue2).rect(60, 19, 30, 13, C.gold1).rect(62, 21, 26, 9, C.blue2).ball(75, 25, 4, 3.5, GOLD); slab(p, 48, 54, 54, 13, WOOD); for (let x = 53; x < 98; x += 9) p.rect(x, 57, 5, 5, C.gold1); for (const x of [54, 95]) p.line(x, 46, x, 55, C.wood3); })),
   whale: still(() => px(96, 40, (p) => { p.ball(44, 26, 40, 18, [C.blue1, C.blue2, C.blue3, C.deep1]); p.rect(0, 30, 96, 10, null); for (let k = 0; k < 9; k++) p.line(12 + k * 5, 26 + (k % 2), 10 + k * 5, 29, C.blue0); p.rect(14, 20, 3, 3, W).rect(14, 21, 2, 2, C.ink); p.line(80, 22, 92, 8, C.blue2).line(81, 23, 93, 9, C.blue2).line(82, 24, 95, 16, C.blue2).line(82, 25, 95, 17, C.blue1); for (let j = 0; j < 9; j++) p.set(32 - j * 0.5, 8 - j, W).set(33 + j * 0.6, 8 - j, C.glass0).set(33, 8 - j, W); })),
   ...MOURNING,
+  ...AFTERMATH,
 } satisfies Record<string, Def>;
 export type Scenery = keyof typeof SCENERY;
 export const framesOf = (k: Scenery): number => (SCENERY[k] as Def).frames ?? 1;

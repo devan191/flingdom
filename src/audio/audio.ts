@@ -642,6 +642,18 @@ class Audio {
     if (t === null) return;
     for (const d of [0, 0.17, 0.34]) { this.tone('triangle', 190, 90, t + d, 0.09, 0.4); this.tone('square', 420, 200, t + d, 0.03, 0.08); }
   }
+  /** One sob out of a whole street of them. */
+  sob(): void {
+    const t = this.ready('sob', 0.1);
+    if (t === null) return;
+    const f = 190 + Math.random() * 330;
+    for (let k = 0; k < 3; k++) this.tone('reed', f * (1.12 - k * 0.07), f * (0.92 - k * 0.07), t + k * 0.13, 0.17, 0.07 - k * 0.012, { attack: 0.03 });
+  }
+  bark(): void {
+    const t = this.ready('bark', 0.15);
+    if (t === null) return;
+    for (const d of [0, 0.2]) { this.tone('saw', 420, 190, t + d, 0.09, 0.2); this.hiss('bandpass', 1300, 500, t + d, 0.07, 0.25); }
+  }
   /** Something small and metal, landing. */
   tink(): void {
     const t = this.ready('tink', 0.2);

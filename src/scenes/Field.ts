@@ -109,7 +109,7 @@ export class Field extends World {
     return new Map(ids.map((id, i) => [sides[i], id]));
   }
   protected override fy(y: number): number { return y * DEEP; }
-  protected override mark(y: number): number { return this.lord.y + (y - 50) * 0.55; }
+  protected override mark(y: number): number { return (this.base?.y ?? this.lord.y) + (y - 50) * 0.55; }
   protected override depthOf(py: number): number { return py / DEEP; }
   protected override onScreen(x: number, y: number): P { return { x: x - this.eye.x + VIEW_W / 2, y: y - this.eye.y + VIEW_H / 2 }; }
   protected override pointed(p: Phaser.Input.Pointer): P { return { x: p.x - VIEW_W / 2 + this.eye.x, y: p.y - VIEW_H / 2 + this.eye.y }; }
@@ -159,6 +159,13 @@ export class Field extends World {
   protected override direct(verb: string, args: string[], find: (id: string) => Actor | undefined): Promise<void> | undefined {
     if (verb === 'clear' && (args[0] === 'lamp' || args[0] === 'drawer' || args[0] === 'post' || args[0] === 'umbrellas')) return void this.douse();
     if (verb === 'prop' && (args[0] === 'shutfiling' || args[0] === 'filing') && this.tray) return void this.tray.setTexture(ensureScenery(this, args[0]).key);
+    if (verb === 'pan') {
+      const s = this.base;
+      const ms = Number(args[1] ?? 900);
+      this.gaze = s && args[0] !== 'home' ? { x: s.x + Number(args[0]), y: this.fy(s.y) + 40 } : null;
+      this.drag = this.hurry || reducedMotion() ? 1 : ms / 4;
+      return this.pause(ms);
+    }
     return super.direct(verb, args, find);
   }
   private prop(q: Prop, dim: number = DUSK.near): Phaser.GameObjects.Sprite {
@@ -365,7 +372,11 @@ export class Field extends World {
     const on = this.at({ x: this.came.x + dx * 230, y: this.came.y + dy * 160 });
     for (const [i, a] of this.party.entries()) void this.stroll(a, on.x - dx * (70 + i * 48), on.y + ((i % 2) * 40 - 20) / DEEP, 150);
     await this.stroll(this.lord, on.x, on.y, 150);
+    const { stage } = this.place_;
+    this.base = stage ? { x: stage.x, y: stage.y / DEEP } : null;
     await this.act(parse(FIRST[this.place_.first!]), 'gloam');
+    this.base = this.gaze = null;
+    this.drag = 170;
     this.trail = Array.from({ length: (this.party.length + 2) * GAP }, () => ({ x: this.lord.x, y: this.lord.y }));
     this.free();
   }
@@ -382,18 +393,18 @@ export class Field extends World {
 
   protected override look(now = false): void {
     const { eye, ground } = this;
-    const f = this.feet;
+    const f = this.gaze ? { x: this.gaze.x, y: this.gaze.y } : this.feet;
     const ms = this.game.loop.delta;
     // The bar at the top covers a little of every map, so there is a little more above it.
     const fit = (v: number, size: number, view: number, over = 0) => (size + over <= view ? (size - over) / 2 : Math.max(view / 2 - over, Math.min(size - view / 2, v)));
     const to = { x: fit(f.x, ground.w, VIEW_W), y: fit(f.y - 34, ground.h, VIEW_H, 50) };
-    const k = now ? 1 : Math.min(1, ms / 170);
+    const k = now ? 1 : Math.min(1, ms / this.drag);
     eye.x += (to.x - eye.x) * k;
     eye.y += (to.y - eye.y) * k;
     const [x, y] = [Math.round(VIEW_W / 2 - eye.x), Math.round(VIEW_H / 2 - eye.y)];
     this.stage.setPosition(x, y);
     this.under.setPosition(x, y);
-    this.lantern.setPosition(this.lord.x, f.y - 10);
+    this.lantern.setPosition(this.lord.x, this.feet.y - 10);
     if (this.sails) this.turn(this.sails);
   }
   protected override async act(steps: Step[], them: string): Promise<void> {
@@ -401,6 +412,9 @@ export class Field extends World {
     this.box.low = this.onScreen(0, this.feet.y).y < 335;
     await super.act(steps, them);
   }
+  /** Somewhere else in the same place that everybody is looking at, and how slowly they look round at it. */
+  private gaze: P | null = null;
+  private drag = 170;
   /** You never see the mill itself. Only what its sails do to the ground. */
   private turn(g: Phaser.GameObjects.Graphics): void {
     g.clear().fillStyle(num(C.night0), 0.3);

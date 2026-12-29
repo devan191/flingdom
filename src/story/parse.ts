@@ -18,6 +18,12 @@ export type Step =
 export const VERBS = {
   at: 3, party: 1, walk: 3, face: 2, pose: 2, hop: 1, emote: 2, gone: 1, prop: 4, clear: 1,
   quake: 1, flash: 0, wait: 1, sfx: 1, song: 1, fade: 1, item: 1, feel: 1, pan: 1, rain: 1, title: 1, fly: 3, set: 1, keep: 1, rise: 1, shower: 3, flyby: 2, release: 1,
+  // A good many people at once: crowd NAME KEY[,KEY] HOW-MANY X0 Y0 X1 Y1 [l|r] [ROWS]. After that the name does for all of them.
+  crowd: 7, drift: 3, huddle: 5, scatter: 1,
+  // near ZOOM [X Y MS] goes in close, and near 1 comes back out. words high|low moves the box that people talk in.
+  near: 1, words: 1, glow: 5, noise: 1, hide: 1, unhide: 1,
+  // drawers HOW-MANY MS pulls them open one after another, and lets out whoever is in them. throw PROP X0 Y0 X1 Y1 MS. topple PROP MS brings it down on its face.
+  drawers: 2, throw: 6, topple: 2,
 } as const;
 export type Verb = keyof typeof VERBS;
 

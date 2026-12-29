@@ -9,8 +9,8 @@ import { CROWN_SCENES } from './crown';
 import { ENDING, HOME_SCENES } from './homeward';
 import { parse, type Step } from './parse';
 
-export type Speaker = 'gloam' | 'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps' | 'reginald' | 'moss' | 'bram' | 'huff' | 'umbrage' | 'pique' | 'dudgeon' | 'appraiser' | 'hider' | 'constance' | 'escrow' | 'spill' | 'glim' | 'seam' | 'seamling' | 'snell' | 'dot' | 'mab' | 'ned' | 'halloway' | 'posy' | 'qualm' | 'aldous' | 'slippers' | 'nephew' | 'mum' | 'wren' | 'wrenold' | 'tobit' | 'lavender' | 'gil' | 'otty' | 'perpetua' | 'hob' | 'nan' | 'ivy' | 'pip' | 'tess' | 'wilf' | 'bea' | 'dorcas' | 'amos' | 'left1' | 'left2' | 'left3' | 'left4' | 'left5' | 'left6' | 'left7' | 'none';
-export type Keepsake = 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'mirror' | 'ticket' | 'musicbox' | 'scarf' | 'card';
+export type Speaker = 'gloam' | 'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps' | 'reginald' | 'moss' | 'bram' | 'huff' | 'umbrage' | 'pique' | 'dudgeon' | 'appraiser' | 'hider' | 'constance' | 'escrow' | 'spill' | 'glim' | 'seam' | 'seamling' | 'snell' | 'dot' | 'mab' | 'ned' | 'halloway' | 'posy' | 'qualm' | 'aldous' | 'slippers' | 'nephew' | 'mum' | 'wren' | 'wrenold' | 'tobit' | 'lavender' | 'gil' | 'otty' | 'perpetua' | 'hob' | 'nan' | 'ivy' | 'pip' | 'tess' | 'wilf' | 'bea' | 'dorcas' | 'amos' | 'left1' | 'left2' | 'left3' | 'left4' | 'left5' | 'left6' | 'left7' | 'tiff' | 'bellman' | 'marian' | 'lad' | 'twelve' | 'twentyone' | 'clerk' | 'pellow' | 'dog' | 'dogback' | 'keeper' | 'barehead' | 'sentry' | 'none';
+export type Keepsake = 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'mirror' | 'ticket' | 'musicbox' | 'scarf' | 'card' | 'sketch' | 'tag';
 /** Places that exist only for the story. The number is the region they borrow their landscape from. */
 export type SetName = 'hall' | 'door' | 'gate' | 'doorstep' | 'camp' | 'arrive' | 'boss' | 'ruin' | 'throne' | 'homegate' | 'graveside' | 'hearth' | 'ballroom' | 'house' | 'square';
 export interface StoryScene { set: SetName; region: number; song?: string; steps: Step[] }
@@ -36,6 +36,20 @@ export const CAST: Record<Speaker, { name: string; key: string; rest: string; ta
   // Two who were kept in drawers.
   hider: { name: 'Number eighty-eight', key: 'ghost', rest: 'idle', talk: 'happy', pitch: 640, tint: 0xfff0c8 },
   constance: { name: 'A lady in her good gloves', key: 'ghost', rest: 'idle', talk: 'blink', pitch: 330, tint: 0xffd8e8 },
+  // The strongholds, and who was in them, and who came to see.
+  tiff: { name: 'A very small golem', key: 'golem', rest: 'idle', talk: 'blink', pitch: 210, tint: 0xe8d8c0, size: [0.66, 0.66] },
+  bellman: { name: 'The man with the bell', key: 'bellman', rest: 'idle', talk: 'talk', pitch: 175 },
+  marian: { name: 'Marian', key: 'folk1', rest: 'idle', talk: 'talk', pitch: 320 },
+  lad: { name: 'Her boy', key: 'folk4', rest: 'idle', talk: 'talk', pitch: 600, size: [0.7, 0.7] },
+  twelve: { name: 'Two hundred and twelve', key: 'ghost', rest: 'idle', talk: 'happy', pitch: 360, tint: 0xffd8e8 },
+  twentyone: { name: 'Two hundred and twenty-one', key: 'ghost', rest: 'idle', talk: 'happy', pitch: 190, tint: 0xd0e8ff },
+  clerk: { name: 'The man who does the weighing', key: 'taxman', rest: 'idle', talk: 'talk', pitch: 185 },
+  pellow: { name: 'Mr. Pellow', key: 'folk5', rest: 'idle', talk: 'talk', pitch: 165 },
+  dog: { name: 'A dog', key: 'dog', rest: 'idle', talk: 'idle', pitch: 300 },
+  dogback: { name: 'A dog', key: 'dogstick', rest: 'idle', talk: 'idle', pitch: 300 },
+  keeper: { name: 'The keeper', key: 'black4', rest: 'idle', talk: 'talk', pitch: 170 },
+  barehead: { name: 'Somebody without his hat', key: 'barehead', rest: 'idle', talk: 'talk', pitch: 120, size: [0.6, 0.6] },
+  sentry: { name: 'A guard', key: 'sentry', rest: 'idle', talk: 'talk', pitch: 210, size: [0.6, 0.6] },
   escrow: { name: 'Captain Escrow', key: 'captain', rest: 'idle', talk: 'talk', pitch: 120 },
   // Tarry, all of whom knew.
   snell: { name: 'Mr. Snell', key: 'snell', rest: 'idle', talk: 'talk', pitch: 180 },
@@ -558,6 +572,144 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 900
     gloam: No. I don't think that I do, either.`, 'tea'],
 
+  // --- the strongholds: each of them has something in it that has been waiting ------------
+  'keep-0': ['ruin', 0, `
+    @party -300
+    @hide cottage
+    @crowd forty golem 37 -190 0 430 78 l 4
+    @at tiff 330 82 r
+    @pose tiff shut
+    @at left1 -196 58 l
+    @at left2 -150 84 l
+    @pose forty shut
+    @pose left1 shut
+    @pose left2 shut
+    @song -
+    @fade in 1400
+    > There had never been anything in Stonekeep but golems. So when the house came off, they were what was left. They were standing four deep in the grass, in the shape of a house.
+    @wait 1100
+    > None of them had moved. They had their heads down, and their eyes screwed up. They were holding up the roof.
+    @wait 900
+    fizz (hurt): But it's GONE! There isn't any ROOF!
+    @wait 700
+    grudge: No. I do not suppose that anybody has told them.
+    @wait 1100
+    @walk gloam -256 50 60
+    gloam: You can put it down now.
+    @wait 1500
+    left1: Put what down, sir?
+    gloam: The house.
+    @wait 1500
+    @pose left1 -
+    > One of them looked up. Then the one next to him did. It went all the way along the row, and came back along the next one.
+    @pose left2 -
+    @wait 500
+    @pose forty -
+    @emote forty alarm
+    @wait 1700
+    left1: It was there this morning.
+    @wait 1500
+    left2: We have talked about this, sir.
+    gloam: What about?
+    left2: What we would do. You can talk, in a wall. You tell the one next to you, and he tells the one next to him. It takes about a week to go all the way round.
+    @wait 700
+    left2: We thought that there would be forty different answers. We were looking forward to it.
+    @wait 900
+    gloam: And were there?
+    @wait 1100
+    left2: No, sir. There was only the one.
+    @wait 1700
+    > Nobody gave the word. They had had sixty years to get it right.
+    @wait 1500
+    @pose left1 sit
+    @pose left2 sit
+    @pose forty sit
+    @sfx slam
+    @quake 14 900
+    @wait 2600
+    > It was heard in the next valley. A man came out of his house, and looked up at the sky, and took his washing in.
+    @song tea
+    @wait 1500
+    left1: Oh, that is VERY good.
+    @wait 1900
+    > The king was counting them. He counted along the rows, with his finger, and then he went back and did it again.
+    gloam: Thirty-nine.
+    @wait 900
+    left2: There are forty of us, sir. We have been over it a good many times.
+    @wait 900
+    gloam: Then there's one that hasn't sat down.
+    @wait 1100
+    @near 1.5 300 50 1500
+    > He was right at the end of the front row. He was a good deal smaller than the others, and he was facing the wrong way. He still had his eyes shut.
+    @wait 1100
+    @emote grudge alarm
+    grudge: ...Tiff?
+    @wait 700
+    @walk grudge -230 98 110
+    @walk grudge 264 94 130
+    tiff: I can't talk now. I'm holding it up.
+    @wait 1300
+    grudge: Who told you to do that?
+    tiff: The man who put me in. I go over the door. He said that I was the only one who'd fit. He said, "Don't you move, little one, or you'll drop the whole lot on your friends."
+    @wait 1900
+    tiff: So I haven't.
+    @wait 2600
+    > It was some time before Grudge could say anything.
+    grudge: You used to follow me about the yard. You told everybody that you were going to be a mountain.
+    @wait 1100
+    tiff: ...Grudge?
+    @wait 900
+    grudge: Open your eyes, Tiff.
+    tiff: Will it fall on them?
+    @wait 1300
+    grudge: Turn round, and see.
+    @wait 1900
+    @face tiff l
+    @wait 700
+    @pose tiff -
+    @near 1 1500
+    @wait 1500
+    > He looked at the field. It was a warm sort of evening. There were thirty-nine golems sitting in the long grass with their feet out in front of them, looking at their feet.
+    @wait 1500
+    tiff: I dropped it.
+    grudge: Yes.
+    @wait 900
+    tiff: Is anybody hurt?
+    @wait 1100
+    grudge: No. You held it until they were all out from under.
+    @wait 2200
+    @hop tiff 1
+    tiff: Can I stop, then?
+    @wait 900
+    @walk tiff 306 90 40
+    @pose tiff sit
+    @sfx stomp
+    @wait 900
+    > He sat down next to Grudge, and leaned on him. Grudge stayed exactly where he was. He is good at it.
+    @wait 1900
+    left1: What comes after this, sir? After sitting?
+    @wait 1100
+    gloam: I don't know. I did it for a hundred years, and I never found out. I've only just got up.
+    @wait 900
+    left2: Is it any good? Being up?
+    @wait 1500
+    gloam: It hurts your hands. But you meet people.
+    @wait 1700
+    left2: We might come along later, sir. When we have finished.
+    gloam: There's a castle, at the end of this road. You can come in. It's a bit draughty.
+    @wait 1500
+    @crowd flock sheep 7 560 14 700 86 l 2
+    @&drift flock -190 0 60
+    > And when it began to get dark, the sheep came over to have a look at them. They went all the way round the outside. And then one of them found out that a golem is ever so slightly warm.
+    @wait 1500
+    @pose flock sit
+    @pose forty doze
+    @pose tiff doze
+    @wait 2200
+    @fade out 1700
+    > When the king looked back from the top of the hill there were forty golems in that field, and a hundred and six sheep, and nobody was holding anything up.
+    @wait 900`, 'tea'],
+
   // --- the night before --------------------------------------------------------
   'eve-0': ['camp', 0, `
     @party -110
@@ -930,14 +1082,14 @@ export function foundBy(id: SceneId): (typeof PARTY)[number][] {
 export const MEMORIES: { id: SceneId; icon: string; name: string }[] = [
   { id: 'home', icon: 'lord-doze', name: 'A HUNDRED YEARS OF TUESDAYS' }, { id: 'prologue', icon: 'keep-lantern', name: 'BRAM' }, { id: 'gate', icon: 'lord-idle', name: 'ELEVEN NAMES' },
   { id: 'region-0', icon: 'golem-hurt', name: 'EVERY STEP' }, { id: 'ruin-0', icon: 'golem-blink', name: 'THE LAST TWO STAIRS' }, { id: 'ruin-1', icon: 'golem-idle', name: 'THE BACK OF A BOAT' },
-  { id: 'eve-0', icon: 'imp-idle', name: 'THREE TIMES' }, { id: 'before-0', icon: 'reginald-idle', name: 'EVERYBODY HAPPY?' }, { id: 'after-0', icon: 'keep-bell', name: 'ANGER' },
+  { id: 'keep-0', icon: 'golem-sit', name: 'THIRTY-NINE' }, { id: 'eve-0', icon: 'imp-idle', name: 'THREE TIMES' }, { id: 'before-0', icon: 'reginald-idle', name: 'EVERYBODY HAPPY?' }, { id: 'after-0', icon: 'keep-bell', name: 'ANGER' },
   { id: 'fire-1', icon: 'golem-ready', name: 'NOT "BOTHER"' }, { id: 'fire-2', icon: 'keep-lantern', name: 'WHICH IS WHICH' }, { id: 'fire-3', icon: 'keep-cup', name: 'WET THROUGH' },
   { id: 'region-1', icon: 'imp-hurt', name: 'NO MORE BIRDS' }, { id: 'ruin-2', icon: 'ghost-happy', name: 'FOUND YOU' }, { id: 'ruin-3', icon: 'ghost-blink', name: 'WHAT IT WEIGHS' },
-  { id: 'eve-1', icon: 'ghost-idle', name: 'THE WRONG LINE' }, { id: 'before-1', icon: 'archmage-idle', name: 'QUIET, PLEASE' }, { id: 'after-1', icon: 'keep-mirror', name: 'FEAR' },
+  { id: 'keep-1', icon: 'drawerout', name: 'TWO HUNDRED AND TWELVE' }, { id: 'eve-1', icon: 'ghost-idle', name: 'THE WRONG LINE' }, { id: 'before-1', icon: 'archmage-idle', name: 'QUIET, PLEASE' }, { id: 'after-1', icon: 'keep-mirror', name: 'FEAR' },
   { id: 'region-2', icon: 'imp-fly', name: 'WHO SPILLED IT?' }, { id: 'ruin-4', icon: 'imp-mini', name: 'THE CANDLE' }, { id: 'ruin-5', icon: 'slime-happy', name: 'SOMEBODY ELSE\'S WINDOW' },
-  { id: 'eve-2', icon: 'slime-idle', name: 'AS FAR AS "OUGHT TO HAVE"' }, { id: 'before-2', icon: 'captain-idle', name: 'ORANGES' }, { id: 'after-2', icon: 'keep-musicbox', name: 'JOY' },
+  { id: 'keep-2', icon: 'dog-sit', name: 'STICK, ONE' }, { id: 'eve-2', icon: 'slime-idle', name: 'AS FAR AS "OUGHT TO HAVE"' }, { id: 'before-2', icon: 'captain-idle', name: 'ORANGES' }, { id: 'after-2', icon: 'keep-musicbox', name: 'JOY' },
   { id: 'region-3', icon: 'lord-calm', name: 'ABOUT THIS HIGH' }, { id: 'ruin-6', icon: 'golem-idle', name: 'NOT A GOOD TIME' }, { id: 'ruin-7', icon: 'keep-letter', name: 'NINE DRAFTS' },
-  { id: 'eve-3', icon: 'bat-idle', name: 'ONE OF EACH' }, { id: 'before-3', icon: 'aldous-idle', name: 'NOT AT HOME' }, { id: 'after-3', icon: 'keep-card', name: 'ELEVEN MINUTES PAST' },
+  { id: 'keep-3', icon: 'keep-sketch', name: 'NUMBER ONE' }, { id: 'eve-3', icon: 'bat-idle', name: 'ONE OF EACH' }, { id: 'before-3', icon: 'aldous-idle', name: 'NOT AT HOME' }, { id: 'after-3', icon: 'keep-card', name: 'ELEVEN MINUTES PAST' },
   { id: 'homeward', icon: 'imp-idle', name: 'EVERYBODY IS IN' }, { id: 'grave', icon: 'keep-scarf', name: 'GRIEF' }, { id: 'wet', icon: 'wren-young', name: 'JUST UNTIL IT LEAVES OFF' },
   { id: 'forty', icon: 'wren-old', name: 'FORTY YEARS' }, { id: 'tuesday', icon: 'keep-cup', name: 'THE TEA' }, { id: 'letter', icon: 'keep-letter', name: 'LOVE' },
   { id: 'lights', icon: 'keep-lantern', name: 'SIX' }, { id: 'post-0', icon: 'pip-idle', name: 'ELEVEN' }, { id: 'post-1', icon: 'bea-idle', name: 'NINETEEN JARS' },

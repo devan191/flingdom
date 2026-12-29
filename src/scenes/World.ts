@@ -49,6 +49,16 @@ const QUIET: Partial<Record<string, string>> = {
   flaps: '> He is looking at your crown. He is not going to say anything. You can hear him not saying it.',
 };
 const FLOATS = new Set(['ghost', 'bat']);
+/** Things that people stand on, so nobody is ever behind them. */
+const FLAT = new Set(['palacesteps', 'outpost']);
+/** Things so big that they stand behind the edge of the ground, whatever they are asked to do. */
+const BACK = new Set(['drawerwall', 'giftshelves', 'customfront', 'farpier']);
+/** Lying on the ground, so that everybody walks over them and nothing has a shadow. */
+const LYING = /^canvas/;
+/** Stone takes the colour of wherever it has been kept. */
+const STONES = [0xffffff, 0xc8c0b0, 0xa8b0c0, 0xc0a898, 0xb0b8a0, 0xd0c8c8, 0xa8a0a8, 0xc8b8a0];
+/** Rubble looks like whatever it used to be. */
+const RUBBLE = ['rubble', 'icerubble', 'giltrubble', 'marblerubble'] as const;
 /** Scenes from a long time ago, before anybody had grown. */
 const PAST = new Set(['legend', 'wet', 'forty', 'tuesday']);
 
@@ -61,6 +71,7 @@ export interface Actor {
   to: { x: number; y: number; speed: number; ok: () => void } | null;
   stride: number; hop: number; hops: number; emote: { img: Phaser.GameObjects.Image; until: number } | null;
   talk?: string; again?: string; beat: number;
+  /** One of a crowd, who all do things together. */ crowd?: string;
 }
 export interface Target { x: number; y: number; reach: number; rank: number; top: number; act: () => void }
 
@@ -69,7 +80,7 @@ export class World extends Phaser.Scene {
   protected room!: Room;
   protected stage!: Phaser.GameObjects.Container;
   protected under!: Phaser.GameObjects.Container;
-  protected layers: { img: Phaser.GameObjects.Image; rate: number; x: number }[] = [];
+  protected layers: { img: Phaser.GameObjects.Image; rate: number; x: number; y?: number; scale?: number }[] = [];
   protected actors = new Map<string, Actor>();
   protected props = new Map<string, Phaser.GameObjects.Sprite>();
   protected trail: { x: number; y: number }[] = [];
@@ -113,6 +124,9 @@ export class World extends Phaser.Scene {
   create(data: WorldData): void {
     this.data_ = data;
     this.visitNo++;
+    this.zoom = { z: 1, x: VIEW_W / 2, y: 345, from: 1, to: 1, left: 0, time: 1 };
+    this.noise = null;
+    this.base = null;
     this.waiting = [];
     this.motes = [];
     this.moved.clear();
@@ -221,12 +235,12 @@ export class World extends Phaser.Scene {
     this.time.addEvent({ delay: reducedMotion() ? 700 : 110, repeat: Math.floor(ms / (reducedMotion() ? 700 : 110)), callback: one });
   }
   protected place(t: Thing): Phaser.GameObjects.Sprite {
-    const { key, moves } = ensureScenery(this, t.k);
+    const { key, moves } = ensureScenery(this, t.k === 'rubble' ? RUBBLE[this.room.region] : t.k);
     const y = t.behind ? 344 : this.fy(t.y);
     const img = this.add.sprite(t.x, y + 2, key).setOrigin(0.5, 1).setScale(t.scale).setFlipX(!!t.flip).setTint(DUSK.near);
     if (moves && !reducedMotion()) img.play({ key: `w-${t.k}`, startFrame: Math.floor(Math.random() * 2) });
     if (t.behind) this.under.add(img);
-    else this.put(img, y - (t.y < 0 ? 40 : 0));
+    else this.put(img, FLAT.has(t.k) ? -9.6e3 : y - (t.y < 0 ? 40 : 0));
     return img;
   }
   /** The place you have come to knock down, drawn small on the hill behind the gate. */
@@ -398,8 +412,35 @@ export class World extends Phaser.Scene {
     }
     this.cam = Phaser.Math.Clamp(this.cam, 0, max);
     const c = Math.round(this.cam);
-    this.stage.x = this.under.x = -c;
-    for (const { img, rate, x } of this.layers) img.x = Math.round(x - c * rate);
+    const { z, x: px, y: py } = this.focus();
+    // Whatever is being looked at ends up under the words, and nothing past the edge of the picture ever shows.
+    const left = Phaser.Math.Clamp(px - VIEW_W / 2 / z, 0, VIEW_W - VIEW_W / z);
+    const top = Phaser.Math.Clamp(py - 340 / z, 0, VIEW_H - VIEW_H / z);
+    for (const o of [this.stage, this.under]) o.setScale(z).setPosition(Math.round((-c - left) * z), Math.round(-top * z));
+    for (const l of this.layers) {
+      l.y ??= l.img.y;
+      l.scale ??= l.img.scaleX;
+      l.img.setScale(l.scale * z).setPosition(Math.round((l.x - c * l.rate - left) * z), Math.round((l.y - top) * z));
+    }
+  }
+  /** How close the camera is, and to what. */
+  protected zoom = { z: 1, x: VIEW_W / 2, y: 345, from: 1, to: 1, left: 0, time: 1 };
+  private focus(): { z: number; x: number; y: number } {
+    const f = this.zoom;
+    if (f.z !== f.to) {
+      f.left -= this.game.loop.delta;
+      const t = 1 - Math.max(0, f.left) / f.time;
+      f.z = t >= 1 ? f.to : f.from + (f.to - f.from) * (t * t * (3 - 2 * t));
+    }
+    return f;
+  }
+  protected near_(z: number, x: number, y: number, ms: number): Promise<void> {
+    const f = this.zoom;
+    if (z > 1) { f.x = x - this.cam; f.y = this.fy(y) - 40; }
+    f.from = f.z;
+    f.to = z;
+    f.left = f.time = this.hurry || reducedMotion() ? 1 : ms;
+    return this.pause(f.time);
   }
 
   // --- the player in charge ---------------------------------------------------
@@ -409,6 +450,8 @@ export class World extends Phaser.Scene {
     this.busy = false;
     this.staged = false;
     this.hurry = false;
+    this.noise = null;
+    this.zoom.z = this.zoom.to = 1;
     this.dark.setAlpha(0);
     this.box.hide();
     this.letterbox(false);
@@ -557,7 +600,7 @@ export class World extends Phaser.Scene {
   }
 
   protected async perform(steps: Step[], them: string): Promise<void> {
-    const find = (id: string) => this.actors.get(id === 'them' ? them : id);
+    const find = (id: string) => this.actors.get(id === 'them' ? them : id) ?? this.actors.get(`soul-${id}`);
     const visitNo = this.visitNo;
     for (const s of steps) {
       if (visitNo !== this.visitNo) return;
@@ -597,11 +640,17 @@ export class World extends Phaser.Scene {
     }
   }
   protected direct(verb: string, args: string[], find: (id: string) => Actor | undefined): Promise<void> | undefined {
-    const mid = this.data_.scene ? this.room.anchor : this.lord.x;
+    const mid = this.base?.x ?? (this.data_.scene ? this.room.anchor : this.lord.x);
     const a = find(args[0]);
+    const all = this.crowd(args[0]);
+    if (all.length && ['face', 'pose', 'hop', 'emote', 'gone'].includes(verb)) {
+      // One in three is plenty of people to have the same thought over their heads.
+      const jobs = all.filter((_, i) => verb !== 'emote' || i % 3 === 0).map((o) => this.direct(verb, [o.id, ...args.slice(1)], (id) => this.actors.get(id)));
+      return Promise.all(jobs).then(() => undefined);
+    }
     const n = (i: number, or = 0) => (Number.isFinite(Number(args[i])) && args[i] !== undefined ? Number(args[i]) : or);
     // Nothing of a stage direction covers what people are saying.
-    if (['fade', 'walk', 'wait', 'item', 'feel'].includes(verb)) this.box.hide();
+    if (['fade', 'walk', 'fly', 'wait', 'item', 'feel', 'near', 'pan', 'drift', 'huddle', 'topple', 'throw', 'drawers'].includes(verb)) this.box.hide();
     switch (verb) {
       case 'at': this.cast(args[0] as Speaker, mid + n(1), this.mark(n(2)), args[3] === 'l'); break;
       case 'party': {
@@ -624,7 +673,7 @@ export class World extends Phaser.Scene {
         if (args[0] === 'eng') {
           const base = this.put(this.add.sprite(x, this.fy(y), 'eng-catapult-base').setOrigin(0.5, 1).setScale(k), this.fy(y));
           this.props.set('eng', base);
-        } else this.props.set(args[0], this.place({ k: args[0] as Thing['k'], x, y, scale: k }));
+        } else this.props.set(args[0], this.place({ k: args[0] as Thing['k'], x, y, scale: k, behind: BACK.has(args[0]) }));
         break;
       }
       case 'clear': this.props.get(args[0])?.destroy(); this.props.delete(args[0]); break;
@@ -642,6 +691,24 @@ export class World extends Phaser.Scene {
       case 'release': if (!this.hurry) { this.release(n(0, 12)); return this.pause(n(0, 12) * 260 + 1500); } break;
       case 'set': case 'keep': if (args[0] === 'sat') this.sat = true; this.note(args[0], verb === 'keep'); break;
       case 'title': break;
+      case 'crowd': this.gatherCrowd(args[0], args[1].split(','), n(2), [mid + n(3), this.mark(n(4))], [mid + n(5), this.mark(n(6))], args[7] === 'l', n(8, 1)); break;
+      case 'drift': return Promise.all(all.map((o, i) => this.later(i * 45, () => this.stroll(o, o.x + n(1), o.y + n(2), n(3, 90) * (0.88 + ((i * 7) % 5) * 0.06))))).then(() => undefined);
+      case 'huddle': return this.huddle(all, mid + n(1), this.mark(n(2)), n(3), n(4), n(5, 60));
+      case 'scatter': all.forEach((o, i) => void this.later(i * 160, () => this.stroll(o, ...this.wayOut(o, i), n(1, 100) * (0.85 + ((i * 7) % 5) * 0.08))).then(() => { if (this.actors.get(o.id) === o) { o.img.destroy(); o.shadow.destroy(); this.actors.delete(o.id); } })); break;
+      case 'near': { const z = n(0, 1); return this.near_(z, mid + n(1), this.mark(n(2, 40)), z === 1 ? n(1, 900) : n(3, 900)); }
+      case 'drawers': return this.drawers(n(0), n(1));
+      case 'throw': return this.toss(args[0], [mid + n(1), this.mark(n(2))], [mid + n(3), this.mark(n(4))], n(5, 900));
+      case 'topple': return this.topple(args[0], n(1, 700));
+      case 'words': this.box.low = args[0] === 'low'; break;
+      case 'noise': this.noise = args[0] === 'off' ? null : { kind: args[0], next: 0 }; break;
+      case 'hide': case 'unhide': for (const o of this.stage.list) if (o instanceof Phaser.GameObjects.Sprite && o.texture.key.startsWith(`w-${args[0]}`)) o.setVisible(verb === 'unhide'); break;
+      case 'glow': {
+        const light = this.put(glow(this, mid + n(0), this.fy(this.mark(n(1))), n(2), n(3), num(C.gold1), 0), -9.4e3);
+        this.props.get('glow')?.destroy();
+        this.props.set('glow', light as unknown as Phaser.GameObjects.Sprite);
+        this.tweens.add({ targets: light, alpha: 0.42, duration: this.hurry ? 0 : n(4, 1500) });
+        break;
+      }
     }
     return undefined;
   }
@@ -655,10 +722,104 @@ export class World extends Phaser.Scene {
     if (this.r) this.r.dealt[`q/${flag}`] = '1';
     if (always && !save.story.includes(`q/${flag}`)) { save.story.push(`q/${flag}`); if (this.r) this.r.dealt[`new/${flag}`] = '1'; persist(); }
   }
+  /** Where stage directions are measured from, if not from the middle of the stage. */
+  protected base: { x: number; y: number } | null = null;
+  protected crowd(name: string): Actor[] { return [...this.actors.values()].filter((o) => o.crowd === name); }
+  /** Puts a good many people down in rows, no two quite alike. */
+  private gatherCrowd(name: string, keys: string[], count: number, [x0, y0]: [number, number], [x1, y1]: [number, number], left: boolean, rows: number): void {
+    const had = this.crowd(name).length;
+    const wide = Math.ceil(count / rows);
+    for (let i = 0; i < count; i++) {
+      const [row, col] = [Math.floor(i / wide), i % wide];
+      const [u, v] = [(col + (row % 2 ? 0.5 : 0)) / Math.max(1, wide - (rows > 1 ? 0.5 : 1)), rows > 1 ? row / (rows - 1) : wide > 1 ? ((col * 5) % 3) / 2 : 0];
+      const key = keys[(i + had) % keys.length];
+      const a = this.join({ id: `${name}~${had + i}`, key, name: '', pitch: 0, x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * v, left });
+      a.crowd = name;
+      if (key === 'golem') a.img.setTint(STONES[(i * 5 + row) % STONES.length]);
+    }
+  }
+  /** One, and then another, and then a great many. */
+  private async drawers(count: number, ms: number): Promise<void> {
+    const wall = this.props.get('drawerwall');
+    if (!wall) return;
+    const [left, top] = [wall.x - wall.displayWidth / 2, wall.y - wall.displayHeight];
+    const visit = this.visitNo;
+    const had = this.crowd('out').length;
+    for (let i = had; i < had + count; i++) {
+      // They come quicker as they go on.
+      await this.pause((ms / count) * (1.9 - (1.8 * (i - had)) / count));
+      if (visit !== this.visitNo) return;
+      const cell = (i * 67 + 41) % 150;
+      const [x, y] = [left + (8 + (cell % 30) * 11) * 2, top + (12 + Math.floor(cell / 30) * 13) * 2];
+      this.under.add(this.add.image(x, y, 'drawerout').setScale(2).setTint(DUSK.near));
+      if (!this.hurry) audio.creak(0.3 + (i % 5) * 0.14);
+      const a = this.join({ id: `out~${i}`, key: 'ghost', name: '', pitch: 0, x, y: (y + 16 - BAND.top) / DEEP, left: i % 2 === 0 });
+      a.crowd = 'out';
+      a.img.setTint([0xffffff, 0xffe8d0, 0xd8f0ff, 0xf0d8ff, 0xe0ffe0][i % 5]);
+      if (!this.hurry && !reducedMotion()) { a.img.setAlpha(0); this.tweens.add({ targets: a.img, alpha: 1, duration: 500 }); }
+      void this.stroll(a, x + (((i * 5) % 7) - 3) * 16, 3 + ((i * 13) % 22), 70);
+    }
+  }
+  /** Over and over, and down again. */
+  private toss(k: string, [x0, y0]: [number, number], [x1, y1]: [number, number], ms: number): Promise<void> {
+    void this.direct('prop', [k, '0', '0', '2'], () => undefined);
+    const s = this.props.get(k)!;
+    const [from, to] = [this.fy(y0) - 46, this.fy(y1)];
+    s.setOrigin(0.5).setPosition(x1, to).setDepth(to);
+    if (this.hurry) return Promise.resolve();
+    audio.whoosh();
+    const at = { t: 0 };
+    const put = () => { if (s.active) s.setPosition(x0 + (x1 - x0) * at.t, from + (to - from) * at.t - Math.sin(at.t * Math.PI) * 96).setRotation(reducedMotion() ? 0 : at.t * 15); };
+    put();
+    this.tweens.add({ targets: at, t: 1, duration: ms, onUpdate: put, onComplete: () => { if (s.active) s.setPosition(x1, to).setRotation(0); } });
+    return this.pause(ms);
+  }
+  /** Flat on its face, all in one piece. */
+  private async topple(k: string, ms: number): Promise<void> {
+    const s = this.props.get(k);
+    if (!s) return;
+    this.props.delete(k);
+    if (this.hurry) { s.destroy(); return; }
+    audio.creak(1);
+    this.tweens.add({ targets: s, scaleY: 0.05, y: s.y + 60, duration: ms, ease: 'Cubic.In' });
+    await this.pause(ms);
+    if (!s.active) return;
+    const [x, w, y] = [s.x, s.displayWidth, s.y];
+    s.destroy();
+    audio.slam();
+    this.quake(9, 420);
+    for (let i = 0; i < 12; i++) {
+      const q = this.put(this.add.sprite(x - w / 2 + (w * (i + 0.5)) / 12, y + ((i * 7) % 5) * 6, 'puff-0').setScale(4).play('puff'), 9e4);
+      q.once('animationcomplete', () => q.destroy());
+    }
+  }
+  private later(ms: number, then: () => Promise<void>): Promise<void> { return this.pause(ms).then(then); }
+  /** Everybody comes in close round one spot, a ring at a time. */
+  private huddle(all: Actor[], x: number, y: number, rx: number, ry: number, speed: number): Promise<void> {
+    const near = [...all].sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y));
+    const inner = Math.ceil(near.length * 0.36);
+    return Promise.all(near.map((o, i) => {
+      const ring = i < inner ? 0 : 1;
+      const [k, of] = ring ? [i - inner, near.length - inner] : [i, inner];
+      const t = (k / of) * Math.PI * 2 + ring * 0.2;
+      const far = ring ? 1 : 0.62;
+      return this.later(i * 60, () => this.stroll(o, x + Math.cos(t) * rx * far, y + Math.sin(t) * ry * far, speed)).then(() => { o.left = o.x > x; });
+    })).then(() => undefined);
+  }
+  /** The way off for somebody who is going home. */
+  protected wayOut(o: Actor, _i: number): [number, number] { return [o.x < this.cam + VIEW_W / 2 ? this.cam - 90 : this.cam + VIEW_W + 90, o.y]; }
+  /** A great many people making the same noise. */
+  private noise: { kind: string; next: number } | null = null;
+  private hubbub(): void {
+    const q = this.noise;
+    if (!q || this.clock < q.next) return;
+    q.next = this.clock + (q.kind === 'weep' ? 0.17 : 0.09);
+    if (q.kind === 'weep') audio.sob(); else audio.babble(210 + Math.random() * 380);
+  }
   protected sound_(name: string): void {
     const s: Record<string, () => void> = {
       knock: () => audio.knock(), slam: () => audio.slam(), stomp: () => audio.stomp(), creak: () => audio.creak(0.8), fling: () => audio.fling(0.7),
-      cannon: () => audio.cannon(), gravity: () => audio.gravity('low'), bell: () => audio.dong(), tink: () => audio.tink(),
+      bark: () => audio.bark(), cannon: () => audio.cannon(), gravity: () => audio.gravity('low'), bell: () => audio.dong(), tink: () => audio.tink(),
     };
     s[name]?.();
   }
@@ -775,6 +936,7 @@ export class World extends Phaser.Scene {
     this.stage.sort('depth');
     this.look();
     this.sky(dt);
+    this.hubbub();
     this.prompt();
   }
 
@@ -869,14 +1031,18 @@ export class World extends Phaser.Scene {
       const blink = !a.pose && !a.talking && a.beat % 4.2 < 0.12;
       const cast = CAST[a.id as Speaker];
       const seated = a.pose === 'sit' && a.talking && this.box.busy && a.beat % 0.24 < 0.13 && this.textures.exists(`${a.key}-said`);
-      const base = seated ? `${a.key}-said` : this.frame(a.key, chat ? (a.pose && a.pose !== 'sulk' && !monster ? a.pose : cast?.talk ?? 'talk') : a.pose || (blink ? 'blink' : 'idle'));
-      a.img.setTexture(going && !monster && a.key !== 'goose' ? stepTexture(this, base, Math.floor(a.stride) % 2 ? 1 : 0) : base);
+      const pair = going && this.textures.exists(`${a.key}-run`) ? 'run' : !chat && a.pose && this.textures.exists(`${a.key}-${a.pose}2`) ? a.pose : '';
+      const base = pair ? `${a.key}-${pair}${(going ? a.stride * 0.8 : a.beat * 4.4) % 1 < 0.5 ? '' : '2'}` : a.pose === 'chatter' ? this.frame(a.key, (a.beat * 0.31) % 1 < 0.42 && a.beat % 0.26 < 0.14 ? 'talk' : 'idle')
+        : seated ? `${a.key}-said` : this.frame(a.key, chat ? (a.pose && a.pose !== 'sulk' && !monster ? a.pose : cast?.talk ?? 'talk') : a.pose || (blink ? 'blink' : 'idle'));
+      a.img.setTexture(going && !monster && !pair && a.key !== 'goose' ? stepTexture(this, base, Math.floor(a.stride) % 2 ? 1 : 0) : base);
       if (chat && !calm) lift += 2;
       a.img.setFlipX(RIGHTWARD.has(kind) ? a.left : !a.left);
     }
     const y = this.fy(a.y);
-    a.img.setPosition(Math.round(a.x), Math.round(y - lift)).setDepth(y);
-    a.shadow.setPosition(Math.round(a.x), y - 1).setScale(Math.max(0.5, 1 - lift / 70) * (a.img.width / 30), 1);
+    const flat = LYING.test(a.key);
+    a.img.setPosition(Math.round(a.x), Math.round(y - lift)).setDepth(flat ? y - 9.2e3 : y);
+    // Nobody halfway up a rope has a shadow under them.
+    a.shadow.setVisible(!flat && (a.y > -20 || !this.staged)).setPosition(Math.round(a.x), y - 1).setScale(Math.max(0.5, 1 - lift / 70) * (a.img.width / 30), 1);
     if (a.emote) {
       a.emote.img.setPosition(a.x + 10, y - lift - a.img.displayHeight - 2);
       if (this.clock > a.emote.until) { a.emote.img.destroy(); a.emote = null; }

@@ -2,6 +2,7 @@ import type { Scene } from 'phaser';
 import { drawFont, drawLogo } from '../art/font';
 import { drawKeepsake } from '../art/keepsakes';
 import { drawEmote, EMOTES } from '../art/emotes';
+import { extras } from '../art/extras';
 import type { Px } from '../art/px';
 import { LAYERS, drawCamp, drawMapPaper, drawLayer, type LayerName } from '../art/scenery';
 import { drawBackwall } from '../art/backwall';
@@ -50,7 +51,7 @@ type Art = Record<string, () => Px>;
 
 /** Every fixed texture in the game, by key. Pure data, so tests can draw it all without a browser. */
 export function catalogue(): Art {
-  const art: Art = {};
+  const art: Art = extras();
   for (const k of Object.keys(MONSTERS) as MonsterKind[]) {
     for (const f of ['idle', 'blink', 'fly', 'mini', 'ready', 'hurt', 'happy'] as const) art[`${k}-${f}`] = () => S.drawMonster(k, f);
     for (const f of ['idle', 'blink', 'fly', 'ready', 'hurt', 'happy'] as const) art[`${k}3-${f}`] = () => S.drawMonster(k, f, true);
@@ -66,8 +67,8 @@ export function catalogue(): Art {
   for (const [k, old] of [['wren-old', true], ['wren-young', false]] as const) { art[k] = () => S.drawWren(old); for (const q of S.FOE_POSES) art[`${k}-${q}`] = () => S.drawWren(old, q); }
   for (const q of ['sit', 'said', 'rest'] as const) art[`wren-old-${q}`] = () => S.drawWren(true, q);
   for (const q of ['idle', 'talk', 'blink'] as const) art[`peddler-${q}`] = () => drawPeddler(q);
-  for (const k of ['chest', 'letter', 'cup', 'lantern', 'bell', 'egg', 'mirror', 'ticket', 'musicbox', 'scarf', 'card'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
-  for (const q of ['idle', 'blink', 'talk', 'point', 'cheer', 'sulk', 'cast', 'calm', 'speak', 'kneel'] as const) { art[`lord-${q}`] = () => S.drawLord(q); art[`lord-face-${q}`] = () => S.drawLordFace(q); }
+  for (const k of ['chest', 'letter', 'cup', 'lantern', 'bell', 'egg', 'mirror', 'ticket', 'musicbox', 'scarf', 'card', 'sketch', 'tag'] as const) art[`keep-${k}`] = () => drawKeepsake(k);
+  for (const q of ['idle', 'blink', 'talk', 'point', 'cheer', 'sulk', 'cast', 'calm', 'speak', 'kneel', 'smirk', 'smile'] as const) { art[`lord-${q}`] = () => S.drawLord(q); art[`lord-face-${q}`] = () => S.drawLordFace(q); }
   for (const k of Object.keys(ENGINES) as EngineKind[]) { art[`eng-${k}-base`] = () => S.drawEngine(k, 'base'); art[`eng-${k}-arm`] = () => S.drawEngine(k, 'arm'); }
   for (const r of RELICS) art[`relic-${r.id}`] = () => S.drawRelic(r.id);
   for (const n of ['battle', 'elite', 'boss', 'shop', 'event', 'rest', 'treasure', 'done'] as const) art[`node-${n}`] = () => S.drawNode(n);

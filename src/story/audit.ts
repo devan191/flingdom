@@ -167,6 +167,157 @@ export const AUDIT_SCENES: Record<string, [SetName, number, string, string?]> = 
     > She weighed nothing whatever. He was surprised to find how careful he was being.
     @wait 700`, 'tea'],
 
+  // --- the Long Gallery ------------------------------------------------------------------
+  'keep-1': ['ruin', 1, `
+    @party -300
+    @hide icerubble
+    @hide icicle
+    @prop drawerwall 40 0 2
+    @at bellman 70 88 l
+    @song -
+    @fade in 1300
+    > The Long Gallery had come down everywhere except for the front of it. So there was only the wall, standing up by itself in the snow, with three hundred drawers in it. They were all shut.
+    @wait 1100
+    > It was very quiet. It had always been loud in there, they said, and you could never hear a word.
+    @wait 900
+    gloam: Which one do we open?
+    @wait 700
+    murmur: I don't think that we have to, my lord. I think that they've noticed.
+    @wait 1100
+    @drawers 1 900
+    @wait 1700
+    > One of them had come open. Somebody looked out of it, and looked along the wall, one way and then the other.
+    @wait 900
+    @noise talk
+    @drawers 27 6200
+    @wait 900
+    fizz: What are they SAYING?
+    murmur: Everything. They're all in the middle of something. They've been in the middle of it for YEARS.
+    @crowd town folk3,folk2,folk4,folk1 8 480 46 660 96 l 2
+    @&drift town -220 0 130
+    @face bellman r
+    @wait 700
+    > They had heard it down in the town. People came up the hill with their coats on over their aprons. It was only half past eleven, and nobody had ever been let in before two.
+    @wait 1100
+    bellman (panic): It isn't TIME! You can't all... There's a TIME for it! You get from two until ten past!
+    @wait 700
+    > Nobody could hear him. So he did the only thing that he knew how to do. He held up the picture of the bell.
+    @hop bellman 1
+    @wait 700
+    @noise off
+    @wait 2900
+    > And it stopped. All of them had stopped, with their mouths open, wherever they had got to. The people from the town did not even look round. They began to pick up their bags.
+    @wait 1500
+    fizz (hurt): What HAPPENED?
+    @wait 900
+    murmur: It's ten past.
+    @wait 1900
+    @walk gloam 6 72 90
+    @face bellman l
+    gloam: Can I hold that?
+    bellman (worry): It's only so that they KNOW, sir.
+    @wait 1100
+    > The king took the picture. He had a look at it. Then he turned it round, and held it up the other way, so that they all had the back.
+    @wait 900
+    gloam: There. Now it doesn't say anything.
+    @wait 2600
+    @song tea
+    twelve: ...as I was SAYING,
+    @wait 300
+    @noise talk
+    @hop out 1
+    @wait 2600
+    @noise off
+    @at marian 250 62 l
+    @at lad 284 74 l
+    @&walk lad -70 50 120
+    @walk marian -110 34 120
+    marian (worry): Dad? It's Marian. I've brought the boy. You can come out, Dad. They've stopped it.
+    @wait 700
+    @at twelve -196 4 r
+    @near 1.5 -130 40 1300
+    @walk twelve -166 24 40
+    > It was drawer two hundred and twelve. She had stood in front of it for ten minutes every day for nineteen years.
+    @wait 900
+    twelve: Hello, my love.
+    @wait 2200
+    marian (worry): You're not my dad.
+    @wait 900
+    twelve: No, dear. I'm Mrs. Loveday.
+    @wait 1500
+    twelve: I did say so. I said so every single day. Only you know what it's like in there. And then I thought, well, she's come all this way.
+    @wait 1500
+    marian (sad): I told you about the ROOF.
+    twelve: You did, dear. I was ever so worried about it.
+    @wait 1300
+    marian (sad): Then who's got my dad?
+    @wait 1500
+    @near 1 1100
+    @emote murmur dots
+    murmur: There's one who hasn't said anything.
+    gloam: Where?
+    @walk murmur 146 0 110
+    murmur: This one. It came open with the rest, and nobody got out. It's two hundred and twenty-one.
+    @wait 1300
+    > Somebody had written it down the wrong way round.
+    @wait 1500
+    murmur: You can come out, if you like. It isn't ten past any more.
+    @wait 1300
+    @near 1.5 150 34 1300
+    @at twentyone 192 -34 l
+    @wait 700
+    twentyone: It won't be for me. Nobody comes to this one.
+    @wait 2200
+    marian (panic): DAD!
+    @&walk lad 126 62 230
+    @walk marian 158 42 230
+    @walk twentyone 200 28 60
+    @wait 1100
+    lad: Are you Grandad? I've told you all about my TOOTH.
+    @wait 1500
+    twentyone: Have you? I didn't get that. Tell me now.
+    lad (laugh): It came OUT!
+    @wait 1900
+    marian (sad): Nineteen YEARS, Dad. You must have thought that we'd...
+    twentyone: No, no. I thought that you'd be busy.
+    @wait 2600
+    > Mrs. Loveday had picked up her handbag. She was looking at the road as if she were trying to remember which way it went.
+    twelve: Well. I'll be getting along.
+    @wait 1100
+    lad: She knows about the GOAT, Mum.
+    @wait 1500
+    marian (worry): Have you got anybody to go to, Mrs. Loveday?
+    twelve: Not to speak of, dear.
+    @wait 1500
+    marian: Then you'd better come and see the roof.
+    @wait 900
+    @walk twelve 104 24 90
+    twentyone: Who's this?
+    @wait 700
+    twelve: I'm you, dear. I've been doing it for nineteen years.
+    @wait 2600
+    @near 1 1300
+    @&walk marian 560 40 70
+    @&walk twentyone 600 26 70
+    @&walk twelve 510 18 70
+    @&walk lad 530 66 70
+    @scatter town 80
+    @scatter out 90
+    > It took them until dark to get everybody home. They could not go past a gate without stopping to finish what they were saying.
+    @wait 1500
+    @face gloam r
+    @hop bellman 1
+    bellman (worry): What do I do with the picture?
+    gloam: Is it a good one?
+    @wait 900
+    bellman (worry): I did it myself, sir.
+    @wait 900
+    gloam: Then I'd put it on a wall.
+    @wait 1100
+    > He thought about that. He held it out as far as his arms would go, and put his head on one side.
+    @wait 900
+    @fade out 1300`, 'region1'],
+
   // --- the night before ----------------------------------------------------------------
   'eve-1': ['camp', 1, `
     @party -110

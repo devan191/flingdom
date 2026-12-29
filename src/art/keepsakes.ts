@@ -1,9 +1,10 @@
 import { C } from './palette';
+import { sketch } from './aftermath';
 import { Px } from './px';
 
 const W = '#ffffff';
 /** Things worth holding up to look at. */
-export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'egg' | 'mirror' | 'ticket' | 'musicbox' | 'scarf' | 'card'): Px {
+export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'egg' | 'mirror' | 'ticket' | 'musicbox' | 'scarf' | 'card' | 'sketch' | 'tag'): Px {
   if (kind === 'mirror') {
     // A small hand mirror. The glass is a good deal deeper than the mirror is.
     const p = new Px(30, 44);
@@ -43,6 +44,19 @@ export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bel
     for (const [x, w] of [[9, 7], [18, 13]] as const) p.rect(x, 10, w, 1, C.ink).rect(x, 12, w - 2, 1, C.ink);
     // He leans on that one.
     p.rect(9, 16, 4, 1, C.ink).rect(15, 15, 7, 3, C.ink).rect(24, 16, 4, 1, C.ink).rect(30, 16, 6, 1, C.ink);
+    return p.outline(C.ink);
+  }
+  if (kind === 'sketch') {
+    // One sheet, gone brown, with a corner missing. Two folds in it, from being in somebody's pocket.
+    const p = new Px(31, 36);
+    p.rect(2, 2, 27, 31, C.cream0).rect(2, 2, 27, 1, W).rect(2, 32, 27, 1, C.cream2).rect(28, 3, 1, 30, C.cream1).rect(2, 17, 27, 1, C.cream1).rect(15, 3, 1, 29, C.cream1).rect(25, 2, 4, 3, null).rect(3, 28, 5, 4, C.cream1);
+    return sketch(p, 5, 6).outline(C.ink);
+  }
+  if (kind === 'tag') {
+    // The ticket off a stick.
+    const p = new Px(44, 26);
+    p.rect(8, 3, 34, 20, C.cream0).rect(8, 3, 34, 1, W).rect(8, 21, 34, 2, C.cream2).rect(6, 6, 2, 14, C.cream0).rect(4, 9, 2, 8, C.cream1).ellipse(10, 13, 2, 2, C.ink).line(0, 4, 10, 13, C.wood1);
+    p.rect(15, 8, 3, 2, C.ink).rect(19, 8, 8, 2, C.ink).rect(30, 8, 7, 2, C.ink).rect(15, 14, 22, 1, C.cream2).rect(15, 16, 4, 3, C.imp1).rect(21, 17, 9, 1, C.imp1);
     return p.outline(C.ink);
   }
   if (kind === 'ticket') {

@@ -16,6 +16,8 @@ export function pendingScene(r: RunState, seen: string[]): SceneId | null {
   // After a bad day, somebody says something by the fire.
   if (r.fell) { for (let i = 1; `fire-${i}` in SCENES; i++) if (!seen.includes(`fire-${i}`)) return `fire-${i}`; return null; }
   if (!kind) return fresh(`region-${r.region}`);
+  // What was inside a stronghold comes out by itself. You do not have to go and look for it.
+  if (kind === 'elite') return fresh(`keep-${r.region}`);
   return kind === 'rest' ? fresh(`eve-${r.region}`) : null;
 }
 

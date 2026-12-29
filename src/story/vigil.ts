@@ -203,30 +203,58 @@ export const VIGIL: Record<'tobit' | 'lavender' | 'gil' | 'otty' | 'dunnock' | '
 /** The first sight of the town, at noon. */
 export const ARRIVE_VIGIL = `
   @wait 300
-  > It was market day. There were people with baskets, and somebody was having an argument about a cabbage. Everything that they had on was black.
-  gloam: It's quite cheerful, isn't it?
-  @wait 900
-  > In the middle of the square there was a man looking at a watch. He put up his hand.
-  @song -
+  @hide mourners
+  @crowd street black2,black3 6 -450 92 -310 148 r 2
+  @crowd street black4,black2,black3 8 90 96 350 150 l 2
+  @crowd cabbage black1 1 -74 146 -74 146 r
+  @crowd cabbage black3 1 -18 150 -18 150 l
+  @pose cabbage chatter
+  @pan 0 1900
+  @wait 500
+  > It was market day in Vigil. Everybody had a basket, and everything that they had on was black.
   @wait 700
-  > And everybody put down whatever they were carrying, and wept.
-  @wait 1700
-  > They did it properly. They did it with their whole faces. One lady had to hold on to the cabbage.
+  > Two ladies were having an argument about a cabbage. In the middle of the square there was a man, looking at a watch.
+  gloam: It's quite cheerful, isn't it?
+  @wait 1100
+  @pose tobit panic
+  @wait 700
+  > He put up his hand.
+  @song -
+  @wait 900
+  @face street l
+  @pose street weep
+  @pose cabbage weep
+  @noise weep
+  @wait 3600
   @emote fizz alarm
   fizz: What's HAPPENED? Who's HURT?
-  @wait 2800
-  > Then the man put his hand down.
-  @song region3
   @wait 900
-  > They stopped. They stopped all together, as if somebody had shut a door on it. They blew their noses, and picked up their baskets. "And I say that it's got a slug in it," said the lady with the cabbage.
+  > They did it with their whole faces. One lady had to hold on to the cabbage.
+  @wait 3400
+  @pose tobit -
+  @noise off
+  @pose street -
+  @pose cabbage -
+  @wait 2600
+  > He had put his hand down. And they had stopped, all of them together, as if somebody had shut a door on it.
+  @song region3
+  @wait 700
+  @pose cabbage chatter
+  > "And I say that it's got a slug in it," said the lady with the cabbage.
+  @wait 1100
+  @scatter street 70
   @wait 1500
+  @pan home 1700
   murmur: That was one minute. It was exactly one minute.
   gloam: Is that what it is? Being sad?
   @wait 1300
   grudge: No, my lord.
   gloam: It looked as if it hurt.
   @wait 900
-  grudge: I dare say that it did. But I have never known it to keep time.`;
+  grudge: I dare say that it did. But I have never known it to keep time.
+  @gone street
+  @gone cabbage
+  @unhide mourners`;
 
 /** Flaps, who said that if the king did it he was going, and then had to go. */
 export const FLAPS = {

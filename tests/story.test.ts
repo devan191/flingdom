@@ -54,6 +54,8 @@ const art = new Set(Object.keys(catalogue()));
 const ids = Object.keys(SCENES);
 /** Checks a script the way the stage would play it. them: who the "them" of a roadside chat may be. */
 function check(name: string, steps: Step[], them: string[]): void {
+  /** Crowds that this scene has called for, and what they are made of. */
+  const crowds = new Map<string, string[]>([['out', ['ghost']]]);
   const pose = (key: string, p: string) => expect(art.has(p ? `${key}-${p}` : key) || art.has(key), `${name}: ${key}-${p}`).toBe(true);
   for (const s of flatten(steps)) {
     if (s.do === 'say') {
@@ -70,9 +72,14 @@ function check(name: string, steps: Step[], them: string[]): void {
       for (const o of s.options) { expect(readable(o.label)).toEqual([]); expect(o.steps.length, o.label).toBeGreaterThan(0); }
     } else {
       const [who, what] = s.args;
-      if (['at', 'walk', 'face', 'pose', 'hop', 'emote', 'gone', 'fly'].includes(s.verb)) expect(who === 'them' || who in CAST, `${name}: @${s.verb} ${who}`).toBe(true);
+      if (s.verb === 'crowd') { crowds.set(who, what.split(',')); for (const k of what.split(',')) expect(art.has(`${k}-idle`), `${name}: ${k}`).toBe(true); expect(Number(s.args[2])).toBeGreaterThan(0); }
+      const many = crowds.get(who?.split('~')[0]);
+      if (['drift', 'huddle', 'scatter'].includes(s.verb)) expect(many, `${name}: @${s.verb} ${who}`).toBeTruthy();
+      if (['at', 'walk', 'fly'].includes(s.verb)) expect(who === 'them' || who in CAST || (!!many && who.includes('~')), `${name}: @${s.verb} ${who}`).toBe(true);
+      if (['face', 'pose', 'hop', 'emote', 'gone'].includes(s.verb)) expect(who === 'them' || who in CAST || !!many, `${name}: @${s.verb} ${who}`).toBe(true);
+      if (['throw', 'topple', 'hide', 'unhide'].includes(s.verb)) expect(who in SCENERY, who).toBe(true);
       if (s.verb === 'emote') expect(EMOTES as readonly string[], name).toContain(what);
-      if (s.verb === 'pose' && what !== '-') pose(CAST[who as Speaker].key, what);
+      if (s.verb === 'pose' && what !== '-') for (const k of many ?? [CAST[who as Speaker].key]) expect(what === 'chatter' || art.has(`${k}-${what}`), `${name}: ${k}-${what}`).toBe(true);
       if (s.verb === 'item' && who !== 'none') expect(art.has(`keep-${who}`), who).toBe(true);
       if (s.verb === 'prop') expect(who === 'eng' || who in SCENERY, who).toBe(true);
       if (s.verb === 'song' && who !== '-') expect(SONG_NAMES as string[]).toContain(who);
@@ -144,6 +151,8 @@ describe('story', () => {
     next(story(0, 'map'), null);
     next(story(1, 'node'), null);
     next(story(1, 'map'), null);
+    next(story(4, 'map'), 'keep-0');
+    next(story(4, 'map'), null);
     next(story(5, 'map'), 'eve-0');
     next(story(6, 'node'), 'before-0');
     expect(feelings(seen)).toBe(0);
@@ -163,6 +172,7 @@ describe('story', () => {
     next(1, 'map', null);
     for (const n of [2, 3]) { const id = ruinScene(r, seen)!; expect(id).toBe(`ruin-${n}`); seen.push(id); }
     expect(ruinScene(r, seen)).toBeNull();
+    next(4, 'map', 'keep-1');
     next(5, 'map', 'eve-1');
     next(6, 'node', 'before-1');
     next(6, 'won', 'after-1');
@@ -179,6 +189,7 @@ describe('story', () => {
     next(1, 'map', null);
     for (const n of [4, 5]) { const id = ruinScene(r, seen)!; expect(id).toBe(`ruin-${n}`); seen.push(id); }
     expect(ruinScene(r, seen)).toBeNull();
+    next(4, 'map', 'keep-2');
     next(5, 'map', 'eve-2');
     next(6, 'node', 'before-2');
     next(6, 'won', 'after-2');
@@ -193,6 +204,7 @@ describe('story', () => {
     next(1, 'map', null);
     for (const n of [6, 7]) { const id = ruinScene(r, seen)!; expect(id).toBe(`ruin-${n}`); seen.push(id); }
     expect(ruinScene(r, seen)).toBeNull();
+    next(4, 'map', 'keep-3');
     next(5, 'map', 'eve-3');
     next(6, 'node', 'before-3');
     next(6, 'won', 'after-3');

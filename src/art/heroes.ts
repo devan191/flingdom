@@ -435,7 +435,7 @@ function trim(p: Px): Px {
 
 // --- Lord Gloam ---------------------------------------------------------
 
-export type LordPose = 'idle' | 'blink' | 'talk' | 'point' | 'cheer' | 'sulk' | 'cast' | 'calm' | 'speak' | 'kneel' | 'sit' | 'doze';
+export type LordPose = 'idle' | 'blink' | 'talk' | 'point' | 'cheer' | 'sulk' | 'cast' | 'calm' | 'speak' | 'kneel' | 'sit' | 'doze' | 'smirk' | 'smile';
 
 export const drawLord = (pose: LordPose): Px => grow(lord(pose));
 /** Up on the seat of a chair: the same picture, with room underneath. */
@@ -482,12 +482,16 @@ function lord(pose: LordPose): Px {
     p.rect(11, 11 + y, 4, 5, iris).rect(18, 11 + y, 4, 5, iris);
     if (pose === 'cast') p.rect(12, 12, 2, 3, W).rect(19, 12, 2, 3, W);
     else p.rect(13, 12 + y, 2, 4, C.ink).rect(19, 12 + y, 2, 4, C.ink);
-    p.line(10, 9 + y, 14, 11 + y, C.lord3).line(22, 9 + y, 18, 11 + y, C.lord3);
+    // When he forgets to frown, his brows go up instead.
+    if (pose === 'smirk' || pose === 'smile') p.line(10, 10, 13, 9, C.lord3).line(22, 10, 19, 9, C.lord3);
+    else p.line(10, 9 + y, 14, 11 + y, C.lord3).line(22, 9 + y, 18, 11 + y, C.lord3);
   }
   if (pose === 'cheer' || pose === 'point' || pose === 'cast' || pose === 'talk') p.rect(13, 17, 7, 4, C.ink).rect(14, 17, 1, 1, W).rect(18, 17, 1, 1, W).rect(15, 19, 3, 2, C.imp1);
   else if (pose === 'sulk') p.rect(14, 18 + y, 5, 1, C.ink).set(13, 19 + y, C.ink).set(19, 19 + y, C.ink).set(20, 16 + y, C.glass1).set(20, 17 + y, C.glass2);
   else if (hollow) { if (pose === 'speak') p.rect(15, 18, 4, 3, C.ink).rect(16, 20, 2, 1, C.imp1); else p.rect(14, 19 + y, 5, 1, C.ink); }
   else if (pose === 'doze') p.rect(14, 19 + y, 5, 1, C.ink);
+  else if (pose === 'smirk') p.rect(13, 19, 6, 1, C.ink).set(19, 18, C.ink).set(20, 17, C.ink).set(18, 20, W);
+  else if (pose === 'smile') p.rect(14, 19, 5, 1, C.ink).set(13, 18, C.ink).set(19, 18, C.ink).set(12, 17, C.ink).set(20, 17, C.ink).set(14, 20, W).set(18, 20, W);
   else p.rect(13, 18, 7, 1, C.ink).set(20, 17, C.ink).set(14, 19, W).set(18, 19, W);
   const arm = (x0: number, y0: number, x1: number, y1: number) => {
     p.line(x0, y0, x1, y1, C.lord1).line(x0, y0 + 1, x1, y1 + 1, C.lord2).rect(x1 - 1, y1 - 1, 3, 3, C.lord0);

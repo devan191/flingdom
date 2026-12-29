@@ -173,6 +173,122 @@ export const CROWN_SCENES: Record<string, [SetName, number, string, string?]> = 
     > The king picked up the papers. He put them in order, all nine of them, and he folded them once, and buttoned them inside his coat.
     gloam: I'll do it. I'm late. But it's got my name on.`, 'edie'],
 
+  // --- the Hall of Likenesses -----------------------------------------------------------------
+  'keep-3': ['ruin', 3, `
+    @party -310
+    @clear rubble
+    @crowd pics canvas1,canvas2,canvas3 45 -190 8 440 94 l 5
+    @at keeper 300 40 l
+    @fade in 1300
+    > The Hall of Likenesses went up like a flock of pigeons, and it came down all over the lawn. There were six hundred and four of them. Every one had landed on its face.
+    @wait 1100
+    keeper (sad): Nobody's to tread on one, please. That's a hundred years.
+    @wait 900
+    gloam: Can I look?
+    keeper: It's what they're for, sir.
+    @wait 700
+    @walk gloam -240 30 70
+    @pose pics~9 up
+    @sfx creak
+    @wait 1100
+    > It was a lady, with her chin up. She was looking at something a long way off, and she did not think a great deal of it.
+    @wait 900
+    gloam: No.
+    @walk gloam -214 48 70
+    @pose pics~18 up
+    @pose pics~19 up
+    @wait 900
+    gloam: No. And no.
+    @wait 500
+    @&walk flaps -110 90 140
+    @walk fizz -140 22 200
+    @pose pics~1 up
+    @pose pics~2 up
+    @pose pics~28 up
+    @pose pics~37 up
+    @wait 400
+    fizz: This one's got a CROWN on!
+    flaps: This one's got a SWAN! She never had a SWAN! She'd have been SICK!
+    @pose pics up
+    @wait 1500
+    > They turned over all of them. It took most of the afternoon. She was noble in every single one.
+    @wait 1100
+    gloam: They all look like each other.
+    @wait 700
+    keeper: Well, they would do, sir. When you got your new man in he'd say, "What did she look like?" And you'd show him the last one.
+    @wait 1500
+    gloam: And what did they show that one?
+    keeper: The one before.
+    @wait 1300
+    murmur: And what did they show the first one?
+    @wait 2600
+    @emote keeper sweat
+    keeper (worry): ...Do you know, nobody's ever asked me that.
+    @wait 1100
+    @walk keeper 180 2 60
+    @song -
+    @wait 700
+    > He went and looked at the back, where the end wall had been. It was very small. Somebody had hung it the wrong way round, with its face to the bricks, and it had been there for so long that it had to be peeled off.
+    @wait 900
+    @walk keeper -56 46 70
+    keeper: There's a label. "Number one. Done from life. Not suitable. She is laughing."
+    @wait 1700
+    @item sketch
+    @wait 1100
+    > It was only pencil. A man who painted signs had done it, at a crossroads, while she was asking him the way. It had taken him about ten minutes. You could see that she had not kept still for any of them.
+    @wait 3400
+    @item none
+    @near 1.6 -214 46 1600
+    @wait 1100
+    @pose gloam smirk
+    @wait 900
+    > The king had his head on one side. One corner of his mouth had gone up. He did not seem to know that it had.
+    @wait 900
+    @pose gloam smile
+    @wait 900
+    > And then, a bit later, the other one went up after it.
+    @wait 1900
+    fizz: You're DOING it!
+    gloam: Doing what?
+    @wait 1100
+    @emote grudge tear
+    grudge: Nothing, my lord.
+    @wait 1700
+    @near 1 1400
+    @pose gloam -
+    gloam: Did she talk a lot?
+    @wait 1300
+    grudge: ...She did, my lord. Why do you ask?
+    gloam: She looks as if she's just about to.
+    @wait 2200
+    ? likeness
+      murmur: Otty had got the sock right.
+      gloam: She'd got ALL of it right. She did it off my fingers.
+      @wait 1300
+    keeper (worry): But that isn't a bit like her.
+    @wait 1900
+    keeper (worry): ...Is it?
+    @wait 1300
+    gloam: It's the only one with anybody in.
+    @wait 2600
+    keeper (sad): I've dusted that wall every morning since I was fourteen. I thought that it was a bit of damp.
+    @wait 1900
+    gloam: Have you got a nail?
+    @wait 900
+    @prop hungsketch 60 30 2
+    @sfx knock
+    @song tea
+    @wait 1100
+    > They put her up on the gatepost, the right way round, where there was some light. Out of the whole of the Hall it was the only one that was hanging up.
+    @wait 1500
+    keeper (worry): What about the others, sir? I can't leave them lying about.
+    @wait 1100
+    gloam: You could turn them round. So that they can see her.
+    @wait 1900
+    @fade out 1500
+    > And when they looked back from the bend in the road, he was still at it. He had got six hundred noble ladies leaning up against things, all over the lawn. He was going along the rows, making sure that nobody had got anybody in front of them.
+    @wait 1100`, 'region3'],
+
   // --- the night before ----------------------------------------------------------------
   'eve-3': ['camp', 3, `
     @party -110
@@ -263,9 +379,12 @@ export const CROWN_SCENES: Record<string, [SetName, number, string, string?]> = 
   // --- King Aldous ---------------------------------------------------------------------------
   'before-3': ['boss', 3, `
     @party -190
-    @at aldous 190 46 l
+    @prop palacesteps 190 30 2
+    @prop halfmast 392 -6 2
+    @at sentry 330 -75 l
+    @at aldous 190 -30 l
     @fade in 900
-    > He was standing in front of the gates by himself. He had a black coat on, and a black band on the sleeve of it. His crown was too big for him. Somebody had put a fold of paper in it, when he was nine, to keep it up. It was still there.
+    > He was standing at the top of his steps, in front of the gates, by himself. He had a black band on his sleeve. His crown was too big for him. Somebody had put a fold of paper in it, when he was nine, to keep it up. It was still there.
     @wait 700
     aldous: We don't see people without an appointment.
     gloam: I'm Lord Gloam.
@@ -291,11 +410,13 @@ export const CROWN_SCENES: Record<string, [SetName, number, string, string?]> = 
     > He had said "I". It seemed to have got out by itself.
     @wait 900
     aldous (sad): I asked YOU.
+    @walk aldous 188 -18 24
     @wait 1900
     aldous (sad): I wrote to you. I was nine. There wasn't anybody else who'd met her. I did it in my best writing.
     @wait 900
     > He put his hand in his coat. He did not have to feel about for it. It was a small white card, and it had been held so often that it had gone soft, like cloth.
     @wait 700
+    @walk aldous 186 -6 24
     aldous (sad): "His lordship is not at home."
     @emote grudge tear
     @wait 1900
@@ -307,6 +428,7 @@ export const CROWN_SCENES: Record<string, [SetName, number, string, string?]> = 
     @song -
     @wait 3000
     aldous (worry): You were IN?
+    @walk aldous 182 5 40
     gloam: I was in the next room. I was in a chair.
     @wait 1900
     grudge: It was I who wrote that, sir. He never saw your letter. He never saw any of them.
@@ -324,21 +446,31 @@ export const CROWN_SCENES: Record<string, [SetName, number, string, string?]> = 
     grudge: And then she stopped on for a bit.
     @wait 1100
     aldous (worry): How long?
-    @wait 2200
+    @near 1.8 -40 30 4200
+    @wait 700
     grudge: Forty years.
-    @wait 3400
+    @wait 3800
     gloam: ...Forty YEARS?
     grudge: Yes, my lord. She died in the chair next to yours. She was old. It was a Tuesday.
-    @wait 2600
-    > The king of Vigil had not moved. He was looking at the flags. You could see him start to add it up.
+    @wait 2200
+    @near 1.8 206 -34 1900
+    @face aldous r
     @wait 1500
+    > The king of Vigil had not moved. He was looking up at the flags. You could see him start to add it up.
+    @wait 1500
+    @face aldous l
     @song king
     aldous (worry): No. No, because it's a hundred YEARS. It's every DAY. There are people in the WALLS! I signed for them! I signed for every ONE of them!
     @wait 900
     aldous (panic): If you didn't kill her, then what have I DONE?
-    @wait 3000
-    > It was very quiet. Up on the wall one of the guards had taken his helmet off.
-    @wait 1100
+    @wait 2200
+    @near 1.8 330 -60 1500
+    @pose sentry sad
+    @sfx tink
+    @wait 2600
+    @near 1 1700
+    @wait 900
+    @walk aldous 172 17 24
     aldous (sad): Say that you did it.
     @wait 1500
     aldous (sad): Please.
@@ -354,12 +486,18 @@ export const CROWN_SCENES: Record<string, [SetName, number, string, string?]> = 
     @wait 1500
     gloam: You don't have to do that part. It isn't any better in there.
     @wait 2400
-    > For a moment you would have thought that he was going to come down the steps. He had got one foot out. Then somewhere behind him a door banged, and he looked round at it, as if he had been called in.
-    @wait 900
+    @walk aldous 158 30 20
+    @wait 1500
+    > He was on the bottom step. He had got one foot out over the grass. Then somewhere behind him a door banged, and he looked round at it, as if he had been called in.
+    @sfx slam
+    @face aldous r
+    @wait 1300
     aldous (panic): GUARDS! Shut the GATES! We don't want to HEAR it!
-    @walk aldous 360 30 220
+    @walk aldous 190 -18 150
     @wait 700
+    @face aldous l
     aldous (panic): Tell them... Tell them that we're NOT AT HOME!
+    @walk aldous 190 -34 150
     @gone aldous
     @sfx slam
     @quake 8 400

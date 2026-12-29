@@ -39,6 +39,8 @@ export interface Place {
   sails?: P;
   /** Played the first time that anybody ever sees it. */
   first?: string;
+  /** Where in the place it happens, if that is a good way in from the gate. */
+  stage?: P;
 }
 
 /** Draws a map with a few broad strokes. Everything starts as wood; x and y are in squares. */
@@ -430,6 +432,7 @@ const HAND: Record<string, () => Place> = {
     for (const [x, y, k, t] of [[25.4, 24.4, 'mourners', 'cabbage'], [34.6, 21.6, 'mourners2', 'oldmen'], [12.6, 20.6, 'mourners3', 'sisters']] as const) s.prop(k, x, y, { ...town(t), solid: [46, 20] });
     s.soul('tobit', VIGIL.tobit, 32.6, 17.6, true).soul('otty', VIGIL.otty, 46.6, 12.4, true);
     s.p.first = 'vigil';
+    s.p.stage = { x: 32.6 * SQ, y: 17.6 * SQ };
     return s.done();
   },
   letters: () => {

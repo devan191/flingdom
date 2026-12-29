@@ -230,10 +230,198 @@ export const COAST_SCENES: Record<string, [SetName, number, string, string?]> = 
     @wait 700
     > He went off along the quay. He did not bounce. The king noticed that he was the only one there who was not.`, 'party'],
 
+  // --- the Custom House ---------------------------------------------------------------------
+  'keep-2': ['ruin', 2, `
+    @party -300
+    @hide giltrubble
+    @hide anchor
+    @prop giftshelves 60 0 2
+    @prop customfront 60 0 2
+    @at dog 60 26 l
+    @pose dog sit
+    @at clerk 270 44 l
+    @fade in 1200
+    > There was only the front of the Custom House left. Nothing was holding it up. It had just not thought of falling down yet.
+    @wait 900
+    fizz: There's a DOG!
+    @wait 700
+    clerk: Oh, he's always there. He was put down as a payment, and he howled, so we gave him back. That's four years ago. He won't go home.
+    @wait 700
+    gloam: What's he waiting for?
+    clerk: I couldn't tell you, sir. There isn't a place for it on the form.
+    @wait 900
+    @sfx creak
+    @quake 3 500
+    gloop: I should come away from there, if I were you.
+    @emote clerk alarm
+    @walk clerk 340 70 200
+    @topple customfront 1100
+    @wait 1700
+    > It came down flat, all in one piece. The dog was sitting exactly where the door was.
+    @wait 1300
+    fizz (happy): He didn't even LOOK!
+    @wait 1500
+    @song -
+    > And behind it there were the shelves. They went all the way along, and all the way up, and there was a ticket on everything.
+    @wait 1900
+    @walk clerk 206 84 90
+    @face clerk l
+    gloam: What is it all?
+    @wait 900
+    clerk (worry): It's what makes them happy, sir. It comes in here to be weighed. I've done it for eleven years. It doesn't weigh anything. You put it on the scales, and the needle doesn't move.
+    @wait 1100
+    clerk (worry): And then they get on, to go home. And they've gone down by half a stone.
+    @wait 1500
+    @crowd town folk5,folk6,folk7,folk8 8 500 46 640 96 l 2
+    @drift town -180 0 110
+    > The people had come along the front with their suitcases. They stopped a good way back. "That's my teapot," said somebody.
+    @wait 900
+    > Nobody went and got anything. They had been given a ticket for it.
+    @wait 1900
+    @pose dog -
+    @wait 700
+    > It was the dog who went.
+    @walk dog 130 2 70
+    @walk dog -60 2 60
+    @wait 700
+    > He went along the bottom shelf with his nose down. He went past a good many things that anybody would have been glad to have.
+    @walk dog -170 2 60
+    @wait 500
+    @gone dog
+    @at dogback -170 2 l
+    @hop dogback 1
+    @item tag
+    > "STICK, ONE. WEIGHT, NIL."
+    @wait 1300
+    @item none
+    clerk (worry): That's Mr. Pellow's. He asked me if I was sure.
+    @wait 1100
+    @at pellow 320 60 l
+    @walk pellow 142 60 80
+    @walk dogback 90 58 130
+    @pose dogback sit
+    @wait 700
+    > He sat down in front of a man with a suitcase, and he waited.
+    @wait 1500
+    pellow (worry): Not now, boy. We're off in the morning.
+    @wait 1900
+    pellow (worry): You can't take a dog, you see. So there didn't seem to be a lot of sense in going on with it.
+    @wait 1100
+    @walk gloam -30 66 80
+    @near 1.4 70 40 1300
+    gloam: What does he want you to do?
+    pellow: Throw it.
+    gloam: Why?
+    @wait 700
+    pellow: So that he can bring it back.
+    gloam: And then what do you do?
+    pellow: You throw it again.
+    @wait 1100
+    gloam: How many times?
+    @wait 2400
+    pellow (sad): I don't know. We never got to the end of it.
+    @wait 2600
+    > He put down his suitcase. He had to undo his fingers to do it.
+    @wait 900
+    @near 1 900
+    @gone dogback
+    @at dog 90 58 l
+    @hop pellow 1
+    @sfx bark
+    @&throw stick 140 60 -226 92 900
+    @wait 200
+    @walk dog -212 92 430
+    @clear stick
+    @gone dog
+    @at dogback -212 92 r
+    @song party
+    @walk dogback 92 60 400
+    @hop town 1
+    @wait 500
+    pellow (laugh): He's still GOT it!
+    @gone dogback
+    @at dog 92 60 r
+    @hop pellow 1
+    @sfx bark
+    @&throw stick 150 60 278 96 800
+    @wait 150
+    @walk dog 270 96 430
+    @clear stick
+    @gone dog
+    @at dogback 270 96 l
+    @walk dogback 190 62 400
+    @wait 500
+    @hop fizz 4
+    fizz (happy): Do it in the SEA! Throw it in the SEA!
+    @emote gloam sweat
+    gloam: Not in the sea. What if he can't...
+    @gone dogback
+    @at dog 190 62 l
+    @hop pellow 1
+    @sfx fling
+    @&throw stick 150 60 -330 -44 1100
+    @wait 200
+    @walk dog -300 -8 460
+    @gone dog
+    @clear stick
+    @wait 2600
+    > It went quiet, all along the front. The king had both of his hands over his eyes.
+    @wait 2600
+    @at dogback -300 -8 r
+    @walk dogback -190 44 200
+    @hop dogback 3
+    @wait 500
+    fizz: I'm all WET!
+    @hop fizz 2
+    @wait 900
+    > He had brought it back. He shook himself over everybody, one at a time, so as to be fair.
+    @walk dogback 100 60 240
+    @pose dogback sit
+    @wait 1300
+    @prop bigscales 256 26 2
+    @song tea
+    clerk (worry): Mr. Pellow? Would you mind, sir? It's only for my own satisfaction.
+    @walk pellow 236 30 70
+    @wait 900
+    > He got up on the scales with the stick in his hand. The needle went round, and it kept on going round, and it stopped.
+    @wait 1100
+    clerk: Up by half a stone.
+    @wait 1500
+    > He looked at the stick. He looked at the dog. He got out his pencil, and then he stood there, because there was not a column for it.
+    @wait 1900
+    gloam: You'll have lost your place in the queue.
+    @wait 900
+    pellow: I expect that I have.
+    @wait 1300
+    pellow: Do you mind if I just...?
+    @wait 700
+    @gone dogback
+    @at dog 100 60 l
+    @hop pellow 1
+    @&throw stick 230 36 -420 70 1000
+    @sfx bark
+    @walk dog -480 70 430
+    @gone dog
+    @clear stick
+    @wait 700
+    @walk town~1 120 6 60
+    @wait 500
+    > Then the lady went and got her teapot. She looked round, to see if anybody minded. And when nobody did, she wrapped it up in a vest, and put it into her suitcase.
+    @walk town~1 300 50 60
+    @drift town -130 -34 60
+    @wait 1100
+    > By the time it was dark there was nothing on the shelves but the tickets.
+    @wait 900
+    @fade out 1500
+    > And they all went back, and sat down on their cases, and looked up. But that night there was something running up and down in front of them. It would not let them alone. It wanted somebody to throw it something.
+    @wait 900`, 'region2'],
+
   // --- the night before ----------------------------------------------------------------
   'eve-2': ['camp', 2, `
     @party -110
-    @prop skyship -170 -8 2
+    @hide crates
+    @prop farpier -190 0 2
+    @prop skyship -300 -44 1
     @fade in 1200
     > They made their fire on the breakwater. The golden ship hung over the harbour with every one of her lamps lit, and underneath her it was the last night again. You could hear somebody making the speech.
     @wait 900
@@ -242,12 +430,40 @@ export const COAST_SCENES: Record<string, [SetName, number, string, string?]> = 
     murmur: That's where it goes. They've left a gap for it.
     @wait 1200
     @song -
-    > Very late, when all the windows were dark, a rope came down out of the ship. Somebody climbed down it without his hat on. He walked out to the end of the pier, and turned round, and stood up straight, and faced the town.
-    @wait 1100
-    > It carried right across the water. "Ladies and gentlemen. Friends. There is something that I ought to have..."
+    @wait 900
+    > Very late, when all the windows were dark, a rope came down out of the ship.
+    @near 1.7 -170 -30 1600
+    @prop rope -300 -40 1.3
+    @sfx creak
+    @wait 900
+    @at barehead -300 -80 r
+    @fly barehead -300 -40 22
+    @wait 700
+    fizz: Who's THAT?
+    gloop: Sh.
+    @walk barehead 22 -40 46
+    @wait 900
+    @face barehead l
+    > He turned round at the end of the pier, and pulled his coat down straight, and faced the town. He had left his hat behind.
+    @wait 1300
+    barehead: Ladies and gentlemen.
+    @wait 1500
+    barehead: Friends.
+    @wait 1900
+    barehead (worry): There is something that I ought to have...
+    @wait 3400
+    @pose barehead sad
     @wait 2600
-    > And that was all. He stood there with his mouth open. After a while he shut it. He went back up the rope, and somebody pulled it in.
-    @wait 1200
+    > There was nobody there. There was only the water, going up and down under the boards.
+    @wait 1100
+    @pose barehead -
+    @walk barehead -300 -40 34
+    @fly barehead -300 -80 16
+    @gone barehead
+    @sfx creak
+    @clear rope
+    @near 1 1500
+    @wait 1500
     fizz: He ought to have WHAT?
     gloop: He doesn't know. That's as far as he gets.
     @wait 900
