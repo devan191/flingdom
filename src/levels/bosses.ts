@@ -67,6 +67,29 @@ function stacks(k: Kit): void {
   }
 }
 
+/** What came down, propped up on the quay. She has got no gold left on her, and she is still the biggest thing in the town. */
+function wreck(k: Kit): void {
+  const W = 430;
+  const c = W / 2;
+  // Two lots of trestles, with whatever was lying about pushed in between them.
+  const props = [0, 1].map((i) => k.tower(i ? W - 118 : 18, 0, 100, 2, { h: 46, wall: i ? 'stone' : 'iron', vary: 'wood', wallW: 18, floor: 'wood', slab: 12 }).top);
+  k.col('stone', c - 24, 0, 20, props[0]);
+  k.col('stone', c + 4, 0, 20, props[0]);
+  // The hull, in two halves, and it does not quite meet in the middle.
+  let y = props[0];
+  k.add('wood', 6, y, c - 6, 18);
+  k.add('wood', c, y, c - 6, 18);
+  y += 18;
+  k.seat('bombardier', 52, y);
+  k.seat('knight', W - 52, y);
+  // The wheelhouse. He has nailed the door shut from the inside.
+  k.seat('captain', c, y);
+  const top = k.storey(c - 82, y, 164, 78, { wall: 'iron', wallW: 17, floor: 'wood', slab: 14, over: 8 });
+  const nest = k.storey(c - 42, top, 84, 42, { wall: 'wood', wallW: 13, floor: 'wood', slab: 10 });
+  k.roof(c - 46, nest, 92, 50, true);
+  for (const x of [8, W - 98]) k.teeth(x, y, 20, 'gold', 10, 10, 10);
+}
+
 function appraisal(k: Kit): void {
   const w = 156;
   const cx = w / 2;
@@ -135,6 +158,7 @@ function airship(k: Kit): void {
     k.join('rope', deck, ball, x, top, x, top + up);
   });
   k.offLimits(ship); // the crew is hand-picked so she flies level
+  for (const p of k.pieces.slice(ship)) if ((p.mat === 'wood' || p.mat === 'iron') && !p.look) p.look = 'gilt';
 }
 
 function throne(k: Kit): void {
@@ -178,6 +202,7 @@ function throne(k: Kit): void {
 export const ENCORES: Arch[] = [
   { id: 'stilts', name: 'IT GOT UP AGAIN', regions: [0], kinds: ['boss'], build: stilts, special: 'walker', encore: true },
   { id: 'stacks', name: 'EVERYTHING HE EVER KEPT', regions: [1], kinds: ['boss'], build: stacks, special: 'gravity', encore: true },
+  { id: 'wreck', name: 'SHE CAN STILL FLOAT', regions: [2], kinds: ['boss'], build: wreck, encore: true },
 ];
 
 export const BOSSES: Arch[] = [

@@ -87,7 +87,7 @@ describe('the road', () => {
     });
     expect(wrong.slice(0, 20)).toEqual([]);
   });
-  it.each([0, 1])('joins the rooms of every village both ways (%i)', (land) => {
+  it.each(HAND_MADE.map((_, i) => i))('joins the rooms of every village both ways (%i)', (land) => {
     const rooms = new Map(places.filter(([id]) => HAND_MADE[land].includes(id)));
     for (const p of rooms.values()) expect(p.region).toBe(land);
     const links = new Map<string, string>();

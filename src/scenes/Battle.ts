@@ -372,11 +372,11 @@ export class Battle extends Phaser.Scene {
     this.backs = [];
     this.chatter.clear();
     this.travel = this.encore ? STAGGER : TRAVEL;
-    // One walks back on. The other turns the weight of everything over, and lets it down from above.
-    const sky = this.encore && this.setup.region === 1;
+    // One walks back on. One turns the weight of everything over, and lets it down from above, and one was up there already.
+    const sky = this.encore && this.falls;
     this.high = sky ? ARENA_H : 0;
     this.slide = sky ? 0 : this.encore ? ARENA_W * 0.7 : ARENA_W;
-    if (sky) audio.gravity('low');
+    if (sky) { if (this.setup.region === 1) audio.gravity('low'); else audio.boss(); }
     this.syncSprites(1);
     this.panelling();
     if (!this.encore) this.life.next();
@@ -385,6 +385,8 @@ export class Battle extends Phaser.Scene {
     this.reload();
     audio.stomp();
   }
+  /** Whether the second half of this lord comes down out of the sky. */
+  private get falls(): boolean { return this.setup.region === 1 || this.setup.region === 2; }
   private roll(dt: number): void {
     this.travel = Math.max(0, this.travel - dt);
     const span = this.encore ? STAGGER : TRAVEL;
@@ -394,7 +396,7 @@ export class Battle extends Phaser.Scene {
       // It comes back by itself, one heavy step at a time, over what is left of the first one.
       const steps = 7;
       const k = t * steps;
-      const sky = this.setup.region === 1;
+      const sky = this.falls;
       if (sky) this.high = Math.round(ARENA_H * (1 - Math.min(1, t * 1.02) ** 1.6));
       else this.slide = Math.round(ARENA_W * 0.7 * (1 - Math.min(1, (Math.floor(k) + Math.min(1, (k % 1) * 1.7)) / steps)));
       if (!sky && Math.floor(k) !== Math.floor((1 - (this.travel + dt) / span) * steps)) { audio.stomp(); this.fx.shake(6, 220); }

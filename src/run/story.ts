@@ -9,8 +9,8 @@ import type { BattleResult, NodeKind } from './types';
 
 /** Throws in every battle of the story, shared between whoever is there. */
 export const THROWS = 5;
-/** A lord of the road takes about seven good throws, so that nobody ends a chapter by accident. */
-export const STOUT = 3;
+/** A lord of the road takes about seven good throws, so that nobody ends a chapter by accident. The later ones are tougher to begin with. */
+export const STOUT = [3, 3, 2.4, 2.4];
 
 interface Stop { kind: NodeKind; row: number; next: number[]; sign: string }
 /** Three ways out of Lantern Row, one road in the end. Each stop knows what its signpost says. */
@@ -38,13 +38,25 @@ const AUDIT: Stop[] = [
   { kind: 'rest', row: 4, next: [8], sign: 'The far shore' },
   { kind: 'boss', row: 5, next: [], sign: 'The Appraiser' },
 ];
-const LANDS = [MARCHES, AUDIT];
+/** Along the front, or up over the salt road. */
+const COAST: Stop[] = [
+  { kind: 'battle', row: 0, next: [2, 3], sign: 'The lamp works' },
+  { kind: 'battle', row: 0, next: [2, 3], sign: 'The rope house' },
+  { kind: 'shop', row: 1, next: [4, 5], sign: 'The sea wall' },
+  { kind: 'treasure', row: 1, next: [4, 5], sign: 'The salt road' },
+  { kind: 'battle', row: 2, next: [6], sign: 'The dry dock' },
+  { kind: 'battle', row: 2, next: [6], sign: 'The gilding sheds' },
+  { kind: 'elite', row: 3, next: [7], sign: 'The Custom House' },
+  { kind: 'rest', row: 4, next: [8], sign: 'The breakwater' },
+  { kind: 'boss', row: 5, next: [], sign: 'The Any Day Now' },
+];
+const LANDS = [MARCHES, AUDIT, COAST];
 /** As far as the story has been told. */
 export const LAST_LAND = LANDS.length - 1;
 export const storyMap = (region = 0): MapNode[] => LANDS[region].map(({ kind, row, next }, id) => ({ id, row, col: id % 3, kind, next: [...next], jx: 0, jy: 0 }));
 export const signOf = (region: number, id: number): string => LANDS[region][id].sign;
 /** Buildings that would be out of place on these roads. */
-export const NOT_HERE = [['gourds', 'dairy', 'circus', 'greenhouse', 'archive', 'tavern', 'treehouse'], ['greenhouse', 'gardens', 'museum', 'bathhouse', 'thinktank', 'scaffolding']];
+export const NOT_HERE = [['gourds', 'dairy', 'circus', 'greenhouse', 'archive', 'tavern', 'treehouse'], ['greenhouse', 'gardens', 'museum', 'bathhouse', 'thinktank', 'scaffolding'], ['treehouse', 'thinktank', 'frozenvault', 'palace', 'ziggurat', 'mould', 'scaffolding', 'tavern']];
 
 const nameOf = (kind: MonsterKind): string => { const p = PARTY.find((q) => CAST[q].key === kind); return p ? CAST[p].name : MONSTERS[kind].name; };
 /** Everybody keeps their own place in the line, whoever has grown and whoever is new. */

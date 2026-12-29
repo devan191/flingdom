@@ -44,6 +44,7 @@ const QUIET: Partial<Record<string, string>> = {
   grudge: '> He is keeping an eye on the road. You find that you do not mind the quiet.',
   murmur: '> He is humming. When he sees you looking, he does it more quietly, and then he remembers, and does it louder.',
   fizz: '> He is much too excited to talk.\n@hop them 2',
+  gloop: '> He looks behind you, to see if there is anybody else. Then he looks at you, and nods.',
 };
 const FLOATS = new Set(['ghost', 'bat']);
 
@@ -91,7 +92,7 @@ export class World extends Phaser.Scene {
   protected keepsake: Phaser.GameObjects.GameObject[] = [];
   protected weather!: Phaser.GameObjects.Graphics;
   protected rain = false;
-  protected setup: { blueprint: Blueprint } | null = null;
+  protected setup: { blueprint: Blueprint; further: Blueprint[] } | null = null;
 
   constructor(key = 'world') {
     super(key);
@@ -171,25 +172,48 @@ export class World extends Phaser.Scene {
     const set = this.data_.scene && SCENES[this.data_.scene].set;
     this.hill = null;
     if (set === 'boss') {
-      // Behind the brow of the hill, until it gets up.
-      const [plan] = this.setup ? [this.setup.blueprint] : makeSiege({ region: room.region, kind: 'boss', depth: 7, difficulty: 1, seed: 1 });
+      // Behind the brow of the hill, until it gets up. The ship is in the sky already, for as long as she lasts.
+      const all = this.setup ? [this.setup.blueprint, ...this.setup.further] : makeSiege({ region: room.region, kind: 'boss', depth: 7, difficulty: 1, seed: 1 });
+      const plan = all.find((b) => b.special) ?? all[0];
       const x = room.anchor + 230;
       this.hill = this.fortress(plan, x, 296, 0.5);
       // Two in every leg, one on top of the other.
       const wide = plan.width * 0.5;
-      for (let i = 0; i < 4; i++) {
+      if (room.region === 0) for (let i = 0; i < 4; i++) {
         const at = x - wide / 2 + 18 + (i * (wide - 36)) / 3;
         this.hill.add(this.add.rectangle(at, 296, 34, 56, num(C.ink)).setOrigin(0.5, 0));
         for (const y of [322, 347]) this.hill.add(this.add.image(at, y, 'golem-blink').setOrigin(0.5, 1).setScale(26 / this.textures.getFrame('golem-blink').height).setTint(0xc0b8b0));
       }
       this.under.add(this.hill);
-      this.hill.y = 420;
+      this.hill.y = room.region > 1 && this.data_.scene!.startsWith('before') ? 0 : 420;
     }
     if (set === 'camp') this.fire(480, 46);
   }
   protected put<T extends Phaser.GameObjects.Image | Phaser.GameObjects.Container | Phaser.GameObjects.Ellipse>(o: T, depth: number): T {
     this.stage.add(o.setDepth(depth));
     return o;
+  }
+  /** Somebody small, going over in a hurry. */
+  private flyby(key: string, x: number): void {
+    const s = this.add.sprite(x, 236, this.frame(key, 'fly')).setScale(1.5).setDepth(24);
+    let up = true;
+    const flap = this.time.addEvent({ delay: 110, loop: true, callback: () => s.setTexture(this.frame(key, (up = !up) ? 'fly' : 'idle')) });
+    this.tweens.add({ targets: s, y: 34, duration: 3400, ease: 'Sine.In' });
+    this.tweens.add({ targets: s, x: x - 720, scale: 0.7, duration: 3400, ease: 'Quad.In', onComplete: () => { flap.remove(); s.destroy(); } });
+  }
+  /** A great many small people, all jumping on the same head. */
+  private shower(key: string, onto: Speaker, ms: number): void {
+    const one = () => {
+      const a = this.actors.get(onto);
+      if (!a || !this.scene.isActive()) return;
+      const [tx, ty] = [a.x + Math.random() * 20 - 10, a.img.y - a.img.displayHeight + 8];
+      const s = this.put(this.add.image(tx + 240 + Math.random() * 260, 430 + Math.random() * 50, this.frame(key, 'fly')).setOrigin(0.5, 1).setScale(1.5), 520);
+      s.setTint(Phaser.Display.Color.GetColor(200 + Math.random() * 55, 255, 200 + Math.random() * 55));
+      const over = Math.random() < 0.5 ? 1 : -1;
+      this.tweens.add({ targets: s, x: tx, duration: 760, onComplete: () => this.tweens.add({ targets: s, x: tx + over * (260 + Math.random() * 260), duration: 900, onComplete: () => s.destroy() }) });
+      this.tweens.chain({ targets: s, tweens: [{ y: ty - 90 - Math.random() * 60, duration: 420, ease: 'Quad.Out' }, { y: ty, duration: 340, ease: 'Quad.In' }, { y: ty - 80, duration: 330, ease: 'Quad.Out' }, { y: 540, duration: 570, ease: 'Quad.In' }] });
+    };
+    this.time.addEvent({ delay: reducedMotion() ? 700 : 110, repeat: Math.floor(ms / (reducedMotion() ? 700 : 110)), callback: one });
   }
   protected place(t: Thing): Phaser.GameObjects.Sprite {
     const { key, moves } = ensureScenery(this, t.k);
@@ -247,6 +271,10 @@ export class World extends Phaser.Scene {
     const c = CAST[who];
     const a = this.join({ id: who, key: (PARTY as readonly string[]).includes(who) ? this.form(c.key) : c.key, name: c.name, pitch: c.pitch, x, y, left });
     if (c.tint) a.img.setTint(c.tint);
+    if (c.size) a.img.setScale(2 * c.size[0], 2 * c.size[1]);
+    // Somebody who went off for a while, and has come back to their place in the line.
+    const at = this.party.findIndex((p) => p.id === who);
+    if (at >= 0) this.party[at] = a;
     return a;
   }
   /** The first piece has come back to him, a moment ago. */
@@ -572,6 +600,8 @@ export class World extends Phaser.Scene {
       case 'face': if (a) a.left = args[1] === 'l'; break;
       case 'pose': if (a) a.pose = args[1] === '-' ? '' : args[1]; break;
       case 'hop': if (a) a.hops = n(1, 1); break;
+      case 'flyby': if (!this.hurry) this.flyby(args[0], mid + n(1)); break;
+      case 'shower': if (!this.hurry) this.shower(args[0], args[1] as Speaker, n(2, 4000)); break;
       case 'emote': if (a) { this.showEmote(a, args[1] as Emote); return this.pause(420); } break;
       case 'gone': a?.img.destroy(); a?.shadow.destroy(); a?.emote?.img.destroy(); if (a) this.actors.delete(a.id); break;
       case 'prop': {
@@ -663,7 +693,7 @@ export class World extends Phaser.Scene {
   protected feel(name: string): void {
     const color = FEELING[name] ?? C.cream0;
     audio.evolve();
-    const word = centred(this, VIEW_W / 2, 110, name, 7, color).setDepth(55);
+    const word = centred(this, VIEW_W / 2, 214, name, 7, color).setDepth(55);
     this.tweens.add({ targets: word, alpha: 0, delay: 1300, duration: 500, onComplete: () => word.destroy() });
     if (reducedMotion()) return;
     word.setScale(0.2);

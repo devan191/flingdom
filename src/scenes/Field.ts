@@ -14,6 +14,7 @@ import { save } from '../store';
 import { deal, hear, metOn } from '../story/deal';
 import { COUNTED, FIZZ, ROADS, type Folk, type Road } from '../story/folk';
 import { ARRIVE_HUSH, MURMUR } from '../story/hush';
+import { ARRIVE_TARRY, GLOOP } from '../story/tarry';
 import { parse, type Step } from '../story/parse';
 import { ARRIVE, SEE, type Quest } from '../story/row';
 import { CAST, PARTY, type Speaker } from '../story/script';
@@ -32,17 +33,18 @@ const CLOSED = [
   '> Somebody has stacked crates across the way back. "NO RETURNS," they say.',
   '> The hedge has been grown across the path. It must have taken years, or a wizard.',
 ];
-/** Who is hiding in each land, what they are hiding in, and what is said when you find them, or when you do not. */
 /** Whether everybody who speaks in this has been found yet. */
 const allHere = (r: RunState, text: string): boolean => PARTY.every((p) => !new RegExp(`^\\s*${p}( \\(\\w+\\))?:`, 'm').test(text) || r.roster.some((u) => u.kind === CAST[p].key));
-interface Hider { who: (typeof PARTY)[number]; look: string; empty: 'outlantern' | 'outfiling'; found: string; late: string; after: string }
+/** Who is hiding in each land, what they are hiding in, and what is said when you find them, or when you do not. */
+interface Hider { who: (typeof PARTY)[number]; look: string; empty: 'outlantern' | 'outfiling' | 'outpost'; found: string; late: string; after: string }
 const HIDERS: Hider[] = [
   { who: 'fizz', look: SEE.orchard, empty: 'outlantern', found: FIZZ.found, late: FIZZ.late, after: FIZZ.after },
   { who: 'murmur', look: MURMUR.after, empty: 'outfiling', found: MURMUR.found, late: MURMUR.late, after: MURMUR.after },
+  { who: 'gloop', look: GLOOP.after, empty: 'outpost', found: GLOOP.found, late: GLOOP.late, after: GLOOP.after },
 ];
-const FIRST: Record<string, string> = { row: ARRIVE, hush: ARRIVE_HUSH };
+const FIRST: Record<string, string> = { row: ARRIVE, hush: ARRIVE_HUSH, tarry: ARRIVE_TARRY };
 /** Whoever waits at the end of each road. */
-const LORDS: Speaker[] = ['reginald', 'appraiser'];
+const LORDS: Speaker[] = ['reginald', 'appraiser', 'escrow'];
 const isFort = (k: string): boolean => k === 'battle' || k === 'elite' || k === 'boss';
 const keyOf = (r: RunState): string => `${r.loop}/${r.region}/${r.path.length}`;
 
@@ -153,7 +155,7 @@ export class Field extends World {
   /** The filing cabinet with somebody in it. */
   private tray: Phaser.GameObjects.Sprite | null = null;
   protected override direct(verb: string, args: string[], find: (id: string) => Actor | undefined): Promise<void> | undefined {
-    if (verb === 'clear' && (args[0] === 'lamp' || args[0] === 'drawer')) return void this.douse();
+    if (verb === 'clear' && (args[0] === 'lamp' || args[0] === 'drawer' || args[0] === 'post')) return void this.douse();
     if (verb === 'prop' && (args[0] === 'shutfiling' || args[0] === 'filing') && this.tray) return void this.tray.setTexture(ensureScenery(this, args[0]).key);
     return super.direct(verb, args, find);
   }

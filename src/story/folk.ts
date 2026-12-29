@@ -1,6 +1,7 @@
 /** Everybody you can stop and talk to on the road, and everything you can stop and look at. "them" is whoever is being spoken to. */
 import type { Scenery } from '../art/world';
 import { SNOW_ROAD, SNOW_TALK } from './folk2';
+import { COAST_ROAD, COAST_TALK } from './folk3';
 
 export interface Folk { key: string; name: string; pitch: number; text: string; /** What they say if you stop to talk again. */ again: string }
 
@@ -466,6 +467,9 @@ export const TREASURE: string[] = [
 export const ROADS: Road[] = [
   { folk: FOLK, guards: GUARDS, elites: ELITES, rematch: REMATCH, freed: FREED, wake: WAKE, peddler: PEDDLER, campsite: CAMPSITE, treasure: TREASURE },
   SNOW_ROAD,
+  COAST_ROAD,
 ];
+/** What each land gives them to talk about. The first has nothing of its own: it is all in the pool below. */
+const TALK: Partial<Record<string, string[]>>[] = [{}, SNOW_TALK, COAST_TALK];
 /** What a friend might say in this land, newest first. */
-export const talkOf = (who: string, region: number): string[] => [...(region === 1 ? SNOW_TALK[who] ?? [] : []), ...(PARTY_TALK[who] ?? [])];
+export const talkOf = (who: string, region: number): string[] => [...(TALK[region]?.[who] ?? []), ...(PARTY_TALK[who] ?? [])];

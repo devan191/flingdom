@@ -3,7 +3,7 @@ import { finish, person, type FoePose } from './heroes';
 import { C } from './palette';
 import { Px } from './px';
 
-export const VILLAGERS = ['hob', 'nan', 'ivy', 'pip', 'crisp', 'bram', 'wilf', 'bea', 'dorcas', 'amos', 'lamb'] as const;
+export const VILLAGERS = ['hob', 'nan', 'ivy', 'pip', 'crisp', 'bram', 'wilf', 'bea', 'dorcas', 'amos', 'lamb', 'snell', 'dot', 'mab', 'ned', 'halloway', 'posy'] as const;
 export type Villager = (typeof VILLAGERS)[number];
 
 /** Two sisters, one pattern, different wool. */
@@ -85,6 +85,55 @@ const PEOPLE: Record<Villager, (pose: FoePose) => Px> = {
     for (const x of [11, 18]) p.rect(x, 14, 5, 1, C.gold2).rect(x, 18, 5, 1, C.gold2).rect(x, 14, 1, 5, C.gold2).rect(x + 4, 14, 1, 5, C.gold2);
     p.rect(16, 15, 2, 1, C.gold2).rect(12, 25, 10, 2, '#ffffff').rect(16, 27, 2, 2, C.imp1);
     p.ball(23, 35, 3, 3, [C.steel1, C.steel2]).rect(22, 34, 2, 2, C.royal2); for (const x of [20, 23, 26]) p.rect(x, 37, 1, 4, C.steel1);
+    return finish(p);
+  },
+  // Minds the lamps on the front. An oilskin, a drip on the end of his nose, and a pole.
+  snell(pose) {
+    const p = person({ top: [C.butter, C.gold1, C.gold2], robe: true, wide: 1, hair: C.steel1 }, pose);
+    p.ball(17, 9, 8, 6, [C.butter, C.gold1, C.gold2]).rect(6, 12, 22, 2, C.gold2).rect(6, 12, 22, 1, C.butter).rect(22, 13, 7, 2, C.gold3);
+    p.rect(9, 18, 2, 6, C.steel1).rect(23, 18, 2, 6, C.steel1).rect(16, 25, 2, 15, C.gold3); for (const y of [27, 31, 35]) p.rect(18, y, 2, 1, C.wood3);
+    p.set(17, 21, C.glass1).rect(30, 5, 1, 36, C.wood1).rect(31, 5, 1, 36, C.wood3).rect(28, 2, 4, 2, C.steel1).rect(28, 2, 1, 5, C.steel2);
+    return finish(p);
+  },
+  // Six. A coat that is ready to go, and a label on it with her name.
+  dot(pose) {
+    const p = person({ top: [C.coral, C.imp1, C.imp2], robe: true, hair: C.imp0 }, pose);
+    p.ball(17, 9, 8, 5, [C.coral, C.imp0, C.wood1]);
+    for (const x of [5, 25]) p.ball(x + 2, 15, 3, 4, [C.coral, C.imp0, C.wood1]).rect(x + 1, 11, 3, 2, C.slime1);
+    p.rect(13, 18, 1, 1, C.wood1).rect(20, 18, 1, 1, C.wood1).rect(16, 26, 2, 14, C.imp3); for (const y of [27, 31, 35]) p.rect(14, y, 2, 2, C.gold1);
+    p.rect(20, 28, 6, 4, C.cream0).rect(20, 28, 6, 1, '#ffffff').rect(21, 30, 4, 1, C.lord3).rect(8, 24, 18, 2, C.slime2);
+    return finish(p);
+  },
+  // Thirty now. Rolled sleeves, earth on her apron, and a leaf in her hair.
+  mab(pose) {
+    const p = person({ top: [C.glass1, C.glass2, C.glass3], robe: true, hair: C.wood3 }, pose);
+    p.ball(17, 9, 8, 5, [C.wood1, C.wood2, C.wood3]).rect(8, 11, 3, 13, C.wood2).rect(23, 11, 3, 13, C.wood3).ball(25, 24, 2.4, 3, [C.wood2, C.wood3]);
+    p.rect(12, 5, 4, 2, C.slime1).rect(14, 4, 3, 2, C.slime2).rect(12, 26, 10, 13, C.wood1).rect(12, 26, 1, 13, C.wood0).rect(21, 26, 1, 13, C.wood3).rect(14, 32, 6, 4, C.wood2).rect(15, 30, 2, 3, C.slime1).rect(17, 29, 1, 3, C.slime2);
+    return finish(p);
+  },
+  // Was the lookout once. A blue jersey, a grey beard, and eyes that are used to a long way off.
+  ned(pose) {
+    const p = person({ top: [C.blue2, C.blue3, C.deep1], legs: C.steel3, wide: 1, hair: C.steel1 }, pose);
+    p.ball(17, 9, 8, 5, [C.blue1, C.blue2, C.blue3]).rect(9, 11, 16, 3, C.blue2).rect(9, 11, 16, 1, C.blue1).ball(17, 3, 2, 2, [C.steel0, C.steel1]);
+    const mouth = pose === 'talk' || pose === 'laugh' || pose === 'panic';
+    for (let j = 0; j < 6; j++) p.rect(10 + (j >> 1), 21 + j, 14 - (j >> 1) * 2, 1, j % 2 ? C.steel1 : C.steel0);
+    if (mouth) p.rect(14, 21, 6, 3, C.ink).rect(15, 23, 4, 1, C.imp1); else p.rect(14, 22, 6, 1, C.steel3);
+    for (const y of [28, 31]) for (let x = 9; x < 25; x += 2) p.rect(x, y + ((x >> 1) % 2), 1, 1, C.blue1);
+    return finish(p);
+  },
+  // Keeps the inn where it is always the last night. Her good dress, and her hat, and her coat over her arm.
+  halloway(pose) {
+    const p = person({ top: [C.pink, C.rose, C.plum], robe: true, wide: 2, hair: C.steel1 }, pose);
+    p.ball(17, 9, 9, 5, [C.steel0, C.steel1, C.steel2]).rect(6, 9, 22, 2, C.plum).ball(17, 6, 7, 4, [C.rose, C.plum, C.night1]).ball(23, 5, 3, 3, [C.butter, C.gold1, C.gold2]).rect(25, 1, 1, 4, C.slime1);
+    p.rect(10, 25, 14, 2, '#ffffff').ball(17, 28, 2, 2, [C.gold0, C.gold1]); for (let x = 9; x < 26; x += 3) p.rect(x, 38, 2, 2, C.pink);
+    p.rect(3, 30, 7, 9, C.wood2).rect(3, 30, 2, 9, C.wood1).rect(8, 30, 2, 9, C.wood3);
+    return finish(p);
+  },
+  // The Passage Office. A straw boater, a badge, and her lips just about to do something.
+  posy(pose) {
+    const p = person({ top: ['#ffffff', C.cream0, C.cream2], legs: C.blue2, hair: C.gold2 }, pose);
+    p.ball(17, 10, 9, 5, [C.gold1, C.gold2, C.gold3]).rect(8, 12, 3, 9, C.gold2).rect(23, 12, 3, 9, C.gold3).rect(6, 10, 22, 2, C.butter).rect(10, 5, 14, 5, C.butter).rect(10, 8, 14, 2, C.blue1).rect(10, 5, 14, 1, '#ffffff');
+    for (let y = 25; y < 35; y += 2) p.rect(10, y, 14, 1, C.blue1); p.rect(10, 34, 14, 6, C.blue2).rect(10, 34, 4, 6, C.blue1).rect(14, 25, 6, 3, C.blue2).rect(16, 28, 2, 3, C.blue3).ball(22, 28, 2, 2, [C.gold0, C.gold1, C.gold2]);
     return finish(p);
   },
   // The ferryman. One horn, a blanket for a coat, and nothing on his feet.

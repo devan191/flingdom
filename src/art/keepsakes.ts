@@ -3,7 +3,7 @@ import { Px } from './px';
 
 const W = '#ffffff';
 /** Things worth holding up to look at. */
-export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'egg' | 'mirror' | 'ticket'): Px {
+export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'egg' | 'mirror' | 'ticket' | 'musicbox'): Px {
   if (kind === 'mirror') {
     // A small hand mirror. The glass is a good deal deeper than the mirror is.
     const p = new Px(30, 44);
@@ -14,6 +14,17 @@ export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bel
     // Something in there, a long way back.
     p.rect(14, 16, 3, 5, C.deep1).rect(15, 14, 1, 2, C.deep1);
     p.rect(12, 27, 5, 15, C.steel2).rect(12, 27, 2, 15, C.steel1).rect(16, 27, 1, 15, C.steel3).rect(11, 30, 7, 2, C.steel0).rect(11, 40, 7, 3, C.steel1).rect(13, 34, 2, 3, C.slime2).rect(12, 37, 2, 2, C.slime3);
+    return p.outline(C.ink);
+  }
+  if (kind === 'musicbox') {
+    // Walnut, with a key in the side, and a lid that has never quite shut.
+    const p = new Px(42, 36);
+    for (let j = 0; j < 9; j++) p.rect(7 - (j >> 2), 2 + j, 28, 1, j < 2 ? C.wood0 : C.wood1);
+    p.rect(9, 5, 22, 5, C.imp3).rect(9, 5, 22, 1, C.night0).rect(11, 7, 18, 3, C.imp2);
+    p.rect(4, 13, 32, 17, C.wood1).rect(4, 13, 32, 2, C.wood0).rect(4, 27, 32, 3, C.wood3).rect(33, 13, 3, 17, C.wood2).rect(3, 30, 5, 3, C.gold2).rect(31, 30, 5, 3, C.gold3);
+    p.rect(8, 11, 22, 2, C.steel2); for (let x = 9; x < 30; x += 2) p.rect(x, 10 + ((x * 7) % 3 ? 0 : 1), 1, 2, C.gold1);
+    p.rect(9, 18, 18, 7, C.gold3).rect(10, 19, 16, 5, C.wood3); for (const [x, y] of [[12, 21], [15, 20], [18, 22], [21, 20]]) p.rect(x, y, 2, 2, C.gold1).rect(x + 1, y - 2, 1, 2, C.gold0);
+    p.rect(36, 20, 3, 2, C.gold2).ellipse(40, 18, 1.6, 2.2, C.gold1).ellipse(40, 24, 1.6, 2.2, C.gold2);
     return p.outline(C.ink);
   }
   if (kind === 'ticket') {

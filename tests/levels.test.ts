@@ -69,7 +69,7 @@ describe('makeFortress', () => {
       expect(plans.length).toBe(3);
       expect(new Set(plans.map((p) => p.id)).size).toBe(3);
     }
-    expect(makeSiege({ region: 2, kind: 'boss', depth: 7, difficulty: 1, seed: 4 }).map((p) => p.special ?? '')).toEqual(['', 'airship']);
+    expect(makeSiege({ region: 2, kind: 'boss', depth: 7, difficulty: 1, seed: 4 }).map((p) => p.special ?? '')).toEqual(['', 'airship', '']);
   });
   it('bosses have their props', () => {
     const boss = (region: number) => makeFortress({ region, kind: 'boss', depth: 7, difficulty: 1, seed: 9 });

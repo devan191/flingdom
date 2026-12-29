@@ -2,7 +2,7 @@
  * The whole soundtrack, written as text. Every tune is original.
  * One bar per line, one token per eighth note: "-" holds, "." rests.
  */
-export type SongName = 'title' | 'map' | 'shop' | 'region0' | 'region1' | 'region2' | 'region3' | 'war0' | 'war1' | 'war2' | 'war3' | 'boss' | 'king' | 'tea' | 'edie';
+export type SongName = 'title' | 'map' | 'shop' | 'region0' | 'region1' | 'region2' | 'region3' | 'war0' | 'war1' | 'war2' | 'war3' | 'boss' | 'king' | 'tea' | 'edie' | 'box' | 'party' | 'wren';
 export type Wave = 'thin' | 'reed' | 'square' | 'triangle' | 'sine' | 'bell' | 'noise' | 'piano' | 'strings';
 type Bar = [chord: string, melody: string];
 
@@ -356,6 +356,67 @@ const DEFS: Record<SongName, SongDef> = {
       B: [
         ['Bb', 'F5 - - D5 - -'], ['F', 'C5 - - A4 - -'], ['Gm', 'Bb4 - D5 G5 - -'], ['C', 'E5 - - - . .'],
         ['Am', 'C5 - - E5 - -'], ['Dm', 'D5 - F5 A5 - -'], ['Bb', 'F5 - D5 Bb4 - -'], ['C', 'C5 - - G4 - -'],
+      ],
+    },
+  },
+  // The same tune, out of a box. It has never got past the middle.
+  box: {
+    step: 0.32, barSteps: 6, strong: [0], pad: 0,
+    lead: { wave: 'bell', vol: 0.34, len: 2.2, echo: true },
+    bass: { wave: 'bell', vol: 0.12, len: 2, pattern: 'R.....' },
+    chords: { wave: 'bell', vol: 0.05, len: 1.4, echo: true, pattern: '..1.2.' },
+    drums: '......', extraDrums: '......', extraArp: '......',
+    order: 'AA',
+    sections: {
+      A: [
+        ['F', 'C5 - A4 C5 F5 -'], ['C', 'E5 - - G4 - -'], ['Dm', 'D5 - A4 D5 F5 -'], ['Bb', 'D5 - - - - -'],
+        ['Gm', 'Bb4 - D5 G5 - F5'], ['C', 'E5 - . . . .'], ['C', '. . . . . .'], ['C', '. . . . . .'],
+      ],
+    },
+  },
+  // What Tarry thinks comes next. Everybody at once, and somebody banging a table.
+  party: {
+    step: 60 / 132 / 2, barSteps: 6, strong: [0], pad: 0.03,
+    lead: { wave: 'reed', vol: 0.24, len: 1.7, echo: true },
+    bass: { wave: 'triangle', vol: 0.5, len: 1.6, pattern: 'R..5..' },
+    chords: { wave: 'piano', vol: 0.14, len: 1.2, pattern: '..x..x' },
+    drums: 'b..h..', extraDrums: 'b.hb.h', extraArp: '0.1.2.',
+    order: 'ABAC',
+    sections: {
+      A: [
+        ['F', 'C5 - A4 C5 F5 -'], ['C', 'E5 - C5 G4 - -'], ['Dm', 'D5 - A4 D5 F5 -'], ['Bb', 'D5 - C5 Bb4 - -'],
+        ['Gm', 'Bb4 - D5 G5 - F5'], ['C', 'E5 - D5 C5 - -'], ['Bb', 'D5 - Bb4 F4 - G4'], ['F', 'A4 - C5 F5 - -'],
+      ],
+      B: [
+        ['F', 'A5 - F5 C5 F5 A5'], ['C', 'G5 - E5 C5 - E5'], ['Bb', 'F5 - D5 Bb4 D5 F5'], ['F', 'C5 - A4 F4 - -'],
+        ['Gm', 'G5 - F5 D5 - Bb4'], ['Dm', 'A4 D5 F5 A5 - -'], ['C', 'G5 F5 E5 D5 - C5'], ['F', 'F5 - - C5 F5 -'],
+      ],
+      C: [
+        ['Bb', 'F5 - D5 F5 Bb5 -'], ['F', 'A5 - F5 C5 - -'], ['Gm', 'Bb4 - D5 G5 - Bb5'], ['C', 'G5 - E5 C5 - -'],
+        ['Am', 'C5 - E5 A5 - G5'], ['Dm', 'F5 - A5 D5 - -'], ['Bb', 'D5 - F5 Bb5 - A5'], ['C', 'G5 - - C5 - -'],
+      ],
+    },
+  },
+  // The tea song again, very slowly, by somebody who has just been told.
+  wren: {
+    step: 60 / 60 / 2, barSteps: 6, strong: [0], pad: 0.075,
+    lead: { wave: 'strings', vol: 0.2, len: 1.8, attack: 0.14, echo: true },
+    bass: { wave: 'triangle', vol: 0.4, len: 5, attack: 0.06, pattern: 'R.....' },
+    chords: { wave: 'piano', vol: 0.12, len: 3, echo: true, pattern: '012...' },
+    drums: '......', extraDrums: '......', extraArp: '0.1.2.',
+    order: 'ABAC',
+    sections: {
+      A: [
+        ['Dm', 'A4 - - D5 - -'], ['Bb', 'F5 - - D5 - -'], ['F', 'C5 - A4 C5 F5 -'], ['C', 'E5 - - G4 - -'],
+        ['Dm', 'D5 - A4 D5 F5 -'], ['Bb', 'D5 - - - - -'], ['Gm', 'Bb4 - - G4 - -'], ['A', 'A4 - - C#5 - -'],
+      ],
+      B: [
+        ['Bb', 'F5 - - D5 - -'], ['F', 'C5 - - A4 - -'], ['Gm', 'Bb4 - D5 G5 - -'], ['Dm', 'F5 - - A5 - -'],
+        ['Bb', 'Bb5 - A5 F5 - D5'], ['Gm', 'G5 - - D5 - -'], ['A', 'E5 - - C#5 - -'], ['A', 'A4 - - - . .'],
+      ],
+      C: [
+        ['F', 'A4 - - C5 - -'], ['Am', 'E5 - - C5 - -'], ['Bb', 'D5 - - F5 - -'], ['C', 'E5 - - - - -'],
+        ['Dm', 'D5 - - A4 - -'], ['Gm', 'Bb4 - - D5 - -'], ['Bb', 'D5 - Bb4 F4 - G4'], ['F', 'A4 - - - . .'],
       ],
     },
   },

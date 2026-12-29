@@ -33,6 +33,7 @@ export class Summary extends Phaser.Scene {
   private chapter(): void {
     const r = run();
     const names = save.story.includes('ruin-1') ? 'Twelve' : 'Eleven';
+    if (r.region === 2) return this.third();
     if (r.region > 0) return this.second(names);
     backdrop(this, 0, 0.78);
     const m = enter(this, 'tea');
@@ -51,7 +52,17 @@ export class Summary extends Phaser.Scene {
     const kept = [pic(this, VIEW_W / 2 - 130, 196, 'keep-bell', 92), pic(this, VIEW_W / 2, 196, 'keep-mirror', 104), pic(this, VIEW_W / 2 + 130, 196, 'keep-lantern', 100)];
     if (!reducedMotion()) kept.forEach((p, i) => this.tweens.add({ targets: p, y: 189, duration: 1500 + i * 230, yoyo: true, repeat: -1, ease: 'Sine.InOut' }));
     centred(this, VIEW_W / 2, 284, `Two pieces of his heart. ${names} names in a lantern. Three friends, and he has counted them.`, 2, C.cream0, 700);
-    centred(this, VIEW_W / 2, 340, 'The road goes down from here, to the sea. That part of it is still being built.', 2, C.cream2, 620);
+    centred(this, VIEW_W / 2, 340, 'The road goes down from here, to the sea. Grudge says that the next one is a nice one.', 2, C.cream2, 620);
+    this.doors(m, run());
+  }
+  private third(): void {
+    backdrop(this, 2, 0.8);
+    const m = enter(this, 'wren');
+    centred(this, VIEW_W / 2, 62, 'THE END OF THE THIRD PART', 4, C.gold1);
+    const kept = [pic(this, VIEW_W / 2 - 130, 196, 'keep-mirror', 92), pic(this, VIEW_W / 2, 196, 'keep-musicbox', 112), pic(this, VIEW_W / 2 + 130, 196, 'keep-lantern', 100)];
+    if (!reducedMotion()) kept.forEach((p, i) => this.tweens.add({ targets: p, y: 189, duration: 1500 + i * 230, yoyo: true, repeat: -1, ease: 'Sine.InOut' }));
+    centred(this, VIEW_W / 2, 284, `Three pieces of his heart. Four friends, and a space${save.story.includes('ruin-4') ? ', and one very small light who got his wish' : ''}.`, 2, C.cream0, 700);
+    centred(this, VIEW_W / 2, 340, `The road goes home from here. It goes through the king's town first.${moreToCome(run()) ? '' : ' That part of it is still being built.'}`, 2, C.cream2, 620);
     this.doors(m, run());
   }
   private doors(m: Menu, r: RunState): void {
@@ -59,7 +70,7 @@ export class Summary extends Phaser.Scene {
     const w = more ? 236 : 270;
     const at = (i: number, n: number) => VIEW_W / 2 - (w * n + 16 * (n - 1)) / 2 + i * (w + 16);
     const n = more ? 3 : 2;
-    const on = more ? button(m, at(0, n), 420, w, 56, { label: 'GO ON, NORTH', tone: 'main', onPress: () => { goOn(r); route(this); } }) : null;
+    const on = more ? button(m, at(0, n), 420, w, 56, { label: ['GO ON, NORTH', 'GO ON, TO THE SEA', 'GO ON, HOMEWARD'][r.region] ?? 'GO ON', tone: 'main', onPress: () => { goOn(r); route(this); } }) : null;
     const back = button(m, at(more ? 1 : 0, n), 420, w, 56, { label: more ? 'LOOK BACK' : 'BACK TO THE TITLE', tone: more ? undefined : 'main', onPress: () => (more ? go(this, 'codex', { tab: 4 }) : go(this, 'title')) });
     button(m, at(n - 1, n), 420, w, 56, { label: more ? 'REST A WHILE' : 'LOOK BACK OVER IT', onPress: () => (more ? go(this, 'title') : go(this, 'codex', { tab: 4 })) });
     m.onBack = () => go(this, 'title');

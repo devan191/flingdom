@@ -184,10 +184,10 @@ export const VOICES: Record<FoeKind, Voice> = {
     last: ['Everybody else has gone. That is all right. I am used to that.'],
   },
   captain: {
-    start: ['Avast! And also, overdue!'],
-    idle: ['She is a parrot.', 'All right, she said "quack" once. She is bilingual.', 'A ship in the sky! No mooring fees, no barnacles, no way down!', 'Polly glows in the dark. All the best parrots do.', 'I have a hook, a plank and a mortgage.'],
+    start: ['You will not have her! Not the night before we SAIL!'],
+    idle: ['She is a parrot.', 'All right, she said "coo" once. She is bilingual.', 'A ship in the sky! No rocks, no barnacles, and no way down!', 'Any day now! ANY day now!', 'It is REAL gold! There is just not very much of it!'],
     incoming: ['Hard to port! HARD TO... which one is port?', 'Hide the parrot! Never mind me! HIDE THE PARROT!'],
-    miss: ['Ye missed the broadest boat in the sky!', 'Even Polly could hit that, and Polly has no arms!', 'Yarr! That is pirate for "oh dear"!'],
+    miss: ['You missed the broadest boat in the sky!', 'Even Polly could hit that, and Polly has no arms!', 'Wide! Thank goodness. I mean, HA!'],
     feeble: ['She barely rocked!'],
     crash: ['Man overboard! Most of the BOARD overboard!'],
     hurt: ['That was me good leg! They were both me good leg!'],
@@ -253,10 +253,12 @@ export const FLEE: string[] = [
 export const SECOND: Partial<Record<FoeKind, string>> = {
   reginald: 'It is a good deal TALLER now! I am not at all sure that I like it!',
   archmage: 'There. Everything back where it goes. Now will you please be QUIET?',
+  captain: 'She is NOT a wreck! She is only having a rest! We sail in the MORNING!',
 };
 /** Half beaten, on the way to fetch the other half. */
 export const ENCORE: Partial<Record<FoeKind, string[]>> = {
   reginald: ['UP! Everybody UP! We are not finished!', 'It is only the TOP that fell off! Pick it up! Pick it UP!'],
+  captain: ['She is only LEANING! Pass me up those trestles!', 'Nobody look at the paint! The paint is SUPPOSED to do that!'],
   archmage: ['No. No, no. Put it BACK. Put them all BACK!', 'Nobody leaves! I have not finished counting!'],
 };
 
@@ -281,17 +283,24 @@ export const LORD = {
   kill: [
     ['Mind the step, {NAME}.', 'That is one more outside.', 'I hope that you brought your coat, {NAME}.', 'Good evening, {NAME}.', 'Ought I to have felt something, just then?'],
     ['OUT! All of you, OUT!', 'You could HEAR them, {NAME}!', 'Go HOME, {NAME}! Go home and TELL somebody!'],
+    ['Are you all right, {NAME}? Is anything broken?', 'Mind the edge, {NAME}! Mind the EDGE!', 'Did somebody catch {NAME}?', 'Go home, {NAME}. Hold on to the rail.'],
+    ['Oh, WELL bounced, {NAME}!', 'Sorry, {NAME}! It WAS funny, though!', 'Go home and tell them, {NAME}! Do the voices!'],
   ],
   miss: [
     ['That was a field. I am sorry, field.', 'I used to be better at this.', 'Grudge? Are you all right over there?'],
     ['Stop LAUGHING! There are people in there!', 'AGAIN!', 'I will do it ONE STONE AT A TIME, then!'],
+    ['Come back! All of you, where I can see you!', 'What if we never hit it? What if it hits US?', 'Is everybody still here? One. Two.'],
+    ['Ha! That was TERRIBLE!', 'Did you see that? Nobody saw that. Good.', 'I meant to do that. I did not mean to do that.'],
   ],
   crash: [
     ['Can you hear them? They have stopped.', 'There. They will have some air now.', 'It looked a good deal more solid than it was.'],
     ['And the NEXT one!', 'That was somebody\'s BACK you were leaning on!'],
+    ['Stand BACK! All of you, stand well back!', 'It is a good deal louder than it was. Has it always been that loud?'],
+    ['Grudge! Grudge, did you SEE that?', 'It goes all the way DOWN! Do it again!'],
   ],
   boss: {
     reginald: ['There are nine of them in there. I counted, last night.'],
+    captain: ['You can still tell them. You only have to finish the sentence.'],
   } as Partial<Record<FoeKind, string[]>>,
 };
 

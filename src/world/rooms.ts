@@ -107,6 +107,8 @@ export function setRoom(set: SetName, region: number): Room {
   if (set === 'arrive') return arrive(region);
   const room = empty(region, 1500, { anchor: 760, start: 200 });
   dress(room, THEMES[region][0], makeRng(77 + region), set === 'ruin' || set === 'boss' ? [860, 1300] : null);
+  // Nothing tall in front of anybody, down by the sea.
+  if ((set === 'ruin' || set === 'boss') && region > 1) room.things = room.things.filter((t) => t.y < 100 || t.x < 420 || t.x > 1120);
   if (set === 'ruin') room.things.push(thing('rubble', 960, -4), thing('rubble', 1130, -8, { flip: true }));
   return room;
 }

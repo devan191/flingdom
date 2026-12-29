@@ -38,6 +38,6 @@ export function battleSetup(r: RunState, make: (q: FortressRequest) => Blueprint
     roster: r.roster.map((u) => ({ ...u })), engine: r.engine, relics: [...r.relics],
     mods: modsFrom(r.relics, r.mode === 'daily' ? undefined : metaMods(homeOf(r.mode))),
     hearts: r.hearts, maxHearts: r.maxHearts, tutorial: !save.taught && (story || !save.free.taught) && r.stats.battles === 0,
-    ...(story ? { throws: THROWS, stout: STOUT, story } : {}),
+    ...(story ? { throws: THROWS, stout: STOUT[r.region], story } : {}),
   };
 }

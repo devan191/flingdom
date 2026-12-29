@@ -4,17 +4,18 @@
  * Written in the little stage language explained in parse.ts.
  */
 import { AUDIT_SCENES } from './audit';
+import { COAST_SCENES } from './coast';
 import { parse, type Step } from './parse';
 
-export type Speaker = 'gloam' | 'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps' | 'reginald' | 'moss' | 'bram' | 'huff' | 'umbrage' | 'pique' | 'dudgeon' | 'appraiser' | 'hider' | 'constance' | 'left1' | 'left2' | 'left3' | 'left4' | 'left5' | 'left6' | 'left7' | 'none';
-export type Keepsake = 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'mirror' | 'ticket';
+export type Speaker = 'gloam' | 'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps' | 'reginald' | 'moss' | 'bram' | 'huff' | 'umbrage' | 'pique' | 'dudgeon' | 'appraiser' | 'hider' | 'constance' | 'escrow' | 'spill' | 'glim' | 'seam' | 'seamling' | 'snell' | 'dot' | 'mab' | 'ned' | 'halloway' | 'posy' | 'left1' | 'left2' | 'left3' | 'left4' | 'left5' | 'left6' | 'left7' | 'none';
+export type Keepsake = 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'mirror' | 'ticket' | 'musicbox';
 /** Places that exist only for the story. The number is the region they borrow their landscape from. */
 export type SetName = 'hall' | 'door' | 'gate' | 'doorstep' | 'camp' | 'arrive' | 'boss' | 'ruin' | 'throne';
 export interface StoryScene { set: SetName; region: number; song?: string; steps: Step[] }
 
 const STONE = { name: 'A golem', key: 'golem', rest: 'idle', talk: 'blink', pitch: 104 };
 /** name on the plate, texture, and the poses used while listening and speaking. */
-export const CAST: Record<Speaker, { name: string; key: string; rest: string; talk: string; pitch: number; tint?: number }> = {
+export const CAST: Record<Speaker, { name: string; key: string; rest: string; talk: string; pitch: number; tint?: number; /** How big, next to anybody else. */ size?: [number, number] }> = {
   gloam: { name: 'Lord Gloam', key: 'lord', rest: 'idle', talk: 'talk', pitch: 160 },
   grudge: { name: 'Grudge', key: 'golem', rest: 'idle', talk: 'blink', pitch: 105 },
   fizz: { name: 'Fizz', key: 'imp', rest: 'idle', talk: 'happy', pitch: 700 },
@@ -33,6 +34,19 @@ export const CAST: Record<Speaker, { name: string; key: string; rest: string; ta
   // Two who were kept in drawers.
   hider: { name: 'Number eighty-eight', key: 'ghost', rest: 'idle', talk: 'happy', pitch: 640, tint: 0xfff0c8 },
   constance: { name: 'A lady in her good gloves', key: 'ghost', rest: 'idle', talk: 'blink', pitch: 330, tint: 0xffd8e8 },
+  escrow: { name: 'Captain Escrow', key: 'captain', rest: 'idle', talk: 'talk', pitch: 120 },
+  // Tarry, all of whom knew.
+  snell: { name: 'Mr. Snell', key: 'snell', rest: 'idle', talk: 'talk', pitch: 180 },
+  dot: { name: 'Dot', key: 'dot', rest: 'idle', talk: 'talk', pitch: 650 },
+  mab: { name: 'Mab Carraway', key: 'mab', rest: 'idle', talk: 'talk', pitch: 370 },
+  ned: { name: 'Ned Halyard', key: 'ned', rest: 'idle', talk: 'talk', pitch: 145 },
+  halloway: { name: 'Mrs. Halloway', key: 'halloway', rest: 'idle', talk: 'talk', pitch: 280 },
+  posy: { name: 'Posy Quill', key: 'posy', rest: 'idle', talk: 'talk', pitch: 420 },
+  // Two who were soldered into lamps, and two who were pushed into the cracks of a boat.
+  spill: { name: 'A very small imp', key: 'imp', rest: 'idle', talk: 'happy', pitch: 760, tint: 0xb08a9c, size: [0.7, 0.7] },
+  glim: { name: 'An imp', key: 'imp', rest: 'idle', talk: 'happy', pitch: 720, tint: 0xfff0b0 },
+  seam: { name: 'A very flat slime', key: 'slime', rest: 'idle', talk: 'happy', pitch: 250, tint: 0xc8e0ff, size: [1.5, 0.5] },
+  seamling: { name: 'A small flat slime', key: 'slime', rest: 'idle', talk: 'happy', pitch: 560, tint: 0xe0f8ff, size: [1, 0.4] },
   // The other seven, who do not say anything.
   left1: { ...STONE, tint: 0xc8c0b0 }, left2: { ...STONE, tint: 0xa8b0c0 }, left3: { ...STONE, tint: 0xc0a898 }, left4: { ...STONE, tint: 0xb0b8a0 }, left5: { ...STONE, tint: 0xd0c8c8 }, left6: { ...STONE, tint: 0xa8a0a8 }, left7: { ...STONE, tint: 0xc8b8a0 },
   none: { name: '', key: '', rest: '', talk: '', pitch: 0 },
@@ -44,6 +58,7 @@ export const company = (seen: string[]): (typeof PARTY)[number][] => PARTY.filte
 
 const SOURCE: Record<string, [SetName, number, string, string?]> = {
   ...AUDIT_SCENES,
+  ...COAST_SCENES,
   // --- the beginning, which you can walk around in ------------------------------
   home: ['hall', 3, `
     @at gloam 0 8 r
@@ -875,7 +890,11 @@ export const SCENES: Record<SceneId, StoryScene> = Object.fromEntries(Object.ent
 /** Who had been found by the time of a scene. Looking back at it later does not put anybody in it who was not there. */
 export function foundBy(id: SceneId): (typeof PARTY)[number][] {
   const alone = ['home', 'prologue', 'gate', 'region-0'].includes(id);
-  return ['grudge', ...(alone ? [] : ['fizz'] as const), ...(SCENES[id].region === 1 && id !== 'region-1' ? ['murmur'] as const : [])];
+  if (alone) return ['grudge'];
+  const land = SCENES[id].region;
+  /** Whether whoever is found in this land had been found by then: everywhere but on the way in. */
+  const met = (region: number): boolean => land > region || (land === region && id !== `region-${region}`);
+  return ['grudge', 'fizz', ...(met(1) ? ['murmur'] as const : []), ...(met(2) ? ['gloop'] as const : []), ...(met(3) ? ['flaps'] as const : [])];
 }
 
 /** The scenes in the order they are kept in the codex. */
@@ -886,7 +905,9 @@ export const MEMORIES: { id: SceneId; icon: string; name: string }[] = [
   { id: 'fire-1', icon: 'golem-ready', name: 'NOT "BOTHER"' }, { id: 'fire-2', icon: 'keep-lantern', name: 'WHICH IS WHICH' }, { id: 'fire-3', icon: 'keep-cup', name: 'WET THROUGH' },
   { id: 'region-1', icon: 'imp-hurt', name: 'NO MORE BIRDS' }, { id: 'ruin-2', icon: 'ghost-happy', name: 'FOUND YOU' }, { id: 'ruin-3', icon: 'ghost-blink', name: 'WHAT IT WEIGHS' },
   { id: 'eve-1', icon: 'ghost-idle', name: 'THE WRONG LINE' }, { id: 'before-1', icon: 'archmage-idle', name: 'QUIET, PLEASE' }, { id: 'after-1', icon: 'keep-mirror', name: 'FEAR' },
+  { id: 'region-2', icon: 'imp-fly', name: 'WHO SPILLED IT?' }, { id: 'ruin-4', icon: 'imp-mini', name: 'THE CANDLE' }, { id: 'ruin-5', icon: 'slime-happy', name: 'SOMEBODY ELSE\'S WINDOW' },
+  { id: 'eve-2', icon: 'slime-idle', name: 'AS FAR AS "OUGHT TO HAVE"' }, { id: 'before-2', icon: 'captain-idle', name: 'ORANGES' }, { id: 'after-2', icon: 'keep-musicbox', name: 'JOY' },
 ];
 
 /** The pieces of his heart, in the order that they turn up. */
-export const FEELINGS: { scene: SceneId; item: Keepsake; name: string }[] = [{ scene: 'after-0', item: 'bell', name: 'ANGER' }, { scene: 'after-1', item: 'mirror', name: 'FEAR' }];
+export const FEELINGS: { scene: SceneId; item: Keepsake; name: string }[] = [{ scene: 'after-0', item: 'bell', name: 'ANGER' }, { scene: 'after-1', item: 'mirror', name: 'FEAR' }, { scene: 'after-2', item: 'musicbox', name: 'JOY' }];

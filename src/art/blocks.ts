@@ -244,6 +244,8 @@ function inside(shape: ShapeKind, x: number, y: number, w: number, h: number): b
 }
 
 export function drawBlock(mat: Material, w: number, h: number, stage: 0 | 1 | 2, variant: number, region = 0, shape?: Shape, look?: string): Px {
+  // Gold paint. It is only on the outside.
+  if (look === 'gilt') { mat = 'gold'; look = undefined; }
   w = Math.max(3, Math.round(w));
   h = Math.max(3, Math.round(h));
   const p = new Px(w, h);

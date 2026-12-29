@@ -209,7 +209,7 @@ export function leaveNode(r: RunState): void {
   if (r.region === 3 || r.mode === 'story') { r.phase = 'won'; return; }
   openRegion(r, r.region + 1);
 }
-function openRegion(r: RunState, region: number): void {
+export function openRegion(r: RunState, region: number): void {
   r.region = region;
   r.path = [];
   r.map = r.mode === 'story' ? storyMap(region) : makeMap(hash(r.seed, 'map', r.loop, region));
@@ -231,7 +231,9 @@ export function renewLease(r: RunState): void {
 
 export function difficulty(r: RunState): number {
   const kind = here(r)?.kind;
-  return 1 + 0.05 * r.stats.floors + 0.006 * r.stats.floors ** 2 + r.loop * 0.6 + (r.ascension >= 1 ? 0.2 : 0) +
+  // On the road there are not nearly as many treasures to keep up with, so past the snow it only creeps.
+  const n = r.mode === 'story' ? Math.min(12, r.stats.floors) : r.stats.floors;
+  return 1 + 0.05 * n + 0.006 * n ** 2 + 0.03 * (r.stats.floors - n) * +(r.mode === 'story') + r.loop * 0.6 + (r.ascension >= 1 ? 0.2 : 0) +
     (r.ascension >= 4 && kind === 'elite' ? 0.35 : 0) + (r.ascension >= 6 && kind === 'boss' ? 0.4 : 0);
 }
 

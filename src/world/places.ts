@@ -1,7 +1,7 @@
 /**
  * Small maps, one loaded at a time, joined by their edges and their doors. Plain data; nothing here draws.
  *
- * Lantern Row (the start of the Toll Marches) and Hush (the start of the snow) are built by hand, room by room. Every other stop still uses one of four
+ * Lantern Row, Hush and Tarry (where each land starts) are built by hand, room by room. Every other stop still uses one of four
  * plain patterns at the bottom of this file, until its turn comes.
  */
 import { SOLID, type Face, type Paper } from '../art/ground';
@@ -10,6 +10,7 @@ import { makeRng } from '../sim/rng';
 import { LOOKS } from '../story/folk';
 import { HUSH, MURMUR, SNOW, type Snow } from '../story/hush';
 import { ROW, SEE, type Quest, type Seen, type Villager } from '../story/row';
+import { GLOOP, SHORE, TARRY, type Shore } from '../story/tarry';
 import { sizeOf, THEMES } from './rooms';
 
 /** One square of a map on the screen. */
@@ -117,6 +118,7 @@ class Sketch {
 const COMMON = new Set<Scenery>(['oak', 'maple', 'bush', 'pine', 'hedge', 'topiary', 'icicle', 'barrel', 'crates', 'fence']);
 const see = (k: Seen): { look: string } => ({ look: SEE[k] });
 const snow = (k: Snow): { look: string } => ({ look: SNOW[k] });
+const shore = (k: Shore): { look: string } => ({ look: SHORE[k] });
 
 // --- Lantern Row ------------------------------------------------------------
 
@@ -296,6 +298,101 @@ const HAND: Record<string, () => Place> = {
     for (const [x, y] of [[8, 9.6], [7.6, 15], [22, 26], [27.6, 24.4], [8.6, 26.4], [19.6, 6.4]]) s.prop('pine', x, y, { solid: [18, 16] });
     return s.done();
   },
+
+  // --- Tarry -------------------------------------------------------------------
+
+  /** Down to the sea, along the side of a queue. */
+  cliff: () => {
+    const s = new Sketch('cliff', 'The Top of the Queue', 2, 46, 24);
+    s.grass(3, 6, 24, 15, 2).grass(20, 9, 42, 19, 2).road([[0, 10], [20, 10], [20, 13], [46, 13]]);
+    s.exit('back', 'w', 11.5, 'shut').exit('tarry', 'e', 14.5, 'tarry#cliff');
+    s.prop('beans', 8.6, 8.9, { ...shore('garden'), solid: [48, 22] }).prop('sign', 14.4, 9.2, { ...shore('poster'), solid: [16, 14] }).prop('tent', 28.4, 12, { ...shore('shelter'), solid: [84, 30] }).prop('fence', 36.4, 18.4, shore('view'));
+    // Everybody's cases, with nobody quite touching anybody else's.
+    for (const [x, y] of [[17.6, 9.3], [38.2, 12.3]]) s.prop('luggage', x, y, { solid: [46, 20], flip: x > 30 });
+    for (const [x, y, k] of [[32.8, 12.2, 'wait1'], [40.6, 12, 'wait4']] as const) s.prop('waiters', x, y, { ...shore(k), solid: [46, 20], flip: x > 35 });
+    for (const [x, y, k] of [[23.4, 11.9, 'wait2'], [35.2, 11.9, 'wait3']] as const) s.prop('waiters2', x, y, { ...shore(k), solid: [46, 20], flip: x > 30 });
+    s.prop('barrel', 5, 14.6, { solid: [22, 18] }).prop('crates', 24.4, 18.2, { solid: [58, 30] }).prop('lamp', 31, 18, { solid: [12, 12], glow: true }).prop('fence', 39.4, 18.4);
+    s.soul('queue', TARRY.queue, 19.6, 9.6, false);
+    return s.done();
+  },
+
+  /** All of it on legs, over the water, with its hat on. */
+  tarry: () => {
+    const s = new Sketch('tarry', 'Tarry', 2, 56, 34);
+    s.grass(3, 7, 52, 16, 1).grass(6, 23, 47, 30, 1).grass(14, 16, 19, 24, 0).grass(36, 16, 42, 24, 0);
+    s.fill('+', 21, 10, 33, 15, 1).road([[0, 12], [56, 12]]).road([[15, 14], [15, 26], [38, 26]]).road([[38, 0], [38, 26]], 2).road([[26, 27], [26, 34]]);
+    s.exit('cliff', 'w', 13.5, 'cliff#tarry').exit('salt', 'n', 39, 'salt#tarry').exit('front', 'e', 13.5, 'front#tarry').exit('pier', 's', 27.5, 'pier#tarry');
+    s.house(4, 8, { w: 5, door: 3, paint: 'blue', roof: 'slate', wall: 'board', lamp: true }, { see: SHORE.sheet });
+    s.house(12, 8, { w: 8, door: 3, paint: 'red', roof: 'tile', wall: 'board', lamp: true, panes: [0.9, 5, 6.4] }, { id: 'night', to: 'night#out' });
+    s.house(23, 8, { w: 8, door: 4, paint: 'green', roof: 'tile', wall: 'cream', lamp: true, panes: [0.9, 2.4, 6.4] }, { id: 'passage', to: 'passage#out' });
+    s.house(43, 8, { w: 6, door: 2, paint: 'plain', roof: 'slate', wall: 'board', boarded: true }, { see: SHORE.shutters });
+    s.house(9, 25, { w: 5, door: 2, paint: 'green', roof: 'thatch', wall: 'board', lamp: true, panes: [0.2] }, { id: 'mabs', to: 'mabs#out' });
+    s.house(29, 25, { w: 6, door: 3, paint: 'blue', roof: 'slate', wall: 'cream', panes: [0.9] }, { see: SHORE.nails });
+    s.prop('oldstep', 27.4, 15.6, { ...shore('steps'), solid: [80, 22] }).prop('barrel', 23.4, 14.9, { ...shore('barrel'), solid: [22, 18] }).prop('wrapclock', 34.8, 11, { ...shore('clock'), solid: [20, 14] }).prop('anchor', 50, 10.4, { ...shore('rope'), solid: [28, 18] });
+    s.prop('lamp', 21.4, 10.4, { ...shore('lampimp'), solid: [12, 12], glow: true }); for (const [x, y] of [[10, 10.4], [32.6, 10.4], [46, 16.2], [8, 16.2], [30, 30.4], [22, 30.4]]) s.prop('lamp', x, y, { solid: [12, 12], glow: true });
+    s.bit('boat', 31.6, 19.1, shore('boat')).bit('boat', 9, 20.2, { flip: true }).bit('boat', 50, 20);
+    for (const [x, y] of [[25.4, 11.2], [47.6, 11], [42.6, 29.6]]) s.prop('luggage', x, y, { solid: [46, 20], flip: x > 25 });
+    for (const [x, y, k] of [[6, 11, 'wait5'], [43, 11.2, 'wait9'], [12.4, 15.9, 'wait8'], [36.6, 30.4, 'wait10']] as const) s.prop('waiters', x, y, { ...shore(k), solid: [46, 20], flip: x > 25 });
+    for (const [x, y, k] of [[8.8, 11.1, 'wait6'], [48.8, 16, 'wait7'], [17.4, 11, 'wait11']] as const) s.prop('waiters2', x, y, { ...shore(k), solid: [46, 20] });
+    s.prop('stall', 19.6, 30.6, { look: LOOKS.stall![0], solid: [76, 26] }).prop('crates', 44.6, 27, { solid: [58, 30] }).prop('barrel', 8, 30, { solid: [22, 18] }).prop('barrel', 7, 29.7, { solid: [22, 18] });
+    s.soul('snell', TARRY.snell, 33.6, 11, true).soul('dot', TARRY.dot, 24.8, 15.4, true);
+    s.p.first = 'tarry';
+    return s.done();
+  },
+
+  night: () => {
+    const s = room('night', 'The Night Before', 18, 12, 'cosy', 'tarry#night', 2);
+    s.prop('longtable', 6.6, 6.9, { ...shore('table'), solid: [108, 26] }).prop('longtable', 11.6, 6.9, { solid: [108, 26] }).bit('bareshelf', 5, 2.4, shore('shelfgap')).prop('stove', 9, 3.6).prop('sign', 16.2, 4.2, { ...shore('oldsign'), solid: [16, 14] });
+    s.prop('barrel', 2, 4, { solid: [22, 18] }).prop('barrel', 3, 4.1, { solid: [22, 18] }).bit('stool', 14.4, 8.8, { ...shore('speech'), solid: [16, 12] }).bit('bunting', 12.6, 2.2).bit('rug', 9, 9.4, { flat: true });
+    s.soul('halloway', TARRY.halloway, 6.4, 4.9, false);
+    return s.done();
+  },
+  passage: () => {
+    const s = room('passage', 'The Passage Office', 19, 12, 'bare', 'tarry#passage', 2);
+    s.prop('desk', 9.4, 5.2, { solid: [62, 24] }).bit('chart', 5.4, 2.7, shore('chart')).bit('hooks', 13.4, 2.2, shore('coats')).prop('bottleship', 3, 5, { ...shore('model'), solid: [60, 22] });
+    s.prop('crates', 16.4, 4.6, { solid: [58, 30] }).prop('barrel', 1.9, 9.4, { solid: [22, 18] }).prop('lamp', 7.2, 4.2, { solid: [12, 12], glow: true }).prop('luggage', 16.6, 9.4, { solid: [46, 20] });
+    s.soul('posy', TARRY.posy, 11.2, 5.4, true);
+    return s.done();
+  },
+  mabs: () => {
+    const s = room('mabs', 'Mab\'s front room', 14, 11, 'cosy', 'tarry#mabs', 2);
+    s.prop('orangetree', 8.4, 4.5, { ...shore('tree'), solid: [36, 20] }).bit('pane', 8.4, 2.4).prop('crates', 2.9, 4.4, { ...shore('boxes'), solid: [58, 30] }).prop('luggage', 11.6, 4.6, { ...shore('bedroll'), solid: [46, 20] }).prop('crates', 2.7, 8.4, { solid: [58, 30], flip: true });
+    s.soul('mab', TARRY.mab, 6.5, 5.3, false);
+    return s.done();
+  },
+
+  /** As far out as you can go without getting wet. */
+  pier: () => {
+    const s = new Sketch('pier', 'The Long Pier', 2, 30, 40);
+    s.fill('.', 11, 0, 17, 33).fill('.', 9, 29, 19, 35, 1).fill('.', 17, 12, 23, 18, 1).fill('=', 13, 0, 15, 32);
+    s.exit('tarry', 'n', 14.5, 'tarry#pier');
+    s.prop('post', 14.5, 35.6, { look: GLOOP.after, solid: [28, 20] }).look(SHORE.pierview, 17.9, 35, 50, 60);
+    s.bit('boat', 6.2, 37.4, { scale: 1.5 }).bit('boat', 22.8, 36.6, { scale: 1.5, flip: true }).bit('boat', 6, 14);
+    s.prop('net', 20.4, 17.6, { ...shore('net'), solid: [104, 22] }).prop('barrel', 22.8, 14, { solid: [22, 18] }).prop('crates', 12.4, 6.4, { solid: [58, 30] }).prop('barrel', 16.7, 23.6, { solid: [22, 18] });
+    for (const y of [3.6, 11.6, 20.6, 28.6]) s.prop('lamp', y < 12 ? 16.7 : 11.6, y, { solid: [12, 12], glow: true });
+    s.soul('ned', TARRY.ned, 19.6, 15.8, true);
+    return s.done();
+  },
+
+  /** Where they used to go for a walk after their dinner. */
+  front: () => {
+    const s = new Sketch('front', 'The Sea Front', 2, 48, 20);
+    s.grass(3, 6, 44, 15, 2).road([[0, 9], [24, 9], [24, 11], [48, 11]]);
+    s.exit('tarry', 'w', 10.5, 'tarry#front').exit('on', 'e', 12.5, 'way:e');
+    s.prop('dolls', 30.4, 9, { ...shore('dolls'), solid: [58, 20] }).prop('stall', 9, 8.6, { solid: [76, 26] }).prop('cannon', 17, 14.8, { look: LOOKS.cannon![0], solid: [46, 20] }).prop('barrel', 37.6, 14.8, { look: LOOKS.barrel![0], solid: [22, 18] }).prop('crates', 40.4, 10.4, { solid: [58, 30] });
+    for (const [x, y] of [[13.4, 8.4], [22, 8.4], [34.6, 10.4], [6, 14.8], [28, 15]]) s.prop('lamp', x, y, { solid: [12, 12], glow: true });
+    s.bit('boat', 12, 18.6).bit('boat', 33, 18.8, { flip: true });
+    return s.done();
+  },
+  /** Up behind the town, where the salt pans are. */
+  salt: () => {
+    const s = new Sketch('salt', 'The Salt Road', 2, 38, 32);
+    s.grass(6, 4, 31, 27, 2).fill('~', 20, 8, 28, 13, 1).fill('~', 9, 18, 15, 22, 1).road([[16, 32], [16, 15], [12, 15], [12, 0]]);
+    s.exit('tarry', 's', 17.5, 'tarry#salt').exit('on', 'n', 13.5, 'way:n');
+    s.prop('lighthouse', 26, 19.4, { look: LOOKS.lighthouse![0], solid: [60, 30] }).prop('anchor', 9.4, 8.6, { look: LOOKS.anchor![0], solid: [28, 18] }).prop('crates', 22.6, 25.6, { look: LOOKS.crates![1], solid: [58, 30] }).prop('barrel', 24.6, 25.4, { solid: [22, 18] }).prop('barrel', 19, 7.4, { solid: [22, 18] }).prop('net', 10.6, 26.6, { solid: [104, 22] });
+    for (const [x, y] of [[17.4, 14.4], [10.4, 13.4], [20.4, 21]]) s.prop('lamp', x, y, { solid: [12, 12], glow: true });
+    return s.done();
+  },
 };
 
 /** The inside of a house: a wall with things against it, a floor, and one way out at the bottom. */
@@ -376,9 +473,9 @@ export function makePlace(id: string, stop: Stop): Place {
   return wayside(stop);
 }
 /** Every hand-made map, by land. The first in each is where you come in. */
-export const HAND_MADE: string[][] = [['road', 'row', 'pardoe', 'nan', 'barn', 'toll', 'mill', 'orchard'], ['bend', 'hush', 'inn', 'fell', 'reading', 'lake', 'ice']];
+export const HAND_MADE: string[][] = [['road', 'row', 'pardoe', 'nan', 'barn', 'toll', 'mill', 'orchard'], ['bend', 'hush', 'inn', 'fell', 'reading', 'lake', 'ice'], ['cliff', 'tarry', 'night', 'passage', 'mabs', 'pier', 'front', 'salt']];
 /** The maps at the end of each village from which the roads go on. */
-export const ENDS: Partial<Record<Way, string>>[] = [{ n: 'orchard#on', e: 'toll#on', s: 'mill#on' }, { n: 'ice#on', e: 'lake#on' }];
+export const ENDS: Partial<Record<Way, string>>[] = [{ n: 'orchard#on', e: 'toll#on', s: 'mill#on' }, { n: 'ice#on', e: 'lake#on' }, { n: 'salt#on', e: 'front#on' }];
 
 // --- getting about ------------------------------------------------------------
 

@@ -14,7 +14,7 @@ import type { BattleResult } from '../src/run/types';
 import { MONSTERS, MONSTER_KINDS } from '../src/sim/defs';
 import { RELICS } from '../src/sim/relics';
 import { makeRng } from '../src/sim/rng';
-import { joins, lost, opened, won } from '../src/run/story';
+import { joins, LAST_LAND, lost, opened, won } from '../src/run/story';
 import { blankSave, parseSave, save, startOver } from '../src/store';
 
 beforeEach(() => void Object.assign(save, blankSave()));
@@ -441,10 +441,10 @@ describe('the story', () => {
       expect(relics[relics.length - 1]).toBeGreaterThan(0);
     }
   });
-  it('goes on through the snow with everybody who has come this far', () => {
+  it('goes on through the snow and down to the sea with everybody who has come this far', () => {
     for (const path of [[0, 2, 4, 6, 7, 8], [1, 3, 5, 6, 7, 8]]) {
       const r = start();
-      const walk = (ids: number[], who: 'fizz' | 'murmur') => {
+      const walk = (ids: number[], who: 'fizz' | 'murmur' | 'gloop') => {
         for (const id of ids) {
           go(r, id);
           const { kind } = here(r)!;
@@ -459,9 +459,13 @@ describe('the story', () => {
       expect([r.region, r.phase, r.path, r.map.length]).toEqual([1, 'map', [], 9]);
       expect(choices(r)).toEqual([0, 1]);
       walk(path, 'murmur');
-      expect([r.phase, moreToCome(r)]).toEqual(['won', false]);
       // Murmur turns up as strong as the others were, and everybody has grown again by the end.
       expect(r.roster.map((u) => [u.kind, u.level])).toEqual([['golem', 3], ['imp', 3], ['ghost', 2]]);
+      goOn(r);
+      expect([r.region, r.phase, r.path, r.map.length]).toEqual([2, 'map', [], 9]);
+      walk(path, 'gloop');
+      expect([r.phase, moreToCome(r)]).toEqual(['won', LAST_LAND > 2]);
+      expect(r.roster.map((u) => [u.kind, u.level]).sort()).toEqual([['ghost', 3], ['golem', 3], ['imp', 3], ['slime', 2]]);
     }
   });
   it('puts you back in front of the same walls when you lose', () => {

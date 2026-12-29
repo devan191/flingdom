@@ -966,7 +966,7 @@ export class Battle {
     const angle = b.body.getAngle();
     const size = Math.sqrt(m(b.w) * m(b.h));
     const long = Math.max(b.w, b.h);
-    const split = MATERIALS[b.mat].splits && b.shape === 'box' && !b.look && !shatter && long >= 30 && long / Math.min(b.w, b.h) >= 1.4 && this.blocks.size < 320;
+    const split = MATERIALS[b.mat].splits && b.shape === 'box' && (!b.look || b.look === 'gilt') && !shatter && long >= 30 && long / Math.min(b.w, b.h) >= 1.4 && this.blocks.size < 320;
     const burning = b.burn > 0;
     this.remove(b);
     this.broken++;
@@ -1159,7 +1159,9 @@ export class Battle {
     for (const f of this.foes.values()) f.dazed = false;
     // One cannon speaks at a time, and never two turns running, so every shot can be caught.
     this.turns++;
-    let gunsLeft = this.turns % 2;
+    // On the road there is one gun at a time, and long enough between them to see it coming.
+    const story = this.stout > 1;
+    let gunsLeft = story ? +(this.turns % 4 === 0) : this.turns % 2;
     for (const f of foes) {
       const at = pos(f.body);
       if (f.kind === 'priest') {
@@ -1201,8 +1203,8 @@ export class Battle {
           gunsLeft--;
           // The king sits deep inside his walls, so he gets fewer shots.
           f.charge = f.kind === 'king' ? 5 : 3;
-          this.shootBack(at, 0);
-          if (f.kind === 'captain' && f.hp < f.maxHp / 2) this.shootBack(at, 0.9);
+          this.shootBack(at, story ? 0.8 : 0);
+          if (f.kind === 'captain' && f.hp < f.maxHp / 2 && !story) this.shootBack(at, 0.9);
         }
       }
     }
