@@ -5,12 +5,14 @@
  */
 import { AUDIT_SCENES } from './audit';
 import { COAST_SCENES } from './coast';
+import { CROWN_SCENES } from './crown';
+import { ENDING, HOME_SCENES } from './homeward';
 import { parse, type Step } from './parse';
 
-export type Speaker = 'gloam' | 'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps' | 'reginald' | 'moss' | 'bram' | 'huff' | 'umbrage' | 'pique' | 'dudgeon' | 'appraiser' | 'hider' | 'constance' | 'escrow' | 'spill' | 'glim' | 'seam' | 'seamling' | 'snell' | 'dot' | 'mab' | 'ned' | 'halloway' | 'posy' | 'left1' | 'left2' | 'left3' | 'left4' | 'left5' | 'left6' | 'left7' | 'none';
-export type Keepsake = 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'mirror' | 'ticket' | 'musicbox';
+export type Speaker = 'gloam' | 'grudge' | 'fizz' | 'murmur' | 'gloop' | 'flaps' | 'reginald' | 'moss' | 'bram' | 'huff' | 'umbrage' | 'pique' | 'dudgeon' | 'appraiser' | 'hider' | 'constance' | 'escrow' | 'spill' | 'glim' | 'seam' | 'seamling' | 'snell' | 'dot' | 'mab' | 'ned' | 'halloway' | 'posy' | 'qualm' | 'aldous' | 'slippers' | 'nephew' | 'mum' | 'wren' | 'wrenold' | 'tobit' | 'lavender' | 'gil' | 'otty' | 'perpetua' | 'hob' | 'nan' | 'ivy' | 'pip' | 'tess' | 'wilf' | 'bea' | 'dorcas' | 'amos' | 'left1' | 'left2' | 'left3' | 'left4' | 'left5' | 'left6' | 'left7' | 'none';
+export type Keepsake = 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'mirror' | 'ticket' | 'musicbox' | 'scarf' | 'card';
 /** Places that exist only for the story. The number is the region they borrow their landscape from. */
-export type SetName = 'hall' | 'door' | 'gate' | 'doorstep' | 'camp' | 'arrive' | 'boss' | 'ruin' | 'throne';
+export type SetName = 'hall' | 'door' | 'gate' | 'doorstep' | 'camp' | 'arrive' | 'boss' | 'ruin' | 'throne' | 'homegate' | 'graveside' | 'hearth' | 'ballroom' | 'house' | 'square';
 export interface StoryScene { set: SetName; region: number; song?: string; steps: Step[] }
 
 const STONE = { name: 'A golem', key: 'golem', rest: 'idle', talk: 'blink', pitch: 104 };
@@ -47,6 +49,30 @@ export const CAST: Record<Speaker, { name: string; key: string; rest: string; ta
   glim: { name: 'An imp', key: 'imp', rest: 'idle', talk: 'happy', pitch: 720, tint: 0xfff0b0 },
   seam: { name: 'A very flat slime', key: 'slime', rest: 'idle', talk: 'happy', pitch: 250, tint: 0xc8e0ff, size: [1.5, 0.5] },
   seamling: { name: 'A small flat slime', key: 'slime', rest: 'idle', talk: 'happy', pitch: 560, tint: 0xe0f8ff, size: [1, 0.4] },
+  // Vigil, and the front of a queue that was once too polite to knock twice.
+  qualm: { name: 'A golem', key: 'golem', rest: 'idle', talk: 'blink', pitch: 112, tint: 0xc8d0b8 },
+  aldous: { name: 'King Aldous', key: 'aldous', rest: 'idle', talk: 'talk', pitch: 240 },
+  nephew: { name: 'Aldous', key: 'nephew', rest: 'idle', talk: 'talk', pitch: 240 },
+  mum: { name: 'Pip\'s mum', key: 'tess', rest: 'idle', talk: 'talk', pitch: 330 },
+  slippers: { name: 'A man in his slippers', key: 'aldous', rest: 'idle', talk: 'talk', pitch: 240, size: [0.5, 0.5] },
+  tobit: { name: 'Tobit Knell', key: 'tobit', rest: 'idle', talk: 'talk', pitch: 155 },
+  lavender: { name: 'Lavender Pym', key: 'lavender', rest: 'idle', talk: 'talk', pitch: 310 },
+  gil: { name: 'Gil Marram', key: 'gil', rest: 'idle', talk: 'talk', pitch: 165 },
+  otty: { name: 'Otty', key: 'otty', rest: 'idle', talk: 'talk', pitch: 610 },
+  perpetua: { name: 'Perpetua', key: 'perpetua', rest: 'idle', talk: 'talk', pitch: 200 },
+  // Who stopped on for a bit.
+  wren: { name: 'Wren', key: 'wren-young', rest: 'idle', talk: 'talk', pitch: 390 },
+  wrenold: { name: 'Wren', key: 'wren-old', rest: 'idle', talk: 'talk', pitch: 350 },
+  // Everybody who gets a letter back.
+  hob: { name: 'Hob Tallow', key: 'hob', rest: 'idle', talk: 'talk', pitch: 170 },
+  nan: { name: 'Nan Tibbet', key: 'nan', rest: 'idle', talk: 'talk', pitch: 340 },
+  ivy: { name: 'Ivy Tibbet', key: 'ivy', rest: 'idle', talk: 'talk', pitch: 300 },
+  pip: { name: 'Pip', key: 'pip', rest: 'idle', talk: 'talk', pitch: 600 },
+  tess: { name: 'Somebody on the road', key: 'tess', rest: 'idle', talk: 'talk', pitch: 330 },
+  wilf: { name: 'Wilf Stannard', key: 'wilf', rest: 'idle', talk: 'talk', pitch: 165 },
+  bea: { name: 'Bea', key: 'bea', rest: 'idle', talk: 'talk', pitch: 610 },
+  dorcas: { name: 'Dorcas Yarrow', key: 'dorcas', rest: 'idle', talk: 'talk', pitch: 290 },
+  amos: { name: 'Amos Fell', key: 'amos', rest: 'idle', talk: 'talk', pitch: 150 },
   // The other seven, who do not say anything.
   left1: { ...STONE, tint: 0xc8c0b0 }, left2: { ...STONE, tint: 0xa8b0c0 }, left3: { ...STONE, tint: 0xc0a898 }, left4: { ...STONE, tint: 0xb0b8a0 }, left5: { ...STONE, tint: 0xd0c8c8 }, left6: { ...STONE, tint: 0xa8a0a8 }, left7: { ...STONE, tint: 0xc8b8a0 },
   none: { name: '', key: '', rest: '', talk: '', pitch: 0 },
@@ -59,6 +85,8 @@ export const company = (seen: string[]): (typeof PARTY)[number][] => PARTY.filte
 const SOURCE: Record<string, [SetName, number, string, string?]> = {
   ...AUDIT_SCENES,
   ...COAST_SCENES,
+  ...CROWN_SCENES,
+  ...HOME_SCENES,
   // --- the beginning, which you can walk around in ------------------------------
   home: ['hall', 3, `
     @at gloam 0 8 r
@@ -889,6 +917,7 @@ export type SceneId = string;
 export const SCENES: Record<SceneId, StoryScene> = Object.fromEntries(Object.entries(SOURCE).map(([id, [set, region, text, song]]) => [id, { set, region, song, steps: parse(text) }]));
 /** Who had been found by the time of a scene. Looking back at it later does not put anybody in it who was not there. */
 export function foundBy(id: SceneId): (typeof PARTY)[number][] {
+  if ((ENDING as readonly string[]).includes(id)) return [...PARTY];
   const alone = ['home', 'prologue', 'gate', 'region-0'].includes(id);
   if (alone) return ['grudge'];
   const land = SCENES[id].region;
@@ -907,7 +936,13 @@ export const MEMORIES: { id: SceneId; icon: string; name: string }[] = [
   { id: 'eve-1', icon: 'ghost-idle', name: 'THE WRONG LINE' }, { id: 'before-1', icon: 'archmage-idle', name: 'QUIET, PLEASE' }, { id: 'after-1', icon: 'keep-mirror', name: 'FEAR' },
   { id: 'region-2', icon: 'imp-fly', name: 'WHO SPILLED IT?' }, { id: 'ruin-4', icon: 'imp-mini', name: 'THE CANDLE' }, { id: 'ruin-5', icon: 'slime-happy', name: 'SOMEBODY ELSE\'S WINDOW' },
   { id: 'eve-2', icon: 'slime-idle', name: 'AS FAR AS "OUGHT TO HAVE"' }, { id: 'before-2', icon: 'captain-idle', name: 'ORANGES' }, { id: 'after-2', icon: 'keep-musicbox', name: 'JOY' },
+  { id: 'region-3', icon: 'lord-calm', name: 'ABOUT THIS HIGH' }, { id: 'ruin-6', icon: 'golem-idle', name: 'NOT A GOOD TIME' }, { id: 'ruin-7', icon: 'keep-letter', name: 'NINE DRAFTS' },
+  { id: 'eve-3', icon: 'bat-idle', name: 'ONE OF EACH' }, { id: 'before-3', icon: 'aldous-idle', name: 'NOT AT HOME' }, { id: 'after-3', icon: 'keep-card', name: 'ELEVEN MINUTES PAST' },
+  { id: 'homeward', icon: 'imp-idle', name: 'EVERYBODY IS IN' }, { id: 'grave', icon: 'keep-scarf', name: 'GRIEF' }, { id: 'wet', icon: 'wren-young', name: 'JUST UNTIL IT LEAVES OFF' },
+  { id: 'forty', icon: 'wren-old', name: 'FORTY YEARS' }, { id: 'tuesday', icon: 'keep-cup', name: 'THE TEA' }, { id: 'letter', icon: 'keep-letter', name: 'LOVE' },
+  { id: 'lights', icon: 'keep-lantern', name: 'SIX' }, { id: 'post-0', icon: 'pip-idle', name: 'ELEVEN' }, { id: 'post-1', icon: 'bea-idle', name: 'NINETEEN JARS' },
+  { id: 'post-2', icon: 'dot-idle', name: 'THE OTHER WAY' }, { id: 'post-3', icon: 'otty-idle', name: 'WHAT SHE WAS LIKE' }, { id: 'evening', icon: 'imp-happy', name: 'SOUP FOR A HUNDRED AND FORTY' }, { id: 'thursday', icon: 'golem-happy', name: 'THURSDAY' }, { id: 'visitor', icon: 'aldous-worry', name: 'IN CASE THERE\'S ANYBODY ELSE' },
 ];
 
 /** The pieces of his heart, in the order that they turn up. */
-export const FEELINGS: { scene: SceneId; item: Keepsake; name: string }[] = [{ scene: 'after-0', item: 'bell', name: 'ANGER' }, { scene: 'after-1', item: 'mirror', name: 'FEAR' }, { scene: 'after-2', item: 'musicbox', name: 'JOY' }];
+export const FEELINGS: { scene: SceneId; item: Keepsake; name: string }[] = [{ scene: 'after-0', item: 'bell', name: 'ANGER' }, { scene: 'after-1', item: 'mirror', name: 'FEAR' }, { scene: 'after-2', item: 'musicbox', name: 'JOY' }, { scene: 'grave', item: 'scarf', name: 'GRIEF' }, { scene: 'letter', item: 'letter', name: 'LOVE' }];

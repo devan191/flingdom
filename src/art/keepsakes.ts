@@ -3,7 +3,7 @@ import { Px } from './px';
 
 const W = '#ffffff';
 /** Things worth holding up to look at. */
-export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'egg' | 'mirror' | 'ticket' | 'musicbox'): Px {
+export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bell' | 'egg' | 'mirror' | 'ticket' | 'musicbox' | 'scarf' | 'card'): Px {
   if (kind === 'mirror') {
     // A small hand mirror. The glass is a good deal deeper than the mirror is.
     const p = new Px(30, 44);
@@ -25,6 +25,24 @@ export function drawKeepsake(kind: 'chest' | 'letter' | 'cup' | 'lantern' | 'bel
     p.rect(8, 11, 22, 2, C.steel2); for (let x = 9; x < 30; x += 2) p.rect(x, 10 + ((x * 7) % 3 ? 0 : 1), 1, 2, C.gold1);
     p.rect(9, 18, 18, 7, C.gold3).rect(10, 19, 16, 5, C.wood3); for (const [x, y] of [[12, 21], [15, 20], [18, 22], [21, 20]]) p.rect(x, y, 2, 2, C.gold1).rect(x + 1, y - 2, 1, 2, C.gold0);
     p.rect(36, 20, 3, 2, C.gold2).ellipse(40, 18, 1.6, 2.2, C.gold1).ellipse(40, 24, 1.6, 2.2, C.gold2);
+    return p.outline(C.ink);
+  }
+  if (kind === 'scarf') {
+    // A very old one, folded over. The hole has been darned in the wrong colour.
+    const p = new Px(42, 36);
+    for (let j = 0; j < 14; j++) p.rect(5 - (j >> 3), 5 + j, 32 + (j >> 2), 1, j < 2 ? C.imp0 : j % 4 === 3 ? C.imp2 : C.imp1);
+    for (let j = 0; j < 14; j++) p.rect(7, 18 + j, 11, 1, j % 4 === 3 ? C.imp2 : C.imp1).rect(23, 18 + j, 11, 1, j % 4 === 1 ? C.imp3 : C.imp2);
+    for (const x of [7, 10, 13, 16, 23, 26, 29, 32]) p.rect(x, 32, 1, 3, x < 20 ? C.imp0 : C.imp1);
+    for (let x = 26; x < 34; x += 2) p.rect(x, 9, 1, 6, C.slime1).rect(26, 9 + (x - 26), 8, 1, C.slime2);
+    p.ball(12, 11, 4, 3, [W, C.gold0, C.gold1, C.imp0]);
+    return p.outline(C.ink);
+  }
+  if (kind === 'card') {
+    const p = new Px(44, 28);
+    p.rect(2, 3, 40, 22, C.cream0).rect(2, 3, 40, 1, W).rect(2, 23, 40, 2, C.cream2).rect(41, 4, 1, 20, C.cream2).rect(5, 6, 34, 16, C.cream0).rect(5, 6, 34, 1, C.cream2).rect(5, 21, 34, 1, C.cream2);
+    for (const [x, w] of [[9, 7], [18, 13]] as const) p.rect(x, 10, w, 1, C.ink).rect(x, 12, w - 2, 1, C.ink);
+    // He leans on that one.
+    p.rect(9, 16, 4, 1, C.ink).rect(15, 15, 7, 3, C.ink).rect(24, 16, 4, 1, C.ink).rect(30, 16, 6, 1, C.ink);
     return p.outline(C.ink);
   }
   if (kind === 'ticket') {

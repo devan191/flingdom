@@ -441,10 +441,10 @@ describe('the story', () => {
       expect(relics[relics.length - 1]).toBeGreaterThan(0);
     }
   });
-  it('goes on through the snow and down to the sea with everybody who has come this far', () => {
+  it('goes on through the snow, and down to the sea, and up to the town, with everybody who has come this far', () => {
     for (const path of [[0, 2, 4, 6, 7, 8], [1, 3, 5, 6, 7, 8]]) {
       const r = start();
-      const walk = (ids: number[], who: 'fizz' | 'murmur' | 'gloop') => {
+      const walk = (ids: number[], who: 'fizz' | 'murmur' | 'gloop' | 'flaps') => {
         for (const id of ids) {
           go(r, id);
           const { kind } = here(r)!;
@@ -466,6 +466,14 @@ describe('the story', () => {
       walk(path, 'gloop');
       expect([r.phase, moreToCome(r)]).toEqual(['won', LAST_LAND > 2]);
       expect(r.roster.map((u) => [u.kind, u.level]).sort()).toEqual([['ghost', 3], ['golem', 3], ['imp', 3], ['slime', 2]]);
+      goOn(r);
+      expect([r.region, r.phase, r.path, r.map.length]).toEqual([3, 'map', [], 9]);
+      walk(path, 'flaps');
+      expect([r.phase, moreToCome(r)]).toEqual(['won', false]);
+      expect(r.roster.map((u) => u.kind).sort()).toEqual(['bat', 'ghost', 'golem', 'imp', 'slime']);
+      // And that is all of it: there is nowhere further to be sent.
+      goOn(r);
+      expect([r.region, r.phase]).toEqual([3, 'won']);
     }
   });
   it('puts you back in front of the same walls when you lose', () => {

@@ -178,7 +178,7 @@ export class Battle {
     this.near = plan.special === 'walker' ? NEAR_WALKER : NEAR;
     this.fence.setPosition(new Vec2(m(this.near - 24), 0));
     this.gravityFactor = 1;
-    this.sturdy = this.stout > 1 && plan.foes.some((f) => FOES[f.kind].boss) ? 3.2 : 1;
+    this.sturdy = this.stout > 1 && plan.foes.some((f) => FOES[f.kind].boss) ? Math.min(3.2, this.stout * 1.35) : 1;
     const built = plan.pieces.map((p) => this.place(p));
     for (const j of plan.joints) {
       const a = j.a === 'world' ? this.ground : built[j.a].body;
@@ -902,7 +902,7 @@ export class Battle {
       if (e.hp <= 0) this.killFoe(e);
       else {
         if (amount > 3) this.emit({ t: 'hurt', id: e.id, amount: Math.round(amount), crit, ...at });
-        if (e.kind === 'king' && e.phase === 0 && e.hp < e.maxHp / 2) this.kingRages(e);
+        if (e.kind === 'king' && e.phase === 0 && !this.left_ && e.hp < e.maxHp / 2) this.kingRages(e);
       }
       return;
     }

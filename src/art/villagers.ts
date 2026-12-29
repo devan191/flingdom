@@ -1,9 +1,9 @@
 /** People who are not in anybody's army. Built on the same stout figure as the heroes. */
-import { finish, person, type FoePose } from './heroes';
+import { aldousHead, finish, person, type FoePose } from './heroes';
 import { C } from './palette';
 import { Px } from './px';
 
-export const VILLAGERS = ['hob', 'nan', 'ivy', 'pip', 'crisp', 'bram', 'wilf', 'bea', 'dorcas', 'amos', 'lamb', 'snell', 'dot', 'mab', 'ned', 'halloway', 'posy'] as const;
+export const VILLAGERS = ['hob', 'nan', 'ivy', 'pip', 'crisp', 'bram', 'wilf', 'bea', 'dorcas', 'amos', 'lamb', 'snell', 'dot', 'mab', 'ned', 'halloway', 'posy', 'tobit', 'lavender', 'gil', 'otty', 'dunnock', 'perpetua', 'tess', 'aldous', 'nephew'] as const;
 export type Villager = (typeof VILLAGERS)[number];
 
 /** Two sisters, one pattern, different wool. */
@@ -15,6 +15,7 @@ function sister(shawl: readonly [string, string, string], pose: FoePose): Px {
   return finish(p);
 }
 
+const W = '#ffffff';
 const PEOPLE: Record<Villager, (pose: FoePose) => Px> = {
   // The lamplighter: a long coat, a white beard, and a light on a stick.
   hob(pose) {
@@ -134,6 +135,73 @@ const PEOPLE: Record<Villager, (pose: FoePose) => Px> = {
     const p = person({ top: ['#ffffff', C.cream0, C.cream2], legs: C.blue2, hair: C.gold2 }, pose);
     p.ball(17, 10, 9, 5, [C.gold1, C.gold2, C.gold3]).rect(8, 12, 3, 9, C.gold2).rect(23, 12, 3, 9, C.gold3).rect(6, 10, 22, 2, C.butter).rect(10, 5, 14, 5, C.butter).rect(10, 8, 14, 2, C.blue1).rect(10, 5, 14, 1, '#ffffff');
     for (let y = 25; y < 35; y += 2) p.rect(10, y, 14, 1, C.blue1); p.rect(10, 34, 14, 6, C.blue2).rect(10, 34, 4, 6, C.blue1).rect(14, 25, 6, 3, C.blue2).rect(16, 28, 2, 3, C.blue3).ball(22, 28, 2, 2, [C.gold0, C.gold1, C.gold2]);
+    return finish(p);
+  },
+  // The Minute. A top hat, a black coat, and one hand that is always holding something small.
+  tobit(pose) {
+    const p = person({ top: [C.royal3, C.night1, C.night0], robe: true, hair: C.steel1 }, pose);
+    p.rect(11, 1, 12, 9, C.night0).rect(11, 1, 3, 9, C.royal3).rect(8, 10, 18, 2, C.ink).rect(8, 10, 18, 1, C.royal3).rect(11, 7, 12, 2, C.night1);
+    p.rect(14, 25, 6, 5, W).rect(16, 26, 2, 5, C.ink).rect(9, 17, 2, 6, C.steel1).rect(23, 17, 2, 6, C.steel1).rect(12, 21, 10, 1, C.steel1);
+    p.line(19, 31, 25, 33, C.gold2).ball(26, 32, 3, 3, [C.gold0, C.gold1, C.gold2]).rect(25, 31, 3, 3, W).set(26, 32, C.ink).set(26, 31, C.ink);
+    return finish(p);
+  },
+  // Weeps, professionally. A long veil, thrown back, and a handkerchief the size of a pillowcase.
+  lavender(pose) {
+    const p = person({ top: [C.royal2, C.royal3, C.night1], robe: true, wide: 1, hair: C.steel1 }, pose);
+    p.ball(17, 9, 9, 5, [C.royal3, C.night1, C.night0]).rect(7, 11, 3, 17, C.night1).rect(24, 11, 3, 17, C.night0).rect(8, 12, 18, 1, C.night0).rect(10, 12, 14, 2, C.steel0);
+    for (let y = 13; y < 27; y += 3) p.set(8, y, C.royal2).set(25, y, C.royal3);
+    p.rect(15, 25, 5, 2, C.lord0).ball(17, 28, 2, 2, [C.lord0, C.lord1]).rect(3, 31, 8, 8, W).rect(3, 38, 8, 1, C.cream2).rect(9, 31, 2, 8, C.cream1).rect(4, 33, 1, 4, C.blue0);
+    return finish(p);
+  },
+  // The mason. An apron, forearms, and dust.
+  gil(pose) {
+    const p = person({ top: [C.cream1, C.cream2, C.cream3], legs: C.royal3, wide: 2, hair: C.cream3 }, pose);
+    p.rect(9, 8, 16, 4, C.royal2).rect(9, 8, 16, 1, C.royal1).rect(20, 11, 8, 2, C.royal3).rect(12, 26, 10, 14, C.wood1).rect(12, 26, 1, 14, C.wood0).rect(21, 26, 1, 14, C.wood3).rect(14, 32, 7, 4, C.wood2).rect(16, 29, 1, 5, C.steel1).rect(18, 28, 2, 6, C.wood0);
+    p.rect(11, 21, 12, 4, C.cream3).rect(14, 22, 6, 1, pose === 'talk' || pose === 'laugh' || pose === 'panic' ? C.ink : C.cream4).rect(6, 25, 23, 2, C.cream0); for (const [x, y] of [[9, 28], [25, 30], [13, 16], [11, 39]]) p.set(x, y, W);
+    return finish(p);
+  },
+  // Seven, in black, with a crayon. It has got on everything.
+  otty(pose) {
+    const p = person({ top: [C.royal3, C.night1, C.night0], robe: true, hair: C.imp2 }, pose);
+    p.ball(17, 9, 8, 5, [C.imp0, C.wood1, C.wood2]).rect(8, 11, 3, 8, C.wood1).rect(23, 11, 3, 8, C.wood2).ball(17, 3, 4, 3, [C.imp0, C.wood1, C.wood2]).rect(14, 5, 7, 2, C.night0);
+    p.rect(11, 25, 12, 3, W).rect(16, 28, 2, 2, C.night0).rect(24, 28, 6, 2, C.gold1).rect(29, 28, 2, 2, C.gold2).set(12, 31, C.gold1).rect(13, 34, 3, 1, C.imp1).rect(19, 36, 2, 1, C.blue0).set(12, 20, C.gold1).rect(9, 38, 3, 3, C.butter);
+    return finish(p);
+  },
+  // The Dead Letter Office. Two pairs of spectacles, sleeve guards, and a pencil in her bun.
+  dunnock(pose) {
+    const p = person({ top: [C.fur0, C.fur1, C.fur2], robe: true, wide: 1, hair: C.steel2 }, pose);
+    p.ball(17, 8, 8, 5, [C.steel1, C.steel2, C.steel3]).ball(17, 3, 4, 3, [C.steel1, C.steel2]).line(11, 5, 23, 1, C.gold1).rect(22, 0, 3, 2, C.pink);
+    p.rect(11, 11, 5, 3, C.gold2).rect(18, 11, 5, 3, C.gold2).rect(12, 12, 3, 1, C.glass0).rect(19, 12, 3, 1, C.glass0); for (const x of [11, 18]) p.rect(x, 19, 5, 1, C.gold2);
+    p.rect(12, 25, 10, 2, C.cream0).rect(6, 28, 4, 5, C.night1).rect(24, 28, 4, 5, C.night1).rect(12, 30, 10, 7, W).rect(12, 36, 10, 1, C.cream2).rect(14, 32, 6, 1, C.lord3).set(20, 31, C.imp1).rect(12, 30, 10, 1, C.cream1);
+    return finish(p);
+  },
+  // His nurse. An apron, a cap, and arms that you could hide in.
+  perpetua(pose) {
+    const p = person({ top: [C.steel2, C.steel3, C.night1], robe: true, wide: 3, hair: C.steel0 }, pose);
+    p.ball(17, 8, 9, 5, [W, C.cream0, C.cream2]).rect(8, 11, 18, 2, W); for (let x = 8; x < 26; x += 2) p.set(x, 13, W);
+    p.rect(11, 25, 12, 16, W).rect(11, 25, 1, 16, C.cream1).rect(22, 25, 1, 16, C.cream2).rect(13, 34, 8, 4, C.cream0).rect(13, 34, 8, 1, C.cream2).set(19, 26, C.wood1).set(20, 27, C.wood1).rect(12, 19, 2, 1, C.pink).rect(20, 19, 2, 1, C.pink);
+    return finish(p);
+  },
+  // Pip's mother, who has walked a long way with ten gold in her hand.
+  tess(pose) {
+    const p = person({ top: [C.slime2, C.slime3, C.grass3], robe: true, hair: C.wood2 }, pose);
+    p.ball(17, 9, 8, 5, [C.wood1, C.wood2, C.wood3]).rect(8, 11, 3, 14, C.wood2).rect(23, 11, 3, 14, C.wood3).rect(7, 25, 20, 4, C.cream2).rect(7, 25, 20, 1, C.cream0).rect(7, 28, 20, 1, C.cream3).rect(21, 28, 5, 8, C.cream2).rect(12, 33, 4, 4, C.wood1).rect(12, 33, 4, 1, C.cream1).rect(9, 38, 3, 2, C.dirt1).rect(20, 39, 4, 1, C.dirt1);
+    return finish(p);
+  },
+  // The king, who is forty. The crown was made for his great-grandfather, and it has paper in it.
+  aldous(pose) {
+    const p = person({ top: [C.royal3, C.night1, C.night0], robe: true, hair: C.wood3 }, pose);
+    aldousHead(p);
+    p.rect(14, 25, 6, 4, W).rect(16, 27, 2, 3, C.ink).rect(16, 30, 1, 10, C.ink); for (const y of [31, 34, 37]) p.set(18, y, C.gold1);
+    p.rect(6, 27, 5, 3, C.ink).rect(6, 27, 5, 1, C.royal2);
+    return finish(p);
+  },
+  // The same man, two hundred miles later. No crown, and a parcel, which is dry.
+  nephew(pose) {
+    const p = person({ top: [C.royal3, C.night1, C.night0], robe: true, hair: C.wood3 }, pose);
+    aldousHead(p, 11, 14, false);
+    p.rect(14, 25, 6, 4, W).rect(16, 30, 1, 10, C.ink).rect(9, 30, 9, 7, C.wood0).rect(9, 30, 9, 1, C.sand0).rect(13, 30, 1, 7, C.imp1).rect(9, 33, 9, 1, C.imp1);
+    p.rect(8, 41, 3, 2, C.dirt1).rect(21, 41, 4, 2, C.dirt1).set(20, 21, C.blue0).set(20, 22, C.blue0).set(9, 19, C.blue0).set(25, 27, C.blue1);
     return finish(p);
   },
   // The ferryman. One horn, a blanket for a coat, and nothing on his feet.

@@ -1,7 +1,7 @@
 /**
  * Small maps, one loaded at a time, joined by their edges and their doors. Plain data; nothing here draws.
  *
- * Lantern Row, Hush and Tarry (where each land starts) are built by hand, room by room. Every other stop still uses one of four
+ * Lantern Row, Hush, Tarry and Vigil (where each land starts) are built by hand, room by room. Every other stop still uses one of four
  * plain patterns at the bottom of this file, until its turn comes.
  */
 import { SOLID, type Face, type Paper } from '../art/ground';
@@ -11,6 +11,7 @@ import { LOOKS } from '../story/folk';
 import { HUSH, MURMUR, SNOW, type Snow } from '../story/hush';
 import { ROW, SEE, type Quest, type Seen, type Villager } from '../story/row';
 import { GLOOP, SHORE, TARRY, type Shore } from '../story/tarry';
+import { FLAPS, TOWN, VIGIL, type Town } from '../story/vigil';
 import { sizeOf, THEMES } from './rooms';
 
 /** One square of a map on the screen. */
@@ -115,10 +116,11 @@ class Sketch {
   done(): Place { this.p.cells = this.g.map((l) => l.join('')); return this.p; }
 }
 /** Things there can be several of without anybody wondering. */
-const COMMON = new Set<Scenery>(['oak', 'maple', 'bush', 'pine', 'hedge', 'topiary', 'icicle', 'barrel', 'crates', 'fence']);
+const COMMON = new Set<Scenery>(['oak', 'maple', 'bush', 'pine', 'hedge', 'topiary', 'icicle', 'barrel', 'crates', 'fence', 'yew', 'railing', 'urn', 'stonelady', 'halfmast']);
 const see = (k: Seen): { look: string } => ({ look: SEE[k] });
 const snow = (k: Snow): { look: string } => ({ look: SNOW[k] });
 const shore = (k: Shore): { look: string } => ({ look: SHORE[k] });
+const town = (k: Town): { look: string } => ({ look: TOWN[k] });
 
 // --- Lantern Row ------------------------------------------------------------
 
@@ -393,6 +395,85 @@ const HAND: Record<string, () => Place> = {
     for (const [x, y] of [[17.4, 14.4], [10.4, 13.4], [20.4, 21]]) s.prop('lamp', x, y, { solid: [12, 12], glow: true });
     return s.done();
   },
+
+  // --- Vigil -----------------------------------------------------------------
+
+  /** The way in. She is on both sides of it. */
+  mile: () => {
+    const s = new Sketch('mile', "The Lady's Mile", 3, 46, 19);
+    s.grass(3, 5, 42, 14, 2).road([[0, 9], [46, 9]]).fill('+', 12, 8, 34, 12, 0).fill('=', 0, 9, 45, 11);
+    s.exit('back', 'w', 10.5, 'shut').exit('vigil', 'e', 10.5, 'vigil#mile');
+    s.prop('sign', 5.4, 8.6, { ...town('notice'), solid: [16, 14] });
+    for (const [i, x] of [10, 16.4, 22.8, 29.2, 35.6].entries()) s.prop('stonelady', x, 7.7, { ...(i === 1 ? town('lady1') : i === 3 ? town('lady2') : {}), solid: [44, 22] });
+    for (const x of [13.2, 26, 38.8]) s.prop('halfmast', x, 7.4, { solid: [12, 12] });
+    for (const x of [8, 19.4, 32.4]) s.prop('lamp', x, 13.4, { solid: [12, 12], glow: true });
+    s.prop('tinwreaths', 24, 14.3, { ...town('wreaths'), solid: [54, 24] }).prop('ribbonbin', 36, 14, { ...town('ribbons'), solid: [28, 20] }).prop('yew', 14, 14.8, { solid: [22, 18] }).prop('yew', 41, 14.6, { solid: [22, 18] }).prop('yew', 5.4, 14.6, { solid: [22, 18] }).prop('yew', 42, 7.6, { solid: [22, 18] });
+    return s.done();
+  },
+  /** Where everybody puts down their shopping at noon. */
+  vigil: () => {
+    const s = new Sketch('vigil', 'Vigil', 3, 58, 38);
+    s.grass(3, 7, 54, 33, 2).fill('+', 17, 11, 40, 24, 2).road([[0, 15], [58, 15]]).road([[27, 0], [27, 14]]).road([[11, 17], [11, 31], [44, 31], [44, 17]], 2);
+    s.exit('mile', 'w', 16.5, 'mile#vigil').exit('rest', 'n', 28.5, 'rest#vigil').exit('walk', 'e', 16.5, 'walk#vigil');
+    s.house(4, 11, { w: 6, door: 3, paint: 'plain', roof: 'slate', wall: 'cream', panes: [0.9, 4.6] }, { see: TOWN.toyshop });
+    s.house(13, 9, { w: 9, door: 4, paint: 'plain', roof: 'slate', wall: 'stone', lamp: true, panes: [1, 6.6] }, { see: TOWN.chapel });
+    s.house(33, 9, { w: 9, door: 4, paint: 'blue', roof: 'slate', wall: 'stone', lamp: true, panes: [0.9, 2.2, 6.4] }, { id: 'letters', to: 'letters#out' });
+    s.house(46, 11, { w: 8, door: 3, paint: 'plain', roof: 'slate', wall: 'cream', panes: [0.9, 5, 6.3] }, { see: TOWN.schooldoor });
+    s.house(4, 30, { w: 5, door: 2, paint: 'green', roof: 'thatch', wall: 'cream', lamp: true, panes: [0.2] }, { id: 'pyms', to: 'pyms#out' });
+    s.house(48, 27, { w: 6, door: 2, paint: 'red', roof: 'tile', wall: 'board', lamp: true, panes: [4] }, { id: 'marram', to: 'marram#out' });
+    s.fill('.', 48, 27, 53, 30).road([[45, 29], [51, 29]], 2);
+    s.fill('.', 4, 30, 9, 32).road([[6, 31], [12, 31]], 2);
+    s.prop('dryfount', 28.6, 20.6, { ...town('dryfount'), solid: [104, 40] }).prop('stoppedclock', 23, 13.6, { ...town('clock'), solid: [26, 16] }).prop('blackstall', 36.6, 13.8, { ...town('hanky'), solid: [80, 28] }).prop('bench', 20.6, 22.6, { ...town('bench'), solid: [66, 18] }).prop('blackwash', 23.4, 30, { ...town('washing'), solid: [140, 12] });
+    s.prop('stonelady', 38.6, 23.8, { look: LOOKS.stonelady![1], solid: [44, 22] }).prop('stonelady', 18.6, 14.2, { look: LOOKS.stonelady![2], solid: [44, 22] }).prop('halfmast', 25, 9, { solid: [12, 12] }).prop('halfmast', 32, 9, { look: LOOKS.halfmast![0], solid: [12, 12] });
+    for (const [x, y] of [[8.6, 14.2], [41.4, 14.2], [15.4, 25.8], [42, 25.8], [31.4, 30]]) s.prop('lamp', x, y, { solid: [12, 12], glow: true });
+    s.prop('urn', 35.4, 28.4, { look: LOOKS.urn![0], solid: [20, 16] }).prop('railing', 17.4, 29.4, { look: LOOKS.railing![0], solid: [70, 12] }).prop('yew', 54, 20.6, { solid: [22, 18] }).prop('yew', 6, 22.6, { look: LOOKS.yew![0], solid: [22, 18] }).prop('yew', 38.4, 29.6, { solid: [22, 18] }).prop('yew', 50.4, 23.4, { solid: [22, 18] });
+    for (const [x, y, k, t] of [[25.4, 24.4, 'mourners', 'cabbage'], [34.6, 21.6, 'mourners2', 'oldmen'], [12.6, 20.6, 'mourners3', 'sisters']] as const) s.prop(k, x, y, { ...town(t), solid: [46, 20] });
+    s.soul('tobit', VIGIL.tobit, 32.6, 17.6, true).soul('otty', VIGIL.otty, 46.6, 12.4, true);
+    s.p.first = 'vigil';
+    return s.done();
+  },
+  letters: () => {
+    const s = room('letters', 'The Dead Letter Office', 22, 13, 'bare', 'vigil#letters', 3);
+    s.prop('letterwall', 4.2, 4.1, { ...town('letters'), solid: [112, 26] }).prop('letterwall', 9.4, 4.1, { ...town('petes'), solid: [112, 26], flip: true }).prop('cardwall', 14.6, 4.1, { solid: [112, 26] });
+    s.prop('umbrellas', 18.8, 4.6, { look: FLAPS.after, solid: [62, 22] }).bit('slotmat', 13.6, 11.2, town('slot')).prop('letterheap', 3.6, 10.6, { solid: [70, 26] }).prop('desk', 8.8, 7.6, { solid: [62, 24] }).prop('lamp', 1.7, 8.4, { solid: [12, 12], glow: true });
+    s.soul('dunnock', VIGIL.dunnock, 11.6, 7.4, true);
+    return s.done();
+  },
+  marram: () => {
+    const s = room('marram', "Marram's yard", 20, 13, 'barn', 'vigil#marram', 3);
+    s.prop('ladies', 5.6, 4.6, { ...town('row'), solid: [140, 24] }).bit('feetshelf', 11.4, 2.6, town('feet')).prop('rawblock', 16.6, 5, { solid: [48, 30] }).prop('slate', 7.4, 11, { ...town('slate'), solid: [24, 14] }).prop('rawblock', 2.8, 9.8, { solid: [48, 30], flip: true }).prop('lamp', 13.8, 4, { solid: [12, 12], glow: true });
+    s.soul('gil', VIGIL.gil, 13, 6.6, true);
+    return s.done();
+  },
+  pyms: () => {
+    const s = room('pyms', "Lavender's kitchen", 14, 11, 'cosy', 'vigil#pyms', 3);
+    s.prop('dolltable', 7, 6.4, { solid: [62, 24] }).prop('oldchair', 9.2, 6.6, { ...town('chair'), solid: [30, 20] }).prop('onions', 3, 4.8, { ...town('onions'), solid: [38, 22] }).prop('stove', 11.6, 4).prop('lamp', 5, 3.9, { solid: [12, 12], glow: true });
+    s.soul('lavender', VIGIL.lavender, 5, 7.2, false);
+    return s.done();
+  },
+  /** Forty tons of marble, and a plate. */
+  rest: () => {
+    const s = new Sketch('rest', "The Lady's Rest", 3, 40, 30);
+    s.grass(4, 5, 35, 25, 3).fill('+', 11, 12, 27, 19, 2).road([[18, 30], [18, 13]]).road([[27, 15], [32, 15], [32, 0]]);
+    s.exit('vigil', 's', 19.5, 'vigil#rest').exit('on', 'n', 33.5, 'way:n');
+    s.prop('tomb', 19.5, 12, { ...town('tomb'), solid: [160, 70] }).bit('rabbitplate', 21.6, 12.5, town('plate')).prop('bouquets', 14.4, 13.6, { ...town('flowers'), solid: [76, 18] });
+    for (const [x, y] of [[13, 19.4], [26, 19.4], [30.4, 9]]) s.prop('lamp', x, y, { solid: [12, 12], glow: true });
+    for (const [x, y] of [[8, 11], [8.6, 17], [9, 23], [28.4, 22.6], [30.6, 19.4]]) s.prop('yew', x, y, { solid: [22, 18] });
+    s.prop('urn', 15, 17, { solid: [20, 16] }).prop('urn', 24, 17, { look: LOOKS.urn![1], solid: [20, 16] }).prop('railing', 13, 24, { solid: [70, 12] }).prop('railing', 25, 24, { look: LOOKS.railing![1], solid: [70, 12] });
+    s.soul('perpetua', VIGIL.perpetua, 23.6, 13.6, true);
+    return s.done();
+  },
+  /** Under the wires. */
+  walk: () => {
+    const s = new Sketch('walk', 'The Weeping Walk', 3, 48, 21);
+    s.grass(3, 6, 44, 16, 2).fill('~', 14, 14, 26, 17, 1).road([[0, 10], [26, 10], [26, 8], [48, 8]]);
+    s.exit('vigil', 'w', 11.5, 'vigil#walk').exit('on', 'e', 9.5, 'way:e');
+    for (const [i, x] of [8.4, 17, 38.6].entries()) s.prop('wirewillow', x, i === 2 ? 7.4 : 9.4, { ...(i === 0 ? town('willow') : {}), solid: [24, 18] });
+    s.prop('tearsoffice', 30.4, 7.6, { ...town('exam'), solid: [58, 28] }).prop('wirewillow', 33.6, 15.6, { solid: [24, 18] }).look(TOWN.view, 43, 12.2, 70, 90);
+    for (const [x, y] of [[12.6, 9.4], [22.6, 9.4], [43.4, 7.4], [28, 13.2]]) s.prop('lamp', x, y, { solid: [12, 12], glow: true });
+    s.prop('bench', 40, 13, { solid: [66, 18] }).prop('urn', 5, 9.2, { solid: [20, 16] }).prop('yew', 6, 15.4, { look: LOOKS.yew![1], solid: [22, 18] }).prop('halfmast', 45, 13.4, { look: LOOKS.halfmast![1], solid: [12, 12] });
+    return s.done();
+  },
 };
 
 /** The inside of a house: a wall with things against it, a floor, and one way out at the bottom. */
@@ -408,10 +489,10 @@ function room(id: string, name: string, cols: number, rows: number, paper: Paper
 export interface Stop { region: number; seed: number; /** The road you came by. */ by: Way; /** The roads that go on from here. */ ways: Way[]; kind: 'battle' | 'elite' | 'boss' | 'shop' | 'event' | 'rest' | 'treasure' | 'start' }
 const NAMES = [
   { gate: 'A stronghold', yard: 'What is left', way: 'The Toll Marches' }, { gate: 'A stronghold', yard: 'What is left', way: 'The Frozen Audit' },
-  { gate: 'A stronghold', yard: 'What is left', way: 'The coast' }, { gate: 'A stronghold', yard: 'What is left', way: 'The castle grounds' },
+  { gate: 'A stronghold', yard: 'What is left', way: 'The coast' }, { gate: 'A stronghold', yard: 'What is left', way: "The king's road" },
 ];
 /** Whole buildings do not stand about in fields. */
-const small = (region: number): Scenery[] => [...new Set(THEMES[region].flatMap((t) => [...t.back, ...t.front]))].filter((k) => !['cottage', 'windmill', 'lighthouse', 'igloo', 'booth', 'waterfall', 'frozenfall', 'gate', 'mailbox', 'grave', 'statue'].includes(k));
+const small = (region: number): Scenery[] => [...new Set(THEMES[region].flatMap((t) => [...t.back, ...t.front]))].filter((k) => !['cottage', 'windmill', 'lighthouse', 'igloo', 'booth', 'waterfall', 'frozenfall', 'gate', 'mailbox', 'grave', 'statue', 'wirewillow'].includes(k));
 
 /** A wall right across the map, and one way through it. */
 function gate(t: Stop): Place {
@@ -473,9 +554,9 @@ export function makePlace(id: string, stop: Stop): Place {
   return wayside(stop);
 }
 /** Every hand-made map, by land. The first in each is where you come in. */
-export const HAND_MADE: string[][] = [['road', 'row', 'pardoe', 'nan', 'barn', 'toll', 'mill', 'orchard'], ['bend', 'hush', 'inn', 'fell', 'reading', 'lake', 'ice'], ['cliff', 'tarry', 'night', 'passage', 'mabs', 'pier', 'front', 'salt']];
+export const HAND_MADE: string[][] = [['road', 'row', 'pardoe', 'nan', 'barn', 'toll', 'mill', 'orchard'], ['bend', 'hush', 'inn', 'fell', 'reading', 'lake', 'ice'], ['cliff', 'tarry', 'night', 'passage', 'mabs', 'pier', 'front', 'salt'], ['mile', 'vigil', 'letters', 'marram', 'pyms', 'rest', 'walk']];
 /** The maps at the end of each village from which the roads go on. */
-export const ENDS: Partial<Record<Way, string>>[] = [{ n: 'orchard#on', e: 'toll#on', s: 'mill#on' }, { n: 'ice#on', e: 'lake#on' }, { n: 'salt#on', e: 'front#on' }];
+export const ENDS: Partial<Record<Way, string>>[] = [{ n: 'orchard#on', e: 'toll#on', s: 'mill#on' }, { n: 'ice#on', e: 'lake#on' }, { n: 'salt#on', e: 'front#on' }, { n: 'rest#on', e: 'walk#on' }];
 
 // --- getting about ------------------------------------------------------------
 

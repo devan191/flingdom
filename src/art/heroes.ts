@@ -231,13 +231,26 @@ const COMMON: Record<Exclude<FoeKind, 'reginald' | 'archmage' | 'captain' | 'kin
   },
 };
 
-/** Wren Ashby, the first hero ever sent. 'talk' is her at ninety; anything else is the day she arrived. */
-export function drawWren(old: boolean, talking = false): Px {
-  const p = person(old ? { top: [C.cream1, C.lord1, C.lord2], robe: true, hair: W } : { top: [C.imp0, C.wood1, C.wood2], legs: C.wood3, belt: C.wood3, hair: C.wood2 }, talking ? 'talk' : 'idle');
+/** Wren Ashby, the hundredth hero ever sent. 'talk' is her at ninety; anything else is the day she arrived. */
+/** sit: in her chair, with a blanket. said: the same, talking. rest: with her eyes shut. */
+export function drawWren(old: boolean, pose: FoePose | 'sit' | 'said' | 'rest' = 'idle'): Px {
+  const low = pose === 'sit' || pose === 'said' || pose === 'rest';
+  const how: FoePose = pose === 'sit' ? 'idle' : pose === 'said' ? 'talk' : pose === 'rest' ? 'blink' : pose;
+  const p = person(old ? { top: [C.cream1, C.lord1, C.lord2], robe: true, hair: W } : { top: [C.imp0, C.wood1, C.wood2], legs: C.wood3, belt: C.wood3, hair: C.wood2 }, how);
   p.rect(9, 24, 16, 3, C.imp1).rect(9, 24, 16, 1, C.imp0).rect(22, 26, 4, 9, C.imp1).rect(25, 26, 1, 9, C.imp2); // the red scarf
-  if (old) p.ball(17, 9, 8, 5, [W, W, C.ghost1, C.ghost2]).ball(17, 4, 3.6, 3.4, [W, C.ghost1, C.ghost2]).rect(12, 16, 5, 1, C.gold2).rect(18, 16, 5, 1, C.gold2).rect(12, 20, 5, 1, C.gold2).rect(18, 20, 5, 1, C.gold2).ball(5, 30, 4.6, 4, [W, C.blue0, C.blue1, C.blue2]).rect(0, 28, 2, 2, C.blue1).rect(4, 25, 3, 2, C.blue2);
-  else p.ball(17, 10, 8, 5, [C.wood0, C.wood1, C.wood2, C.wood3]).rect(23, 9, 5, 4, C.wood2).ball(28, 13, 3, 4, [C.wood1, C.wood2, C.wood3]).rect(3, 10, 3, 24, C.steel1).rect(5, 10, 1, 24, C.steel3).rect(0, 31, 9, 2, C.gold1).rect(3, 33, 3, 5, C.wood2);
-  return finish(p);
+  if (old) { p.ball(17, 9, 8, 5, [W, W, C.ghost1, C.ghost2]).ball(17, 4, 3.6, 3.4, [W, C.ghost1, C.ghost2]); for (const x of [11, 18]) p.rect(x, 16, 5, 1, C.gold2).set(x, 17, C.gold2).set(x + 4, 17, C.gold2); p.rect(16, 17, 2, 1, C.gold2); } else {
+    p.ball(17, 10, 8, 5, [C.wood0, C.wood1, C.wood2, C.wood3]).rect(23, 9, 5, 4, C.wood2).ball(28, 13, 3, 4, [C.wood1, C.wood2, C.wood3]);
+    // One sock is a different colour from the other, and it has got a hole in it.
+    p.rect(11, 35, 5, 3, C.butter).rect(18, 35, 5, 3, C.blue0).set(20, 36, C.skin0);
+  }
+  // One side of her smile always goes up before the other.
+  if (how === 'idle' || how === 'blink') p.rect(15, 23, 4, 1, C.imp3).set(19, 22, C.imp3).set(20, 21, C.imp3);
+  if (!low) return finish(p);
+  // In a chair, with a blanket over her knees.
+  const q = new Px(p.w, 36);
+  for (let y = 0; y < 34; y++) for (let x = 0; x < p.w; x++) q.set(x, y, p.get(x, y));
+  for (let j = 0; j < 9; j++) q.rect(7 - (j >> 2), 26 + j, 20 + (j >> 2) * 2, 1, j % 3 === 2 ? C.butter : j % 3 ? C.blue1 : C.blue0);
+  return finish(q.rect(12, 27, 4, 3, C.skin0).rect(18, 27, 4, 3, C.skin1));
 }
 
 /** Grows pixel art by half without blurring it: Scale3x, then every second pixel. */
@@ -367,39 +380,33 @@ function captain(pose: FoePose): Px {
   return p.outline(C.ink);
 }
 
+/** A tired, kind face, and a crown a size and a half too big for it. */
+export function aldousHead(p: Px, x = 11, y = 14, crown = true): void {
+  p.rect(x - 1, y - 4, 14, 5, C.wood2).rect(x - 1, y, 2, 6, C.wood3).rect(x + 11, y, 2, 6, C.wood3).rect(x + 1, y + 1, 4, 1, C.wood2);
+  if (!crown) {
+    // Flat, and dripping, and with a mark all the way round it where something has been too heavy for years.
+    p.ball(x + 6, y - 3, 8, 5, [C.wood2, C.wood2, C.wood3]).rect(x, y, 12, 1, C.wood3).rect(x + 1, y + 1, 10, 1, C.skin1).rect(x + 7, y + 1, 1, 4, C.wood3).rect(x + 3, y + 1, 1, 2, C.wood3);
+    p.rect(x + 1, y + 6, 3, 1, C.skin1).rect(x + 8, y + 6, 3, 1, C.skin1);
+    return;
+  }
+  p.rect(x - 3, y - 6, 18, 5, C.gold1).rect(x - 3, y - 6, 18, 1, C.gold0).rect(x + 10, y - 6, 5, 5, C.gold2).rect(x - 3, y - 2, 18, 1, C.gold3);
+  for (const k of [0, 5, 10, 15]) p.rect(x - 3 + k, y - 10, 3, 4, k > 9 ? C.gold2 : C.gold1).rect(x - 2 + k, y - 12, 1, 2, C.gold0);
+  p.set(x + 1, y - 4, C.imp1).set(x + 6, y - 4, C.blue1).set(x + 11, y - 4, C.imp1).rect(x + 12, y - 2, 4, 2, W).rect(x + 13, y - 1, 3, 1, C.cream2);
+  p.rect(x + 1, y + 6, 3, 1, C.skin1).rect(x + 8, y + 6, 3, 1, C.skin1);
+}
 function king(pose: FoePose): Px {
-  const panic = pose === 'panic';
-  const open = pose === 'talk' || pose === 'laugh';
-  const shut = pose === 'blink' || pose === 'laugh';
   const p = new Px(50, 50);
-  // Your throne: horned, violet, and clearly not his size.
-  p.rect(9, 8, 32, 34, C.lord3).rect(11, 10, 28, 30, C.lord2).rect(13, 12, 24, 26, C.imp3).rect(9, 40, 32, 7, C.lord3).rect(9, 40, 32, 1, C.lord1);
-  p.rect(10, 46, 5, 3, C.night0).rect(35, 46, 5, 3, C.night0);
-  p.art(4, 0, ['c......', 'cc.....', 'cce....', '.ccee..', '.cceet.', '..ceett', '...eett', '....ett'], KEY).art(39, 0, ['......c', '.....cc', '....cce', '..ccee.', '.cceet.', 'cceet..', 'ceet...', 'eet....'], KEY);
-  p.art(21, 7, ['.LLLLLL.', 'LkkLLkkL', 'LkkLLkkL', '.LLkkLL.', '..L..L..'], { L: C.lord0, k: C.ink });
-  p.rect(5, 28, 6, 14, C.lord2).rect(39, 28, 6, 14, C.lord3).rect(4, 26, 8, 3, C.lord1).rect(38, 26, 8, 3, C.lord2);
-  // A great deal of king.
-  p.ball(25, 33, 12.5, 10.5, [C.imp0, C.imp1, C.imp1, C.imp2, C.imp3], 0.5);
-  p.rect(22, 25, 6, 18, C.cream0).rect(27, 25, 1, 18, C.cream2);
-  for (const [x, y] of [[23, 30], [25, 34], [23, 38]]) p.rect(x, y, 1, 2, C.ink);
-  for (let i = 0; i < 9; i++) p.ellipse(13.5 + i * 2.9, 26 + (i % 2), 2, 1.7, i % 2 ? C.cream0 : C.cream1);
-  p.rect(12, 40, 11, 5, C.imp2).rect(27, 40, 11, 5, C.imp3);
-  // Your fluffy slippers. Your actual slippers.
-  for (const x of [11, 28]) p.ball(x + 5, 46, 5, 2.8, [C.lord0, C.lord0, C.lord1, C.lord2]).rect(x + 2, 43, 1, 2, C.lord1).rect(x + 5, 43, 1, 2, C.lord1).set(x + 2, 46, C.ink).set(x + 4, 46, C.ink);
-  p.rect(17, 14, 16, 9, C.skin0).rect(31, 14, 2, 9, C.skin1);
-  p.rect(16, 19, 18, 5, W).rect(18, 24, 14, 5, C.ghost1).rect(21, 29, 8, 3, W).rect(31, 19, 3, 5, C.ghost2).rect(16, 15, 2, 5, W).rect(32, 15, 2, 5, C.ghost2);
-  if (panic) p.rect(18, 14, 5, 5, W).rect(26, 14, 5, 5, W).rect(20, 16, 2, 2, C.ink).rect(27, 16, 2, 2, C.ink).rect(21, 21, 7, 4, C.ink).rect(23, 23, 3, 2, C.imp1);
-  else p.rect(19, 16, 3, 2, C.ink).rect(27, 16, 3, 2, C.ink).rect(18, 15, 5, 1, W).rect(26, 15, 5, 1, W).rect(21, 21, 7, 1, C.imp2);
-  if (shut) p.rect(19, 16, 3, 1, C.skin0).rect(27, 16, 3, 1, C.skin0);
-  if (open) p.rect(21, 20, 7, 4, C.ink).rect(23, 23, 4, 1, C.imp1);
-  p.rect(23, 17, 4, 3, C.coral).set(23, 17, C.pink);
-  // The crown, worn over a smaller crown.
-  p.art(16, 5, ['y...y....y...y...y', 'yy.yyy..yyy.yyy.yY', 'yyyyyyyyyyyyyyyyYY', 'yyryyyybbyyyyrryYY', 'yyryyyybbyyyyrryYY', 'YYYYYYYYYYYYYYYYYY'], KEY);
-  p.art(21, 11, ['G.G.G.G.G', 'GGGGGGGGG', 'YYYYYYYYY'], KEY);
-  // Sceptre and a half-eaten drumstick.
-  p.rect(6, 14, 2, 20, C.gold2).ball(6.5, 11, 3.4, 3.4, [W, C.blue0, C.blue1, C.blue2]).rect(4, 14, 6, 1, C.gold1).rect(5, 27, 5, 4, C.skin0).rect(9, 27, 5, 4, C.imp1);
-  p.rect(37, 27, 5, 4, C.imp3).rect(40, 24, 4, 4, C.skin1).rect(41, 20, 2, 5, C.cream0).ball(42, 17, 4, 4, [C.wood0, C.wood1, C.wood2]).rect(44, 15, 2, 3, null);
-  return p.outline(C.ink);
+  // A plain black chair, a good deal too tall for anybody. It was his great-grandfather's.
+  p.rect(12, 1, 26, 40, C.night1).rect(12, 1, 3, 40, C.royal3).rect(34, 1, 4, 40, C.night0).rect(16, 5, 17, 34, C.royal3).rect(17, 6, 15, 32, C.royal4).rect(11, 0, 28, 2, C.royal2).ball(12, 1, 2, 2, [C.gold1, C.gold2]).ball(37, 1, 2, 2, [C.gold1, C.gold2]);
+  p.rect(9, 40, 32, 6, C.night1).rect(9, 40, 32, 1, C.royal2).rect(10, 46, 5, 4, C.night0).rect(35, 46, 5, 4, C.night0);
+  const him = person({ top: [C.royal2, C.royal3, C.night1], robe: true, hair: C.wood3 }, pose);
+  aldousHead(him);
+  him.rect(14, 25, 6, 4, W).rect(16, 27, 2, 3, C.ink).rect(5, 27, 5, 3, C.ink).rect(5, 27, 5, 1, C.royal1);
+  for (let y = 0; y < 35; y++) for (let x = 0; x < 34; x++) { const c = him.get(x, y); if (c) p.set(x + 8, y + 7, c); }
+  p.rect(6, 31, 5, 11, C.night1).rect(39, 31, 5, 11, C.night0).rect(5, 29, 7, 3, C.royal2).rect(38, 29, 7, 3, C.royal3);
+  // His knees, and both of his feet a little way off the ground.
+  p.rect(16, 40, 8, 5, C.royal3).rect(26, 40, 8, 5, C.night1).rect(16, 40, 8, 1, C.royal2).rect(17, 45, 6, 3, C.ink).rect(27, 45, 6, 3, C.ink);
+  return finish(p);
 }
 
 /** Bosses do not do vulnerable, but they do sweat. */
@@ -413,7 +420,7 @@ export function drawFoe(kind: FoeKind, pose: FoePose): Px {
     case 'reginald': return boss(reginald, pose, [13, 14]);
     case 'archmage': return boss(archmage, pose, [14, 15]);
     case 'captain': return boss(captain, pose, [14, 12]);
-    case 'king': return boss(king, pose, [17, 14]);
+    case 'king': return grow(king(pose));
     default: return trim(COMMON[kind](pose));
   }
 }

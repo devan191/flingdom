@@ -26,8 +26,10 @@ export interface Arch {
   landmark?: boolean;
   /** Never a battle of its own, only the second half of one. */
   encore?: boolean;
+  /** Only ever stands in the story. */
+  storyOnly?: boolean;
 }
-export interface FortressOrder { region: number; kind: FortKind; depth: number; difficulty: number; seed: number; avoid?: string[]; /** Share of the full garrison, when several strongholds stand in a row. */ share?: number }
+export interface FortressOrder { region: number; kind: FortKind; depth: number; difficulty: number; seed: number; avoid?: string[]; /** Share of the full garrison, when several strongholds stand in a row. */ share?: number; story?: boolean }
 
 export const ARCHITECTURES: Arch[] = [...LANDMARKS, ...MARCHES, ...AUDIT, ...COAST, ...CASTLE, ...WONDERS, ...BOSSES, ...ENCORES];
 export const MAX_PIECES = 220;
@@ -169,6 +171,6 @@ export function makeSiege(o: FortressOrder): Blueprint[] {
     return plan;
   });
   const again = o.kind === 'boss' && ENCORES[o.region];
-  if (again) all.push(buildFortress(again, { ...o, seed: o.seed + 7717, share: 0.7 }));
+  if (again && (o.story || !again.storyOnly)) all.push(buildFortress(again, { ...o, seed: o.seed + 7717, share: 0.7 }));
   return all;
 }

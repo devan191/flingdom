@@ -8,7 +8,7 @@ import { homeOf } from '../run/meta';
 import { affordable } from '../run/progress';
 import { parkRun, resumeRun, savedRun } from '../run/state';
 import { save, startOver } from '../store';
-import { LONE_WINDOW } from '../art/gloom';
+import { DARK_WINDOWS, LONE_WINDOW } from '../art/gloom';
 import { flashOn, reducedMotion } from './fx';
 import { buildTextures, ensureGloom, ensureScenery } from './textures';
 import { button, centred, confirm, enter, go, openHelp, openSettings, type Menu } from './ui';
@@ -35,17 +35,24 @@ export class Title extends Phaser.Scene {
     this.t = 0;
     this.bolt = 9;
     this.tear = null;
-    const m = enter(this, 'title');
+    // Once it has all been told, there is somebody in.
+    const home = save.story.includes('visitor');
+    const m = enter(this, home ? 'home' : 'title');
     this.add.image(0, 0, ensureGloom(this)).setOrigin(0).setDepth(0);
     this.storm = this.add.rectangle(VIEW_W / 2, 270, VIEW_W, 540, 0xb9b4ff, 0).setDepth(1);
     // The one light still burning up there.
     const { x, y, w, h } = LONE_WINDOW;
     this.light = this.add.rectangle(x + w / 2, y + h / 2, w, h, 0xffcf3f).setDepth(2);
     this.add.ellipse(x + w / 2, y + h / 2, 60, 70, 0xffb03f, 0.1).setDepth(2);
+    if (home) DARK_WINDOWS.forEach(([wx, wy], i) => {
+      const lamp = this.add.rectangle(wx + 3, wy + 5, 6, 11, 0xffcf3f, 0.9).setDepth(2);
+      this.add.ellipse(wx + 3, wy + 5, 44, 52, 0xffb03f, 0.09).setDepth(2);
+      if (!reducedMotion()) this.tweens.add({ targets: lamp, alpha: 0.66, duration: 900 + i * 170, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    });
     // Whoever has nowhere else to be, sitting with the one who will not leave.
     const { key } = ensureScenery(this, 'grave');
     this.add.image(196, 440, key).setOrigin(0.5, 1).setScale(2).setTint(0x8c82ac).setDepth(4);
-    this.lord = this.add.image(122, 441, 'lord-sulk').setOrigin(0.5, 1).setScale(2).setTint(0x7a6d9c).setDepth(5);
+    this.lord = this.add.image(122, 441, home ? 'lord-idle' : 'lord-sulk').setOrigin(0.5, 1).setScale(2).setTint(home ? 0xb0a4cc : 0x7a6d9c).setDepth(5);
     // Whoever has been found so far sits with him.
     const spots = { golem: [40, 462], ghost: [262, 448], imp: [300, 464], slime: [336, 474], bat: [226, 380] } as Record<string, [number, number]>;
     for (const [k, px, py] of company(save.story).map((w) => [CAST[w].key, ...spots[CAST[w].key]] as const)) this.add.image(px, py, `${k}-idle`).setOrigin(0.5, 1).setScale(1.5).setFlipX(px > 150).setTint(0x4a4268).setDepth(4);

@@ -8,6 +8,9 @@ import { flatten, parse, type Step } from '../src/story/parse';
 import { COUNTED, FIZZ, HALL, LOOKS, PARTY_TALK, ROADS } from '../src/story/folk';
 import { SNOW_TALK } from '../src/story/folk2';
 import { COAST_TALK } from '../src/story/folk3';
+import { CROWN_TALK } from '../src/story/folk4';
+import { ENDING, HOME_REST, HOME_TALK, HOUSE } from '../src/story/homeward';
+import { ARRIVE_VIGIL, FLAPS, TOWN, VIGIL } from '../src/story/vigil';
 import { ARRIVE_TARRY, GLOOP, SHORE, TARRY } from '../src/story/tarry';
 import { ARRIVE_HUSH, HUSH, MURMUR, SNOW } from '../src/story/hush';
 import { foundBy, PARTY, CAST, MEMORIES, SCENES, type Speaker } from '../src/story/script';
@@ -91,8 +94,9 @@ describe('story', () => {
   it('everybody on the road has something sensible to say', () => {
     for (const f of ROADS.flatMap((q) => q.folk)) { expect(readable(f.name)).toEqual([]); expect(art.has(`${f.key}-talk`), f.key).toBe(true); check(f.name, parse(f.text), [f.key]); expect(f.again, f.name).toBeTruthy(); check(f.name, parse(f.again!), [f.key]); }
     const kinds = FOE_KINDS as readonly string[] as string[];
-    [COUNTED, ...ROADS.flatMap((q) => [...q.guards, ...q.elites, ...q.rematch, ...q.freed, ...q.wake, ...q.peddler, ...q.campsite, ...q.treasure]), ...Object.values(FIZZ), ...Object.values(MURMUR), ...Object.values(GLOOP), ...Object.values(HALL)].forEach((t) => check(t.slice(0, 40), parse(t), kinds));
-    for (const t of [...Object.values(PARTY_TALK), ...Object.values(SNOW_TALK), ...Object.values(COAST_TALK)].flatMap((l) => l ?? [])) check(t.slice(0, 40), parse(t), []);
+    [COUNTED, ...ROADS.flatMap((q) => [...q.guards, ...q.elites, ...q.rematch, ...q.freed, ...q.wake, ...q.peddler, ...q.campsite, ...q.treasure]), ...Object.values(FIZZ), ...Object.values(MURMUR), ...Object.values(GLOOP), ...Object.values(FLAPS), ...Object.values(HALL)].forEach((t) => check(t.slice(0, 40), parse(t), kinds));
+    for (const t of [...Object.values(HOUSE), ...Object.values(HOME_TALK), ...Object.values(HOME_REST)]) check(t.slice(0, 40), parse(t), ['golem', 'imp', 'ghost', 'slime']);
+    for (const t of [...Object.values(PARTY_TALK), ...Object.values(SNOW_TALK), ...Object.values(COAST_TALK), ...Object.values(CROWN_TALK)].flatMap((l) => l ?? [])) check(t.slice(0, 40), parse(t), []);
     for (const [k, list] of Object.entries(LOOKS)) { expect(k in SCENERY, k).toBe(true); for (const t of list) check(k, parse(t), []); }
   });
 
@@ -100,8 +104,9 @@ describe('story', () => {
     { people: ROW, see: SEE, first: ARRIVE, flags: ['hob', 'scarf', 'asked', 'told', 'kept', 'pip', 'with-fizz', 'ivy'] },
     { people: HUSH, see: SNOW, first: ARRIVE_HUSH, flags: ['with-murmur'] },
     { people: TARRY, see: SHORE, first: ARRIVE_TARRY, flags: ['with-gloop', 'orange'] },
+    { people: VIGIL, see: TOWN, first: ARRIVE_VIGIL, flags: ['with-flaps', 'likeness', 'wa'] },
   ];
-  it.each([0, 1, 2])('everybody in the villages makes sense, whatever you know and whatever you did (%i)', (land) => {
+  it.each([0, 1, 2, 3])('everybody in the villages makes sense, whatever you know and whatever you did (%i)', (land) => {
     const { people, first, flags } = VILLAGES[land];
     for (const v of Object.values(people)) {
       expect(readable(v.name)).toEqual([]);
@@ -179,13 +184,31 @@ describe('story', () => {
     next(6, 'won', 'after-2');
     expect(feelings(seen)).toBe(3);
   });
+  it('tells the last land in order, and then the whole of the way home, without a break', () => {
+    const r = newRun({ mode: 'story', seed: 3 });
+    openRegion(r, 3);
+    const seen = ids.filter((id) => SCENES[id].region < 3 && !id.startsWith('post') || ['home', 'prologue', 'gate'].includes(id));
+    const next = (n: number, phase: RunState['phase'], id: string | null) => { r.path = [0, 2, 4, 6, 7, 8].slice(0, n); r.phase = phase; expect(pendingScene(r, seen)).toBe(id); if (id) seen.push(id); };
+    next(0, 'map', 'region-3');
+    next(1, 'map', null);
+    for (const n of [6, 7]) { const id = ruinScene(r, seen)!; expect(id).toBe(`ruin-${n}`); seen.push(id); }
+    expect(ruinScene(r, seen)).toBeNull();
+    next(5, 'map', 'eve-3');
+    next(6, 'node', 'before-3');
+    next(6, 'won', 'after-3');
+    for (const id of ENDING) next(6, 'won', id);
+    expect(feelings(seen)).toBe(5);
+    next(6, 'won', null);
+    // Nothing that was written has been left out.
+    expect(ids.filter((id) => !seen.includes(id) && !id.startsWith('fire') && id !== 'legend')).toEqual([]);
+  });
   it('puts nobody into an old memory who was not there', () => {
     for (const { id } of MEMORIES) {
       if (id === 'legend') continue;
       const there: string[] = foundBy(id);
       for (const s of flatten(SCENES[id].steps)) if (s.do === 'say' && (PARTY as readonly string[]).includes(s.who)) expect(there, `${id}: ${s.who}`).toContain(s.who);
     }
-    expect([foundBy('gate'), foundBy('before-0'), foundBy('region-1'), foundBy('after-1'), foundBy('region-2'), foundBy('after-2')].map((l) => l.length)).toEqual([1, 2, 2, 3, 3, 4]);
+    expect([foundBy('gate'), foundBy('before-0'), foundBy('region-1'), foundBy('after-1'), foundBy('region-2'), foundBy('after-2'), foundBy('region-3'), foundBy('ruin-6'), foundBy('post-0')].map((l) => l.length)).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5]);
   });
   it('leaves two things to find in the ruins', () => {
     const seen: string[] = [];
@@ -216,7 +239,7 @@ describe('story', () => {
     for (const x of [...ROADS[0].folk.map((f) => f.text + f.again), ...ROADS[0].guards, ...ROADS[0].elites, ...ROADS[0].freed, ...ROADS[0].wake, ...PARTY_TALK.grudge!]) expect(x, x.slice(0, 50)).not.toMatch(/\b(fizz|murmur|gloop|flaps)( \(|:)/);
   });
   it('has left the old story behind', () => {
-    const everything = JSON.stringify([SCENES, ROADS, COUNTED, FIZZ, MURMUR, PARTY_TALK, SNOW_TALK, COAST_TALK, GLOOP, SNOW, SHORE, ARRIVE_HUSH, ARRIVE_TARRY, ...[...Object.values(HUSH), ...Object.values(TARRY)].map((v) => [v.rest, ...v.says({ now: () => true }), ...v.says({ now: () => false })]), LOOKS, VOICES, COMMON, EXCHANGES, CRIES, LORD, SEE, ARRIVE]);
+    const everything = JSON.stringify([SCENES, ROADS, COUNTED, FIZZ, MURMUR, PARTY_TALK, SNOW_TALK, COAST_TALK, CROWN_TALK, GLOOP, FLAPS, SNOW, SHORE, TOWN, HOUSE, HOME_TALK, HOME_REST, ARRIVE_HUSH, ARRIVE_TARRY, ARRIVE_VIGIL, ...[...Object.values(HUSH), ...Object.values(TARRY), ...Object.values(VIGIL)].map((v) => [v.rest, ...v.says({ now: () => true }), ...v.says({ now: () => false })]), LOOKS, VOICES, COMMON, EXCHANGES, CRIES, LORD, SEE, ARRIVE]);
     expect(everything.match(/\b(evict\w*|landlord\w*|lease|catapult|lunchbox|clause nine|rent)\b/gi)).toBeNull();
   });
 });

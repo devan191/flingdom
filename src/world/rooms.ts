@@ -3,6 +3,7 @@ import { drawScenery, type Floor, type Scenery } from '../art/world';
 import { makeRng } from '../sim/rng';
 import type { SongName } from '../audio/song';
 import { LOOKS, type Folk } from '../story/folk';
+import { HOUSE } from '../story/homeward';
 import type { SetName } from '../story/script';
 
 /** The strip of ground you can walk on: y runs from 0 at the back to 100 at the front. */
@@ -47,9 +48,9 @@ export const THEMES: Theme[][] = [
     { star: 'cannon', back: ['cannon', 'crates', 'cannon', 'barrel', 'lamp'], front: ['crates', 'barrel'] },
   ],
   [
-    { star: 'fountain', back: ['topiary', 'hedge', 'lamp', 'topiary'], front: ['hedge'] },
-    { star: 'statue', back: ['banner', 'hedge', 'topiary', 'banner'], front: ['hedge'] },
-    { star: 'fountain', back: ['banner', 'cart', 'lamp', 'crates', 'topiary'], front: ['barrel'] },
+    { star: 'stonelady', back: ['yew', 'railing', 'stonelady', 'yew', 'halfmast'], front: ['railing'] },
+    { star: 'stonelady', back: ['halfmast', 'yew', 'urn', 'lamp', 'yew'], front: ['urn'] },
+    { star: 'wirewillow', back: ['yew', 'urn', 'railing', 'lamp', 'yew'], front: ['railing'] },
   ],
 ];
 const SONGS: SongName[] = ['region0', 'region1', 'region2', 'region3'];
@@ -94,7 +95,7 @@ export function setRoom(set: SetName, region: number): Room {
   if (set === 'throne') return { ...empty(3, 960, { floor: 'hall', indoors: true, song: 'king' }), things: [thing('column', 90), thing('window', 230, -34), thing('banner', 380, -10), thing('window', 560, -34), thing('column', 860), thing('candles', 470, -4)] };
   if (set === 'gate') {
     const room = empty(3, 1500, { song: 'tea', anchor: 480 });
-    room.things.push(thing('opengate', 230, -10, { look: '> Your own front gate, from the outside. It is a great deal bigger than you thought. A long way back, you can see the door.' }), thing('hedge', 440), thing('grave', 590, -4),
+    room.things.push(thing('darkhouse', 330, -8, { behind: true }), thing('opengate', 230, -10, { look: '> Your own front gate, from the outside. It is a great deal bigger than you thought. A long way back, you can see the door.' }), thing('hedge', 440), thing('grave', 590, -4),
       thing('milestone', 680, -4, { look: `> It is only a rock. It has a B on it, cut very neatly.
         gloam: Where did you find a stone, out here?
         @wait 700
@@ -103,8 +104,31 @@ export function setRoom(set: SetName, region: number): Room {
       thing('mailbox', 1290, -4, { look: '> It is so full that the lid has come off. The rain has got into the letters, and every one of them has run, except for the word at the top. It says "PLEASE".' }), thing('topiary', 1400));
     return room;
   }
-  if (set === 'camp') return { ...empty(region, 960, { song: 'tea' }), things: [thing('tent', 760, -2), thing(region === 1 ? 'pine' : region === 2 ? 'crates' : region === 3 ? 'topiary' : 'oak', 150), thing('luggage', 640, 6)] };
+  if (set === 'camp') return { ...empty(region, 960, { song: 'tea' }), things: [thing('tent', 760, -2), thing(region === 1 ? 'pine' : region === 2 ? 'crates' : region === 3 ? 'wirewillow' : 'oak', 150), thing('luggage', 640, 6)] };
+  // --- the way home ---
+  if (set === 'homegate' || set === 'graveside') {
+    const room = empty(3, 1500, { anchor: 760, start: 760 });
+    room.things.push(thing('lithouse', 380, -8, { behind: true }), thing('opengate', 500, -10), thing('grave', 700, -4), thing('milestone', 790, -4), thing('hedge', 930), thing('statue', 1080), thing('lamp', 1200, -8), thing('mailbox', 1320, -4), thing('topiary', 1430));
+    return room;
+  }
+  if (set === 'hearth') return { ...empty(3, 960, { floor: 'hall', indoors: true, song: 'tea' }), things: [thing('column', 40), thing('window', 180, -34), thing('shelf', 268, -8), thing('herchair', 370, -6), thing('hearth', 455, -10), thing('throne', 540, -6), thing('candles', 650, -4), thing('portrait', 730, -50), thing('shelf', 840), thing('column', 930)] };
+  if (set === 'ballroom') return { ...empty(3, 960, { floor: 'hall', indoors: true, song: 'wren' }), things: [thing('window', 250, -34), thing('window', 560, -34), thing('letterhill', 60, -10), thing('letterheap', 380, -8, { scale: 1.5 }), thing('letterhill', 800, -10, { flip: true }), thing('letterheap', 160, 112), thing('letterheap', 900, 114, { flip: true })] };
+  if (set === 'house') {
+    const room = empty(3, 2060, { floor: 'hall', indoors: true, song: 'home', start: 440, anchor: 440 });
+    const at = (k: Scenery, x: number, y: number, what: keyof typeof HOUSE, more: Partial<Thing> = {}) => thing(k, x, y, { look: HOUSE[what], ...more });
+    room.things.push(thing('column', 60, -8, { look: undefined }), thing('hearth', 210, -10, { look: HOUSE.hearth }), at('herchairscarf', 335, -6, 'hers'), at('throne', 440, -6, 'chair'), at('candles', 555, -4, 'candles'), at('window', 660, -34, 'window'), at('portrait', 830, -50, 'portrait'), thing('column', 960, -8, { look: undefined }),
+      at('shelf', 1090, -8, 'shelf'), thing('shelf', 1226, -8, { look: undefined }), thing('candles', 1330, -4, { look: undefined }), at('cupboard', 1430, -6, 'cupboard'), thing('column', 1540, -8, { look: undefined }), thing('window', 1650, -34, { look: undefined }), at('stove', 1780, -6, 'stove'), thing('door', 1950, -10, { look: HOUSE.door }));
+    const who = (id: string, key: string, name: string, pitch: number, x: number, y: number, left = true): Person => ({ id: `home-${id}`, key, name, pitch, x, y, left, text: HOUSE[id as 'huff'], again: HOUSE[`${id}s` as 'huffs'] });
+    room.people.push(who('huff', 'golem', 'Huff', 118, 950, 26), who('pique', 'golem', 'Pique', 104, 1160, 70), who('qualm', 'golem', 'Qualm', 112, 1880, 40), who('ghost', 'ghost', 'Mrs. Penny', 420, 740, 66, false), who('imp', 'imp', 'Two small imps', 560, 1340, 64), who('slime', 'slime', 'A great many slimes', 330, 1620, 60));
+    return room;
+  }
   if (set === 'arrive') return arrive(region);
+  // Vigil, afterwards. There is one stone lady in it, and she has a face.
+  if (set === 'square') {
+    const room = empty(3, 1500, { anchor: 480 });
+    room.things.push(thing('yew', 60), thing('lamp', 190, -8), thing('fountain', 330, -8), thing('herself', 520, -4), thing('stall', 690), thing('lamp', 830, -8), thing('yew', 930), thing('booth', 1090), thing('lamp', 1240, -8));
+    return room;
+  }
   const room = empty(region, 1500, { anchor: 760, start: 200 });
   dress(room, THEMES[region][0], makeRng(77 + region), set === 'ruin' || set === 'boss' ? [860, 1300] : null);
   // Nothing tall in front of anybody, down by the sea.
@@ -120,7 +144,7 @@ function arrive(region: number): Room {
     [thing('oak', 110), thing('windmill', 330), thing('fence', 520, -4), thing('scarecrow', 650, -4), thing('waterfall', 860, -10), thing('booth', 1090), thing('maple', 1260), thing('bush', 420, 113, { look: undefined })],
     [thing('pine', 100), thing('snowman', 250, -2), thing('frozenfall', 460, -10), thing('pine', 640), thing('cabinet', 780), thing('cabinet', 880, -8, { look: LOOKS.cabinet![1] }), thing('igloo', 1060), thing('penguin', 1190, 2), thing('pine', 1290), thing('icicle', 60, 113, { look: undefined })],
     [thing('crates', 110), thing('boat', 330, -8, { behind: true }), thing('lamp', 480), thing('stall', 640), thing('barrel', 760, -4), thing('lighthouse', 920), thing('boat', 1130, -8, { behind: true, look: LOOKS.boat![1] }), thing('anchor', 1270, -4), thing('barrel', 240, 113, { look: undefined })],
-    [thing('topiary', 90), thing('hedge', 230), thing('statue', 380), thing('fountain', 620, -4), thing('banner', 790), thing('gate', 980, -10, { look: '> Your own front gate. They have oiled the hinges. It used to squeak, and you used to know who was coming in.' }), thing('banner', 1170, -10, { look: undefined }), thing('grave', 1270, -2), thing('hedge', 420, 113, { look: undefined })],
+    [thing('yew', 70), thing('halfmast', 180), thing('railing', 330), thing('stonelady', 545, -4), thing('yew', 690), thing('stonelady', 860, -4, { look: LOOKS.stonelady![1] }), thing('halfmast', 1000, -8, { look: LOOKS.halfmast![1] }), thing('railing', 1140, -8, { look: LOOKS.railing![1] }), thing('stonelady', 1290, -4, { look: LOOKS.stonelady![2] }), thing('yew', 1410), thing('railing', 230, 114, { look: undefined })],
   ];
   room.things.push(...own[region]);
   return room;

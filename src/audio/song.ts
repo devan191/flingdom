@@ -2,7 +2,7 @@
  * The whole soundtrack, written as text. Every tune is original.
  * One bar per line, one token per eighth note: "-" holds, "." rests.
  */
-export type SongName = 'title' | 'map' | 'shop' | 'region0' | 'region1' | 'region2' | 'region3' | 'war0' | 'war1' | 'war2' | 'war3' | 'boss' | 'king' | 'tea' | 'edie' | 'box' | 'party' | 'wren';
+export type SongName = 'title' | 'map' | 'shop' | 'region0' | 'region1' | 'region2' | 'region3' | 'war0' | 'war1' | 'war2' | 'war3' | 'boss' | 'king' | 'tea' | 'edie' | 'box' | 'party' | 'wren' | 'grief' | 'home';
 export type Wave = 'thin' | 'reed' | 'square' | 'triangle' | 'sine' | 'bell' | 'noise' | 'piano' | 'strings';
 type Bar = [chord: string, melody: string];
 
@@ -417,6 +417,52 @@ const DEFS: Record<SongName, SongDef> = {
       C: [
         ['F', 'A4 - - C5 - -'], ['Am', 'E5 - - C5 - -'], ['Bb', 'D5 - - F5 - -'], ['C', 'E5 - - - - -'],
         ['Dm', 'D5 - - A4 - -'], ['Gm', 'Bb4 - - D5 - -'], ['Bb', 'D5 - Bb4 F4 - G4'], ['F', 'A4 - - - . .'],
+      ],
+    },
+  },
+  // Bowed, and slower than anybody ought to be able to play it. The tea song is in the middle, whole, for the first time.
+  grief: {
+    step: 60 / 52 / 2, barSteps: 6, strong: [0], pad: 0.085,
+    lead: { wave: 'strings', vol: 0.23, len: 2, attack: 0.18, echo: true },
+    bass: { wave: 'strings', vol: 0.16, len: 6, attack: 0.12, pattern: 'R.....' },
+    chords: { wave: 'piano', vol: 0.1, len: 3, echo: true, pattern: '0.1.2.' },
+    drums: '......', extraDrums: '......', extraArp: '......',
+    order: 'ACB',
+    sections: {
+      A: [
+        ['Dm', 'A4 - - - - -'], ['Gm', 'D5 - - Bb4 - -'], ['Dm', 'A4 - - F4 - -'], ['A', 'E4 - - - . .'],
+        ['Bb', 'F4 - - Bb4 - D5'], ['Gm', 'D5 - - Bb4 - -'], ['A', 'C#5 - - A4 - -'], ['Dm', 'D5 - - - - -'],
+      ],
+      C: [
+        ['F', 'C5 - A4 C5 F5 -'], ['C', 'E5 - - G4 - -'], ['Dm', 'D5 - A4 D5 F5 -'], ['Bb', 'D5 - - - - -'],
+        ['Gm', 'Bb4 - D5 G5 - F5'], ['C', 'E5 - - C5 - -'], ['Bb', 'D5 - Bb4 F4 - G4'], ['Dm', 'A4 - - - . .'],
+      ],
+      B: [
+        ['Dm', 'F5 - - A5 - -'], ['Bb', 'Bb5 - A5 F5 - D5'], ['F', 'C6 - - A5 - -'], ['C', 'G5 - - E5 - -'],
+        ['Gm', 'Bb5 - - G5 - D5'], ['Dm', 'F5 - E5 D5 - A4'], ['A', 'C#5 - E5 A5 - G5'], ['Dm', 'F5 - E5 D5 - -'],
+      ],
+    },
+  },
+  // The whole of it, with the lights on.
+  home: {
+    step: 60 / 86 / 2, barSteps: 6, strong: [0], pad: 0.06,
+    lead: { wave: 'piano', vol: 0.44, len: 2.4, echo: true },
+    bass: { wave: 'triangle', vol: 0.46, len: 2.8, attack: 0.03, pattern: 'R..5..' },
+    chords: { wave: 'bell', vol: 0.09, len: 1.8, echo: true, pattern: '0.1.2.' },
+    drums: '......', extraDrums: '......', extraArp: '0.1.2.',
+    order: 'ABCB',
+    sections: {
+      A: [
+        ['F', 'C5 - A4 C5 F5 -'], ['C', 'E5 - - G4 - -'], ['Dm', 'D5 - A4 D5 F5 -'], ['Bb', 'D5 - - - - -'],
+        ['Gm', 'Bb4 - D5 G5 - F5'], ['C', 'E5 - - C5 - -'], ['Bb', 'D5 - Bb4 F4 - G4'], ['F', 'A4 - - - . .'],
+      ],
+      B: [
+        ['F', 'A5 - F5 A5 C6 -'], ['C', 'G5 - E5 C5 - -'], ['Bb', 'F5 - D5 F5 Bb5 -'], ['F', 'A5 - - F5 - -'],
+        ['Gm', 'G5 - Bb5 D5 - G5'], ['Dm', 'F5 - A5 D5 - F5'], ['C', 'E5 - G5 C6 - Bb5'], ['F', 'A5 - - - . .'],
+      ],
+      C: [
+        ['Bb', 'D5 - - F5 - -'], ['F', 'C5 - - A4 - -'], ['Gm', 'D5 - - Bb4 - -'], ['C', 'G4 - - E5 - -'],
+        ['Dm', 'F5 - - D5 - -'], ['Bb', 'D5 - Bb4 F4 - Bb4'], ['C', 'C5 - - E5 - G5'], ['F', 'F5 - - - - -'],
       ],
     },
   },

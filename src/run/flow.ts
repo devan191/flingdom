@@ -29,7 +29,7 @@ export function route(scene: Phaser.Scene): void {
   const r = run();
   if (r.mode !== 'story') return march(scene, r);
   const spot = `${r.loop}/${r.region}/${r.path.length}/${r.phase}`;
-  const id = r.told === spot ? null : pendingScene(r, save.story);
+  const id = r.told === spot && !(r.phase === 'won' && r.region === 3) ? null : pendingScene(r, save.story);
   if (id) r.told = spot;
   if (id?.startsWith('fire')) r.fell = false;
   autosave();

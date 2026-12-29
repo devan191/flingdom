@@ -7,6 +7,8 @@ const PITCH = '#0d0917';
 const DUSK = ['#0a0714', '#0f0a1c', '#160f28', '#1f1433', '#2c193d', '#3d1d42', '#541f40'];
 /** Where the only light in the castle is, so the title can make it breathe. */
 export const LONE_WINDOW = { x: 797, y: 203, w: 8, h: 14 };
+/** And where all of the others are, for when there is somebody in. */
+export const DARK_WINDOWS = [[704, 262], [752, 200], [752, 232], [797, 160], [862, 236], [905, 246], [740, 280], [820, 280], [860, 282]] as const;
 
 /** The opening picture: his castle on the cliff, a dead tree, a grave, and nobody at home. */
 export function drawGloom(): Px {
@@ -44,7 +46,7 @@ export function drawGloom(): Px {
   tower(690, 236, 30, 40); tower(890, 214, 34, 46); tower(736, 168, 34, 62); tower(846, 184, 28, 0, true); tower(778, 130, 46, 88);
   p.rect(700, 256, 220, 70, PITCH);
   for (let i = 700; i < 920; i += 12) p.rect(i, 249, 7, 8, PITCH);
-  for (const [x, y] of [[704, 262], [752, 200], [752, 232], [797, 160], [862, 236], [905, 246], [740, 280], [820, 280], [860, 282]]) p.rect(x, y, 6, 11, VOID).rect(x + 1, y - 1, 4, 1, VOID);
+  for (const [x, y] of DARK_WINDOWS) p.rect(x, y, 6, 11, VOID).rect(x + 1, y - 1, 4, 1, VOID);
   p.rect(LONE_WINDOW.x, LONE_WINDOW.y, LONE_WINDOW.w, LONE_WINDOW.h, C.gold2);
   ridge(446, 15, 8, '#110b1e');
   // The near hill, where the grave is.

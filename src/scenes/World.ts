@@ -15,6 +15,7 @@ import { FOES, MONSTERS, REGIONS, type MonsterKind } from '../sim/defs';
 import type { Blueprint } from '../sim/blueprint';
 import { persist, save } from '../store';
 import { HALL, talkOf } from '../story/folk';
+import { HOME_REST, HOME_TALK } from '../story/homeward';
 import { hear, heard } from '../story/deal';
 import { flatten, parse, type Step } from '../story/parse';
 import { foundBy, CAST, company, PARTY, SCENES, type SceneId, type Speaker, type StoryScene } from '../story/script';
@@ -45,8 +46,11 @@ const QUIET: Partial<Record<string, string>> = {
   murmur: '> He is humming. When he sees you looking, he does it more quietly, and then he remembers, and does it louder.',
   fizz: '> He is much too excited to talk.\n@hop them 2',
   gloop: '> He looks behind you, to see if there is anybody else. Then he looks at you, and nods.',
+  flaps: '> He is looking at your crown. He is not going to say anything. You can hear him not saying it.',
 };
 const FLOATS = new Set(['ghost', 'bat']);
+/** Scenes from a long time ago, before anybody had grown. */
+const PAST = new Set(['legend', 'wet', 'forty', 'tuesday']);
 
 /** Ways of being on the floor. They last until a stage direction ends them. */
 const GROUNDED = new Set(['down', 'rest', 'kneel', 'sit', 'doze']);
@@ -125,7 +129,7 @@ export class World extends Phaser.Scene {
     this.keepsake = [];
     this.bars = [];
     this.staged = !!data.scene;
-    this.felt = false;
+    this.felt = this.sat = false;
     this.busy = this.hurry = this.leaving = this.held = this.rain = false;
     this.walkTo = this.camTo = this.near = this.skip = null;
     this.keys = {};
@@ -168,8 +172,9 @@ export class World extends Phaser.Scene {
     const floor = ensureFloor(this, room.floor);
     for (let x = 0; x < room.width; x += 512) this.layers.push({ img: this.add.image(x, 320, floor).setOrigin(0).setScale(2).setDepth(3).setTint(DUSK.near), rate: 1, x });
     this.stage = this.add.container(0, 0).setDepth(5);
-    for (const t of room.things) this.place(t);
     const set = this.data_.scene && SCENES[this.data_.scene].set;
+    // In these two somebody is going to open the window.
+    for (const t of room.things) { const s = this.place(t); if (t.k === 'window' && (set === 'hearth' || set === 'ballroom') && !this.props.has('window')) this.props.set('window', s); }
     this.hill = null;
     if (set === 'boss') {
       // Behind the brow of the hill, until it gets up. The ship is in the sky already, for as long as she lasts.
@@ -282,11 +287,11 @@ export class World extends Phaser.Scene {
   /** The thing on the horizon in a boss scene. */
   private hill: Phaser.GameObjects.Container | null = null;
   protected get hollow(): boolean {
-    return !this.felt && (this.data_.codex && this.data_.scene ? SCENES[this.data_.scene].region === 0 : !save.story.includes('after-0'));
+    return !this.felt && (this.data_.codex && this.data_.scene ? SCENES[this.data_.scene].region === 0 && !this.data_.scene.startsWith('post') : !save.story.includes('after-0'));
   }
   /** Monsters who have grown up look it. */
   protected form(key: string): string {
-    return !this.data_.codex && this.r?.roster.some((u) => u.kind === key && u.level === 3) ? `${key}3` : key;
+    return !this.data_.codex && !PAST.has(this.data_.scene ?? '') && this.r?.roster.some((u) => u.kind === key && u.level === 3) ? `${key}3` : key;
   }
   /** Lines the friends up behind Lord Gloam. */
   protected muster(): void {
@@ -294,7 +299,7 @@ export class World extends Phaser.Scene {
     const at = this.data_.scene ? room.anchor : room.start;
     const lord = this.cast('gloam', at, 50, false);
     for (const p of room.people) {
-      this.join({ ...p, talk: p.text });
+      this.join({ ...p, talk: p.text }).again = p.again;
     }
     // Grudge has his own way into the first scene.
     if (this.data_.scene !== 'home') {
@@ -446,15 +451,17 @@ export class World extends Phaser.Scene {
     if (this.busy || this.leaving) return;
     a.left = a.x > this.lord.x;
     await this.act(parse(a.talk!), a.id);
+    if (a.again) [a.talk, a.again] = [a.again, undefined];
     this.free();
   }
   /** A word with one of your own. */
   protected async chat(a: Actor): Promise<void> {
     if (this.busy || this.leaving) return;
     // One new thing at a time, and never the same thing twice.
-    const text = this.r?.mode === 'daily' ? undefined : talkOf(a.id, this.r?.region ?? 0).find((t) => !heard(t));
+    const home = this.data_.scene === 'evening' ? HOME_TALK[a.id] : undefined;
+    const text = home ? [home].find((t) => !heard(t)) : this.r?.mode === 'daily' ? undefined : talkOf(a.id, this.r?.region ?? 0).find((t) => !heard(t));
     if (text) { hear(this.r, text); await this.act(parse(text), a.id); }
-    else await this.act(parse(QUIET[a.id] ?? '> It looks up at you, and seems quite happy about everything.\n@hop them 1'), a.id);
+    else await this.act(parse((home && HOME_REST[a.id]) ?? QUIET[a.id] ?? '> It looks up at you, and seems quite happy about everything.\n@hop them 1'), a.id);
     this.free();
   }
   protected async inspect(t: Thing): Promise<void> {
@@ -462,8 +469,11 @@ export class World extends Phaser.Scene {
     if (t.k === 'door' && this.data_.scene === 'home') return this.leave('prologue');
     this.lord.left = t.x < this.lord.x;
     await this.act(parse(t.look!), 'gloam');
+    if (this.sat) { this.leaving = true; save.story.push('evening'); persist(); return route(this); }
     this.free();
   }
+  /** On the last evening, everything waits until he sits down. */
+  private sat = false;
 
   /** Off to the next place. */
   protected leave(where: 'title' | 'prologue' | 'gate' | 'run'): void {
@@ -487,10 +497,12 @@ export class World extends Phaser.Scene {
     if (visitNo !== this.visitNo) return;
     this.skip?.destroy();
     this.skip = null;
+    if (id === 'evening' && !this.data_.codex) { this.regroup(); return this.free(); }
+    this.leaving = false;
+    // Looking back at something is not the same as being told it.
+    if (this.data_.codex) { this.leaving = true; return go(this, 'codex', { tab: 4 }); }
     if (!save.story.includes(id)) save.story.push(id);
     persist();
-    this.leaving = false;
-    if (this.data_.codex) { this.leaving = true; return go(this, 'codex', { tab: 4 }); }
     if (id === 'home') { this.actors.get('grudge')!.talk = HALL.grudge; this.knocking(); }
     if (id === 'home' || id === 'gate') { this.regroup(); this.free(); this.coach = new Coach(this, id === 'home' ? ['walk', 'talk'] : ['walk']); return; }
     if (id === 'prologue') return this.leave('gate');
@@ -553,6 +565,8 @@ export class World extends Phaser.Scene {
         const i = this.hurry ? 0 : await this.box.ask(s.options.map((o) => o.label));
         if (this.hurry) this.box.cut();
         await this.perform(s.options[i].steps, them);
+      } else if (s.do === 'if') {
+        if (this.happened(s.flag) !== s.not) await this.perform(s.steps, them);
       } else if (s.do === 'say') {
         if (this.hurry) continue;
         const a = find(s.who);
@@ -593,7 +607,7 @@ export class World extends Phaser.Scene {
       case 'party': {
         const x = mid + n(0);
         const spots = [[0, 50], [-64, 34], [-108, 66], [-160, 24], [-196, 58], [-240, 36], [-280, 64], [-330, 44], [-370, 60]];
-        [this.lord, ...this.party].forEach((o, i) => { const [dx, y] = spots[i] ?? [-380, 50]; o.x = x + dx; o.y = this.mark(y); o.left = false; o.pose = ''; });
+        [this.lord, ...this.party].forEach((o, i) => { const [dx, y] = spots[i] ?? [-380, 50]; o.x = x + (args[1] === 'l' ? -dx : dx); o.y = this.mark(y); o.left = args[1] === 'l'; o.pose = ''; });
         break;
       }
       case 'walk': case 'fly': return a && this.stroll(a, mid + n(1), this.mark(n(2)), n(3, 150));
@@ -625,10 +639,15 @@ export class World extends Phaser.Scene {
       case 'feel': this.felt = true; if (!this.hurry) { this.feel(args[0]); return this.pause(1300); } break;
       case 'pan': this.camTo = { x: mid + n(0) - VIEW_W / 2, from: this.cam, left: n(1, 900), time: n(1, 900) }; return this.pause(n(1, 900));
       case 'rain': this.rain = args[0] === 'on'; break;
-      case 'set': case 'keep': this.note(args[0], verb === 'keep'); break;
+      case 'release': if (!this.hurry) { this.release(n(0, 12)); return this.pause(n(0, 12) * 260 + 1500); } break;
+      case 'set': case 'keep': if (args[0] === 'sat') this.sat = true; this.note(args[0], verb === 'keep'); break;
       case 'title': break;
     }
     return undefined;
+  }
+  /** Whether something was done, or found, on the way here. */
+  protected happened(flag: string): boolean {
+    return save.story.includes(flag) || save.story.includes(`q/${flag}`) || (!!this.r && `q/${flag}` in this.r.dealt);
   }
   /** Remembers something you did: until the end of this run, or for good. */
   protected note(flag: string, always: boolean): void {
@@ -689,9 +708,35 @@ export class World extends Phaser.Scene {
     audio.reveal(1);
     this.keepsake = [rays, img];
   }
+  /** They go up one at a time, and each of them finds a window. */
+  private release(n: number): void {
+    const house = this.room.things.find((t) => t.k === 'lithouse');
+    if (!house) return;
+    const { w, h } = sizeOf('lithouse');
+    const from = { x: this.lord.x, y: this.fy(this.lord.y) - 60 };
+    for (let i = 0; i < n; i++) {
+      const spark = this.put(glow(this, from.x, from.y, 44, 44, num(C.ghost1), 0.95), 1e5).setAlpha(0);
+      const core = this.put(this.add.rectangle(from.x, from.y, 6, 6, num(C.ghost0)) as unknown as Phaser.GameObjects.Image, 1e5 + 1).setAlpha(0);
+      const last = i === n - 1;
+      // The last of them stops in the doorway.
+      const to = last ? { x: house.x, y: 344 - 78 } : { x: house.x + ((((i * 7) % 11) / 10 - 0.5) * 0.74) * w * house.scale, y: 344 - (0.18 + ((i * 5) % 7) * 0.07) * h * house.scale };
+      const delay = i * 260;
+      for (const o of [spark, core]) {
+        this.tweens.add({ targets: o, alpha: 1, duration: 200, delay });
+        this.tweens.add({ targets: o, x: to.x, duration: 1500, delay, ease: 'Sine.InOut' });
+        this.tweens.add({ targets: o, y: to.y, duration: 1500, delay, ease: 'Back.Out', onComplete: () => { o.setDepth(-8e3 + (o === core ? 1 : 0)); if (o === core) audio.tink(); } });
+      }
+    }
+  }
   /** A feeling finds its way home. */
   protected feel(name: string): void {
     const color = FEELING[name] ?? C.cream0;
+    if (name === 'GRIEF') {
+      // This one does not arrive with a flash. It comes up slowly, and then it stays.
+      const word = centred(this, VIEW_W / 2, 214, name, 7, color).setDepth(55).setAlpha(0);
+      this.tweens.chain({ targets: word, tweens: [{ alpha: 1, duration: 1600 }, { alpha: 1, duration: 1400 }, { alpha: 0, duration: 1800 }], onComplete: () => word.destroy() });
+      return;
+    }
     audio.evolve();
     const word = centred(this, VIEW_W / 2, 214, name, 7, color).setDepth(55);
     this.tweens.add({ targets: word, alpha: 0, delay: 1300, duration: 500, onComplete: () => word.destroy() });
@@ -823,7 +868,8 @@ export class World extends Phaser.Scene {
       const chat = !GROUNDED.has(a.pose) && a.talking && this.box.busy && a.beat % 0.24 < 0.13;
       const blink = !a.pose && !a.talking && a.beat % 4.2 < 0.12;
       const cast = CAST[a.id as Speaker];
-      const base = this.frame(a.key, chat ? (a.pose && a.pose !== 'sulk' && !monster ? a.pose : cast?.talk ?? 'talk') : a.pose || (blink ? 'blink' : 'idle'));
+      const seated = a.pose === 'sit' && a.talking && this.box.busy && a.beat % 0.24 < 0.13 && this.textures.exists(`${a.key}-said`);
+      const base = seated ? `${a.key}-said` : this.frame(a.key, chat ? (a.pose && a.pose !== 'sulk' && !monster ? a.pose : cast?.talk ?? 'talk') : a.pose || (blink ? 'blink' : 'idle'));
       a.img.setTexture(going && !monster && a.key !== 'goose' ? stepTexture(this, base, Math.floor(a.stride) % 2 ? 1 : 0) : base);
       if (chat && !calm) lift += 2;
       a.img.setFlipX(RIGHTWARD.has(kind) ? a.left : !a.left);

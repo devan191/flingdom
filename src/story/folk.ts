@@ -2,6 +2,7 @@
 import type { Scenery } from '../art/world';
 import { SNOW_ROAD, SNOW_TALK } from './folk2';
 import { COAST_ROAD, COAST_TALK } from './folk3';
+import { CROWN_ROAD, CROWN_TALK } from './folk4';
 
 export interface Folk { key: string; name: string; pitch: number; text: string; /** What they say if you stop to talk again. */ again: string }
 
@@ -393,6 +394,14 @@ export const LOOKS: Partial<Record<Scenery, string[]>> = {
   cannon: ['> There is a nest in it. The gunners have been told to use the other one.'],
   stall: ['> Fish. They look as if they were about to say something.'],
   anchor: ['> An anchor. It has been put here to stop the town from floating off.'],
+  // The king's town.
+  stonelady: ['> The Lady. This one has been put up to mark where one of the others is being cleaned.', '> The Lady. She is number two hundred and six. You can tell, because it is on the bottom of her foot.', '> The Lady again. Somebody has knitted her a pair of gloves, and somebody else has written to the paper about it.', `> The Lady. There is a snail on her.
+    @wait 700
+    gloam: I think that she'd have liked that.`],
+  yew: ['> A yew tree, clipped so that it will not wave.', '> There is a bird\'s nest in it. You can hear the bird, keeping its voice down.'],
+  halfmast: ['> A flag, halfway up. The rope has rusted to the pole. It could not go up now if it wanted to.', '> Another flag. The moths have been at it. They have eaten a very small smile in one corner.'],
+  railing: ['> Black railings. They were green. You can see it where people\'s hands go.', '> Somebody has threaded a daisy through the railings, low down, about as high as you could reach if you were six.'],
+  urn: ['> An urn. There is nothing in it but rain, and one frog, who has not heard.', '> It is an urn. A label on it says "REPRESENTING".'],
   topiary: [`gloam: What's that supposed to be?
     grudge: You, my lord.
     gloam: I'm not that round.
@@ -468,8 +477,9 @@ export const ROADS: Road[] = [
   { folk: FOLK, guards: GUARDS, elites: ELITES, rematch: REMATCH, freed: FREED, wake: WAKE, peddler: PEDDLER, campsite: CAMPSITE, treasure: TREASURE },
   SNOW_ROAD,
   COAST_ROAD,
+  CROWN_ROAD,
 ];
 /** What each land gives them to talk about. The first has nothing of its own: it is all in the pool below. */
-const TALK: Partial<Record<string, string[]>>[] = [{}, SNOW_TALK, COAST_TALK];
+const TALK: Partial<Record<string, string[]>>[] = [{}, SNOW_TALK, COAST_TALK, CROWN_TALK];
 /** What a friend might say in this land, newest first. */
 export const talkOf = (who: string, region: number): string[] => [...(TALK[region]?.[who] ?? []), ...(PARTY_TALK[who] ?? [])];

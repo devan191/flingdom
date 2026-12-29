@@ -190,7 +190,8 @@ const SCARF = `
         grudge: The weather does, my lord.
         @wait 800
         them (sad): Well, this is the last. Number one hundred. I finished it on Tuesday, and then I didn't know what to do with my hands.
-        @set scarf`;
+        @set scarf
+        @keep scarf`;
 
 const BAR = `
         them: You walked round the bar! There's a fine for that. Mr. Crisp had to take my neighbour's roof for it. He cried the whole time.

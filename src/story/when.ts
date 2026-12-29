@@ -1,4 +1,5 @@
 import { here, type RunState } from '../run/state';
+import { ENDING } from './homeward';
 import { FEELINGS, SCENES, type SceneId } from './script';
 
 /** How many pieces of his heart Lord Gloam has back so far. */
@@ -8,7 +9,8 @@ export const feelings = (seen: string[]): number => FEELINGS.filter((f) => seen.
 export function pendingScene(r: RunState, seen: string[]): SceneId | null {
   if (r.mode !== 'story') return null;
   const fresh = (id: string): SceneId | null => (id in SCENES && !seen.includes(id) ? id : null);
-  if (r.phase === 'won') return fresh(`after-${r.region}`);
+  // Once the last castle is down there is only the way home, and that is told straight through.
+  if (r.phase === 'won') return fresh(`after-${r.region}`) ?? (r.region === 3 ? ENDING.find((id) => fresh(id)) ?? null : null);
   const kind = here(r)?.kind;
   if (r.phase === 'node') return kind === 'boss' ? fresh(`before-${r.region}`) : null;
   // After a bad day, somebody says something by the fire.

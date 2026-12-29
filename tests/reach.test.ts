@@ -29,7 +29,7 @@ describe('everybody can be hit', () => {
   // Every boss, in every castle he has, thrown at both edges of the picture as hard as anything ever could.
   it.each([0, 1, 2, 3])('wherever a boss and his people are thrown (land %i)', (region) => {
     for (const seed of [1, 2]) {
-      const siege = makeSiege({ region, kind: 'boss', depth: 5, difficulty: 1.3, seed });
+      const siege = makeSiege({ region, kind: 'boss', depth: 5, difficulty: 1.3, seed, story: true });
       for (const plan of siege) for (const side of [-1, 1]) {
         const b = new Battle({ blueprint: plan, roster: [{ kind: 'golem', level: 1 }], throws: 5, stout: 3, seed });
         // Nothing left standing in the way.
@@ -68,7 +68,7 @@ describe('everybody can be hit', () => {
   // However it falls down, there is always something left to do about it.
   it.each([0, 1, 2, 3])('all the way to the end of the last fight (land %i)', (region) => {
     for (const seed of [11, 48, 85]) {
-      const [blueprint, ...further] = makeSiege({ region, kind: 'boss', depth: 5, difficulty: 1.3, seed });
+      const [blueprint, ...further] = makeSiege({ region, kind: 'boss', depth: 5, difficulty: 1.3, seed, story: true });
       const b = new Battle({ blueprint, further, roster: [{ kind: 'golem', level: 2 }, { kind: 'imp', level: 2 }, { kind: 'ghost', level: 2 }], throws: 5, stout: 3, difficulty: 1.3, hearts: 999, maxHearts: 999, seed });
       const rng = makeRng(seed);
       let turn = 0;

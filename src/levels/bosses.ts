@@ -198,11 +198,28 @@ function throne(k: Kit): void {
   k.roof(c + 34, y, 56, 46, true);
 }
 
+/** Forty tons of marble, with nobody in it. He has gone in and shut the door. */
+function ladysRest(k: Kit): void {
+  const W = 520;
+  const c = W / 2;
+  const floor = k.steps(0, 0, W, 2, 14, 16, 'marble');
+  // The columns down either side, two high, with a slab along the top of them.
+  const tops = [0, 1].map((i) => k.tower(i ? W - 134 : 34, floor, 100, 3, { h: 50, wall: 'marble', vary: 'stone', wallW: 18, floor: 'marble', slab: 12 }).top);
+  // The little room in the middle, and the box that is all there is in it.
+  k.seat('king', c, floor);
+  k.add('gold', c - 54, floor, 18, 14);
+  let y = k.level(floor, 80, [[c - 100, 22, 'stone'], [c - 72, 18, 'marble'], [c + 54, 18, 'marble'], [c + 78, 22, 'stone']], c - 100, c + 100, [c - 60, c + 60], { mat: 'stone', slab: 18 });
+  for (let f = 0; f < 2; f++) y = k.storey(c - 92 + f * 10, y, 184 - f * 20, 44, { bays: 3, wall: 'marble', inner: f ? 'glass' : 'stone', wallW: 18, innerW: 14, floor: 'marble', slab: 12 });
+  k.dome(c - 74, y, 148, 62, 'gold', true);
+  for (const [i, x] of [30, W - 138].entries()) k.roof(x, tops[i], 108, 46);
+}
+
 /** Neither of them knows when to stop. Always the second half of the same battle. */
 export const ENCORES: Arch[] = [
   { id: 'stilts', name: 'IT GOT UP AGAIN', regions: [0], kinds: ['boss'], build: stilts, special: 'walker', encore: true },
   { id: 'stacks', name: 'EVERYTHING HE EVER KEPT', regions: [1], kinds: ['boss'], build: stacks, special: 'gravity', encore: true },
   { id: 'wreck', name: 'SHE CAN STILL FLOAT', regions: [2], kinds: ['boss'], build: wreck, encore: true },
+  { id: 'rest', name: "THE LADY'S REST", regions: [3], kinds: ['boss'], build: ladysRest, encore: true, storyOnly: true },
 ];
 
 export const BOSSES: Arch[] = [

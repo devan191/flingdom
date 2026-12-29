@@ -6,16 +6,18 @@
  *   @walk fizz 120 40                  a stage direction; @&walk does not wait for it to finish
  *   - "I am fine."                     a choice, with what follows it indented by two spaces
  *     grudge: Of course, my lord.
+ *   ? pip                              only if this has happened (or "? !pip", if it has not), indented in the same way
  */
 export type Step =
   | { do: 'say'; who: string; mood: string; text: string }
   | { do: 'act'; verb: Verb; args: string[]; wait: boolean }
-  | { do: 'ask'; options: { label: string; steps: Step[] }[] };
+  | { do: 'ask'; options: { label: string; steps: Step[] }[] }
+  | { do: 'if'; flag: string; not: boolean; steps: Step[] };
 
 /** Every direction and how many words it needs at least. x runs from -440 to 440 around the middle of the stage, y from 0 (back) to 100 (front). */
 export const VERBS = {
   at: 3, party: 1, walk: 3, face: 2, pose: 2, hop: 1, emote: 2, gone: 1, prop: 4, clear: 1,
-  quake: 1, flash: 0, wait: 1, sfx: 1, song: 1, fade: 1, item: 1, feel: 1, pan: 1, rain: 1, title: 1, fly: 3, set: 1, keep: 1, rise: 1, shower: 3, flyby: 2,
+  quake: 1, flash: 0, wait: 1, sfx: 1, song: 1, fade: 1, item: 1, feel: 1, pan: 1, rain: 1, title: 1, fly: 3, set: 1, keep: 1, rise: 1, shower: 3, flyby: 2, release: 1,
 } as const;
 export type Verb = keyof typeof VERBS;
 
@@ -35,6 +37,9 @@ export function parse(source: string): Step[] {
         const options = [{ label: line.slice(2), steps: block(depth + 1) }];
         while (i < lines.length && lines[i].startsWith(`${' '.repeat(depth)}- `)) { const label = lines[i].trim().slice(2); i++; options.push({ label, steps: block(depth + 1) }); }
         out.push({ do: 'ask', options });
+      } else if (line.startsWith('? ')) {
+        const not = line[2] === '!';
+        out.push({ do: 'if', flag: line.slice(not ? 3 : 2), not, steps: block(depth + 1) });
       } else if (line.startsWith('> ')) out.push({ do: 'say', who: 'none', mood: '', text: line.slice(2) });
       else if (line.startsWith('@')) {
         const wait = line[1] !== '&';
@@ -53,4 +58,4 @@ export function parse(source: string): Step[] {
 }
 
 /** Everything in a scene, choices included, one after another. */
-export const flatten = (steps: Step[]): Step[] => steps.flatMap((s) => (s.do === 'ask' ? [s, ...s.options.flatMap((o) => flatten(o.steps))] : [s]));
+export const flatten = (steps: Step[]): Exclude<Step, { do: 'if' }>[] => steps.flatMap((s) => (s.do === 'ask' ? [s, ...s.options.flatMap((o) => flatten(o.steps))] : s.do === 'if' ? flatten(s.steps) : [s]));

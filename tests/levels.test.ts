@@ -70,6 +70,10 @@ describe('makeFortress', () => {
       expect(new Set(plans.map((p) => p.id)).size).toBe(3);
     }
     expect(makeSiege({ region: 2, kind: 'boss', depth: 7, difficulty: 1, seed: 4 }).map((p) => p.special ?? '')).toEqual(['', 'airship', '']);
+    // The last castle in the story is one that nobody in Free Play has ever seen.
+    const king = (story?: boolean) => makeSiege({ region: 3, kind: 'boss', depth: 7, difficulty: 1, seed: 4, story }).map((p) => p.id);
+    expect(king(true)).toHaveLength(king().length + 1);
+    expect(king(true).filter((id) => !king().includes(id))).toHaveLength(1);
   });
   it('bosses have their props', () => {
     const boss = (region: number) => makeFortress({ region, kind: 'boss', depth: 7, difficulty: 1, seed: 9 });

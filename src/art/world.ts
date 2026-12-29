@@ -2,23 +2,11 @@ import { drawKeepsake } from './keepsakes';
 import { person, type FoePose } from './heroes';
 import { makeRng } from '../sim/rng';
 import { C } from './palette';
+import { W, LEAF, FALL, WOOD, STONE, ROYAL, STEEL, GOLD, px, slab, wall, roof, lit, crown, still, type Def } from './scenic';
+import { MOURNING } from './mourning';
 import { Px, bayer } from './px';
 
-/** Everything you can walk past. Drawn at half size and shown doubled, like the people. */
-const W = '#ffffff';
-const LEAF = [C.grass0, C.grass1, C.grass2, C.grass3];
-const FALL = [C.butter, C.imp0, C.coral, C.imp2];
-const WOOD = [C.wood0, C.wood1, C.wood2, C.wood3];
-const STONE = [C.cream2, C.cream3, C.cream4, C.night1];
-const ROYAL = [C.royal0, C.royal1, C.royal2, C.royal3];
-const STEEL = [C.steel0, C.steel1, C.steel2, C.steel3];
-const GOLD = [C.gold0, C.gold1, C.gold2, C.gold3];
-
-const px = (w: number, h: number, draw: (p: Px, r: () => number) => void, seed = 1, outline = true): Px => {
-  const p = new Px(w, h);
-  draw(p, makeRng(seed));
-  return outline ? p.outline(C.ink) : p;
-};
+/** Everything you can walk past. */
 /** People sitting on their luggage. Every so often somebody looks down. */
 const waiting = (who: { x: number; top: [string, string, string]; hair: string; hat: string; legs: string }[], f: number): Px => px(54, 70, (p) => {
   p.blit(drawScenery('luggage'), 0, 24);
@@ -29,28 +17,6 @@ const waiting = (who: { x: number; top: [string, string, string]; hair: string; 
     for (const x of [11, 18]) p.rect(q.x + x, 43, 4, 11, q.legs).rect(q.x + x - 1, 53, 6, 3, C.ink);
   });
 }, 1, true);
-/** A block lit from the left. */
-const slab = (p: Px, x: number, y: number, w: number, h: number, [a, b, c]: readonly string[]) =>
-  p.rect(x, y, w, h, b).rect(x, y, Math.max(1, Math.round(w * 0.22)), h, a).rect(x + w - Math.max(1, Math.round(w * 0.25)), y, Math.max(1, Math.round(w * 0.25)), h, c);
-const wall = (p: Px, x: number, y: number, w: number, h: number, ramp: readonly string[], seed = 3) => {
-  slab(p, x, y, w, h, ramp);
-  const r = makeRng(seed + w * 7 + h);
-  for (let j = 0; j * 6 < h - 3; j++) for (let i = 0; i * 12 < w; i++) if (r() < 0.45) p.rect(x + i * 12 + (j % 2) * 6, y + 2 + j * 6, Math.min(7, x + w - 2 - (x + i * 12 + (j % 2) * 6)), 1, ramp[2]);
-};
-const roof = (p: Px, cx: number, y: number, h: number, half: number, ramp: readonly string[], from = 0.5) => {
-  for (let j = 0; j < h; j++) { const q = from + ((half - from) * (j + 1)) / h; for (let i = Math.round(-q); i <= q; i++) p.set(cx + i, y + j, i < -q * 0.35 ? ramp[0] : i > q * 0.4 ? ramp[2] : j % 4 === 3 ? ramp[2] : ramp[1]); }
-};
-const lit = (p: Px, x: number, y: number, w = 5, h = 7) => p.rect(x - 1, y - 1, w + 2, h + 2, C.ink).rect(x, y, w, h, C.gold1).rect(x, y, w, 2, C.gold0).rect(x + Math.floor(w / 2), y, 1, h, C.wood3);
-const crown = (p: Px, r: () => number, cx: number, cy: number, s: number, ramp: readonly string[], n = 9) => {
-  p.ball(cx, cy, s, s * 0.8, ramp, 0.9);
-  for (let k = 0; k < n; k++) { const a = (k / n) * 6.283; p.ball(cx + Math.cos(a) * s * 0.75, cy + Math.sin(a) * s * 0.5, s * (0.42 + r() * 0.15), s * 0.38, ramp, 0.9); }
-  p.ball(cx - s * 0.2, cy - s * 0.3, s * 0.6, s * 0.45, ramp, 0.9);
-};
-
-type Draw = (frame: number) => Px;
-interface Def { draw: Draw; /** Frames, for things that move by themselves. */ frames?: number }
-const still = (draw: () => Px): Def => ({ draw });
-
 /** The front gate, with the bars down or up. */
 const frontGate = (up: boolean) => px(150, 150, (p) => { for (const x of [4, 108]) { wall(p, x, 34, 38, 115, ROYAL, x); for (let k = 0; k < 4; k++) p.rect(x - 2 + k * 11, 25, 8, 10, C.royal1).rect(x - 2 + k * 11, 25, 2, 10, C.royal0); roof(p, x + 19, 1, 24, 22, [C.blue1, C.blue2, C.blue3]); lit(p, x + 15, 58, 8, 12); lit(p, x + 15, 90, 8, 12); } wall(p, 42, 52, 66, 97, ROYAL); for (let k = 0; k < 6; k++) p.rect(42 + k * 12, 44, 7, 8, C.royal1); p.ball(75, 98, 24, 24, [C.ink]).rect(51, 98, 49, 51, C.ink); 
   if (up) {
@@ -228,6 +194,7 @@ export const SCENERY = {
   biplane: { frames: 2, draw: (f) => px(68, 40, (p) => { slab(p, 14, 17, 40, 10, [C.imp1, C.imp1, C.imp2]); p.rect(14, 24, 40, 3, C.imp3); for (let j = 0; j < 10; j++) p.rect(8 + j * 0.8, 9 + j, 10 - j * 0.6, 1, C.imp2); p.rect(22, 5, 30, 4, C.gold1).rect(22, 5, 30, 1, C.gold0).rect(20, 28, 30, 4, C.gold1).rect(20, 31, 30, 1, C.gold2); for (const x of [26, 46]) p.rect(x, 9, 1, 19, C.wood2); p.ball(34, 14, 4, 4, [C.skin0, C.skin1]).rect(30, 9, 9, 4, C.wood2).rect(35, 13, 4, 2, C.glass1); p.rect(54, 19, 3, 6, C.steel1); if (f) p.rect(57, 6, 2, 30, C.cream1); else p.rect(57, 18, 2, 8, C.cream2); p.ball(38, 36, 3, 3, [C.steel2, C.ink]); }) },
   airship: still(() => px(150, 72, (p) => { p.ball(75, 26, 68, 24, [C.royal0, C.royal1, C.royal2, C.royal3]); for (let k = 0; k < 6; k++) for (let y = 3; y < 50; y++) if (p.get(20 + k * 22, y)) p.set(20 + k * 22, y, C.gold2); p.rect(4, 14, 16, 5, C.blue1).rect(4, 34, 16, 5, C.blue2).rect(60, 19, 30, 13, C.gold1).rect(62, 21, 26, 9, C.blue2).ball(75, 25, 4, 3.5, GOLD); slab(p, 48, 54, 54, 13, WOOD); for (let x = 53; x < 98; x += 9) p.rect(x, 57, 5, 5, C.gold1); for (const x of [54, 95]) p.line(x, 46, x, 55, C.wood3); })),
   whale: still(() => px(96, 40, (p) => { p.ball(44, 26, 40, 18, [C.blue1, C.blue2, C.blue3, C.deep1]); p.rect(0, 30, 96, 10, null); for (let k = 0; k < 9; k++) p.line(12 + k * 5, 26 + (k % 2), 10 + k * 5, 29, C.blue0); p.rect(14, 20, 3, 3, W).rect(14, 21, 2, 2, C.ink); p.line(80, 22, 92, 8, C.blue2).line(81, 23, 93, 9, C.blue2).line(82, 24, 95, 16, C.blue2).line(82, 25, 95, 17, C.blue1); for (let j = 0; j < 9; j++) p.set(32 - j * 0.5, 8 - j, W).set(33 + j * 0.6, 8 - j, C.glass0).set(33, 8 - j, W); })),
+  ...MOURNING,
 } satisfies Record<string, Def>;
 export type Scenery = keyof typeof SCENERY;
 export const framesOf = (k: Scenery): number => (SCENERY[k] as Def).frames ?? 1;

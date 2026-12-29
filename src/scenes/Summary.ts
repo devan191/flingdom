@@ -33,6 +33,7 @@ export class Summary extends Phaser.Scene {
   private chapter(): void {
     const r = run();
     const names = save.story.includes('ruin-1') ? 'Twelve' : 'Eleven';
+    if (r.region === 3) return this.last();
     if (r.region === 2) return this.third();
     if (r.region > 0) return this.second(names);
     backdrop(this, 0, 0.78);
@@ -62,7 +63,22 @@ export class Summary extends Phaser.Scene {
     const kept = [pic(this, VIEW_W / 2 - 130, 196, 'keep-mirror', 92), pic(this, VIEW_W / 2, 196, 'keep-musicbox', 112), pic(this, VIEW_W / 2 + 130, 196, 'keep-lantern', 100)];
     if (!reducedMotion()) kept.forEach((p, i) => this.tweens.add({ targets: p, y: 189, duration: 1500 + i * 230, yoyo: true, repeat: -1, ease: 'Sine.InOut' }));
     centred(this, VIEW_W / 2, 284, `Three pieces of his heart. Four friends, and a space${save.story.includes('ruin-4') ? ', and one very small light who got his wish' : ''}.`, 2, C.cream0, 700);
-    centred(this, VIEW_W / 2, 340, `The road goes home from here. It goes through the king's town first.${moreToCome(run()) ? '' : ' That part of it is still being built.'}`, 2, C.cream2, 620);
+    centred(this, VIEW_W / 2, 340, "The road goes home from here. It goes through the king's town first.", 2, C.cream2, 620);
+    this.doors(m, run());
+  }
+  /** All of it. */
+  private last(): void {
+    backdrop(this, 3, 0.86);
+    const m = enter(this, 'home');
+    const slow = reducedMotion() ? 0 : 1;
+    const come = <T extends Phaser.GameObjects.GameObject>(o: T, at: number): T => { if (slow) { (o as unknown as Phaser.GameObjects.Image).setAlpha(0); this.tweens.add({ targets: o, alpha: 1, delay: at, duration: 1100 }); } return o; };
+    come(centred(this, VIEW_W / 2, 58, 'THE END', 6, C.gold1), 200);
+    (['bell', 'mirror', 'musicbox', 'scarf', 'letter'] as const).forEach((k, i) => {
+      const p = come(pic(this, VIEW_W / 2 + (i - 2) * 124, 200, `keep-${k}`, 92), 1100 + i * 420);
+      if (slow) this.tweens.add({ targets: p, y: 193, duration: 1500 + i * 210, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    });
+    come(centred(this, VIEW_W / 2, 284, 'He has got all of it back, and all of it hurt. Five friends. A hundred and forty for soup.', 2, C.cream0, 700), 3400);
+    come(centred(this, VIEW_W / 2, 346, 'Thank you for coming. The door is open, if you are ever passing.', 2, C.cream2, 620), 4600);
     this.doors(m, run());
   }
   private doors(m: Menu, r: RunState): void {

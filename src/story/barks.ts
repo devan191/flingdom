@@ -194,7 +194,7 @@ export const VOICES: Record<FoeKind, Voice> = {
     last: ['A captain goes down with his ship. There must be some other tradition.'],
   },
   king: {
-    start: ['Who is it? We are having our breakfast.'],
+    start: ['We are not at HOME!'],
     idle: ['It is a very good chair. It creaks like somebody sighing.', 'We have forty bedrooms. We have tried all of them.', 'It is an awfully big castle, for one.', 'Nobody has ever come to see us without an appointment before.', 'Is it true that you sat in a chair for a hundred years? What was the chair like?'],
     incoming: ['Guards! Oh. Yes. You threw them out.', 'Is that one yours? It is waving at us.'],
     miss: ['Oh, hard luck! Sorry. We are supposed to laugh. Ha. Ha.', 'We felt a breeze. It was rather nice.', 'Is this what you do all day? It does look fun.'],
@@ -240,6 +240,11 @@ export const EXCHANGES: { a?: FoeKind; b?: FoeKind; land?: number; lines: string
   { land: 1, lines: ['Number forty is crying again.', 'Did you write it down?', 'I sang to her a bit.', '...I did not hear that.'] },
   { land: 1, lines: ['Why is it kept so cold?', 'So that nothing changes.', 'I have changed. I have changed a LOT.'] },
   { a: 'bailiff', land: 1, lines: ['One hundred and nine. One hundred and ten.', 'What are you counting?', 'People.', 'Oh. I thought it was sheep.'] },
+  { land: 3, lines: ['What time is it?', 'Ten past nine.', 'It was ten past nine when I got here.', 'Yes. It is a very long shift.'] },
+  { land: 3, lines: ['Are you crying?', 'It is left over from noon.', 'What about the other eye?', '...That one is mine.'] },
+  { land: 3, lines: ['My brother is on the chapel list.', 'What number is he?', 'Two hundred and twelve.', 'Mine is two hundred and thirteen.'] },
+  { land: 3, lines: ['He asked me if I was cold.', 'Who did?', 'Him. The demon.', '...ARE you cold?'] },
+  { land: 3, lines: ['His Majesty said good morning to me.', 'He says it to everybody.', 'He asked after my knee.'] },
   { lines: ['Do you smell slime?', 'I was hoping that was slime.'] },
 ];
 
@@ -254,12 +259,14 @@ export const SECOND: Partial<Record<FoeKind, string>> = {
   reginald: 'It is a good deal TALLER now! I am not at all sure that I like it!',
   archmage: 'There. Everything back where it goes. Now will you please be QUIET?',
   captain: 'She is NOT a wreck! She is only having a rest! We sail in the MORNING!',
+  king: 'Go AWAY! You will wake her UP!',
 };
 /** Half beaten, on the way to fetch the other half. */
 export const ENCORE: Partial<Record<FoeKind, string[]>> = {
   reginald: ['UP! Everybody UP! We are not finished!', 'It is only the TOP that fell off! Pick it up! Pick it UP!'],
   captain: ['She is only LEANING! Pass me up those trestles!', 'Nobody look at the paint! The paint is SUPPOSED to do that!'],
   archmage: ['No. No, no. Put it BACK. Put them all BACK!', 'Nobody leaves! I have not finished counting!'],
+  king: ['We are going to go and tell HER about you!', 'Leave us ALONE! We have got to go and TELL her!'],
 };
 
 /** What the monsters shout as they go. */
@@ -301,6 +308,7 @@ export const LORD = {
   boss: {
     reginald: ['There are nine of them in there. I counted, last night.'],
     captain: ['You can still tell them. You only have to finish the sentence.'],
+    king: ['I know that you are in. I always was.'],
   } as Partial<Record<FoeKind, string[]>>,
 };
 

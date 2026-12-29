@@ -7,7 +7,7 @@ import { NOT_HERE, signOf, STOUT, THROWS } from './story';
 import type { BattleSetup } from './types';
 
 /** depth counts from the start of the region, and keeps growing in endless runs. */
-export interface FortressRequest { region: number; kind: 'battle' | 'elite' | 'boss'; depth: number; difficulty: number; seed: number; avoid: string[] }
+export interface FortressRequest { region: number; kind: 'battle' | 'elite' | 'boss'; depth: number; difficulty: number; seed: number; avoid: string[]; /** Told in the story, rather than picked off the map in Free Play. */ story?: boolean }
 
 const ROCK = new Set<string>(['stone', 'brick', 'marble', 'obsidian']);
 /** Stonekeep has to be made of stone, whatever else it is. */
@@ -21,7 +21,7 @@ function stoniest(plan: (n: number) => Blueprint[]): Blueprint[] {
 }
 
 /** What stands in front of whoever is waiting at the end of the road. */
-const OUTSIDE = ['THE LAST TOLL GATE', 'THE FRONT DESK', 'THE HARBOUR WALL', 'THE CASTLE GATE'];
+const OUTSIDE = ['THE LAST TOLL GATE', 'THE FRONT DESK', 'THE HARBOUR WALL', 'THE PALACE GATES'];
 
 /** Everything the battle scene needs, rebuilt identically if the page is reloaded. */
 export function battleSetup(r: RunState, make: (q: FortressRequest) => Blueprint[]): BattleSetup {
@@ -29,7 +29,7 @@ export function battleSetup(r: RunState, make: (q: FortressRequest) => Blueprint
   const kind = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'battle';
   const seed = hash(r.seed, 'fort', r.loop, r.region, node.id, r.nonce);
   const story = r.mode === 'story';
-  const order = { region: r.region, kind, depth: node.row + r.loop * 8, difficulty: difficulty(r), avoid: [...(story ? NOT_HERE[r.region] : []), ...r.seenPlaces.slice(-10)] } as const;
+  const order = { region: r.region, kind, depth: node.row + r.loop * 8, difficulty: difficulty(r), story, avoid: [...(story ? NOT_HERE[r.region] : []), ...r.seenPlaces.slice(-10)] } as const;
   const [first, ...further] = story && kind === 'elite' ? stoniest((n) => make({ ...order, avoid: [...order.avoid], seed: seed + n * 101 })) : make({ ...order, avoid: [...order.avoid], seed });
   const blueprint = story ? { ...first, name: kind === 'boss' ? OUTSIDE[r.region] : signOf(r.region, node.id).toUpperCase() } : first;
   if (story && kind === 'boss' && further[0]) further[0] = { ...further[0], name: signOf(r.region, node.id).toUpperCase() };

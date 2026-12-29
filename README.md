@@ -16,7 +16,7 @@ One night somebody knocks, and tells you what has been done to your people while
 | **Who comes along** | You set out with one friend and find the others on the way | Up to 8 monsters out of 12, won, bought and merged as you go |
 | **In a fight** | Five throws, for whichever friends you like | Everybody in the team is thrown once |
 | **If you lose** | You wake up by the road and try again | The run is over, but what you earned stays |
-| **How long** | Three parts finished, the last on the way | All four lands and all four bosses, then round again, harder |
+| **How long** | Four parts and an ending | All four lands and all four bosses, then round again, harder |
 
 They are saved apart. Both can be in progress at once, and nothing you win in Free Play makes the story any easier.
 
@@ -28,10 +28,12 @@ They are saved apart. Both can be in progress at once, and nothing you win in Fr
 - **Roads that really fork.** Signposts tell you where each one goes, and you cannot walk them all in one journey.
 - **Friends who grow.** They get stronger with every castle, and learn new ways of landing on things.
 - **Nobody is killed.** The heroes run away, and the people shut up in the walls walk out.
-- **Three parts are finished:** the toll roads, the valley in the snow where noise is against the law, and a harbour town that has had its bags packed for twenty-two years. The last one is being built.
+- **Told from beginning to end, in four parts:** the toll roads, the valley in the snow where noise is against the law, a harbour town that has had its bags packed for twenty-two years, and the king's own town, where everybody weeps at noon for exactly one minute. And then the way home.
 - **Memories.** Every scene you have seen can be watched again from the Codex.
 
 ![Hush, where the bell wears three blankets and a shout costs five gold](docs/hush.jpg)
+
+![Vigil, where the clocks were stopped by law and one man is allowed a watch](docs/vigil.jpg)
 
 ## Free Play
 
@@ -115,7 +117,7 @@ Press again while a monster is in the air, and it does its trick.
 
 ## The rest of it
 
-- **An original score.** 15 pieces of music, written in code and played live by the browser, with their own battle themes for each land.
+- **An original score.** 20 pieces of music, written in code and played live by the browser, with their own battle themes for each land.
 - **A Codex** of every monster, hero and relic you have met, 20 feats to earn, and the memories.
 - **How To Play,** with moving pictures, from the title or the settings at any time.
 - **Comfortable to play.** Menus and the map work with just the arrows and Enter. Screen shake and bright flashes can be turned off, battles can run at 1.5 or 2 times the speed, the chatter can be turned down, and it respects your system's reduced motion setting.
