@@ -152,7 +152,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @pose gloam -
     @walk gloam 40 50 70
     > The king stood up. He could not have told you why. He had to ask his knees twice.
-    gloam: I think that I should like to see the wind.`, 'tea'],
+    gloam: I think that I should like to see the wind.`, 'hall'],
 
   prologue: ['door', 3, `
     @party -60
@@ -320,7 +320,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     > The door wanted to swing shut. It always had. So he went back down the hall, and he fetched his chair, and he stood it in the way.
     @wait 1500
     @fade out 1600
-    @wait 900`, 'tea'],
+    @wait 900`, 'omen'],
 
   gate: ['gate', 3, `
     @rain on
@@ -406,7 +406,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 700
     @face gloam r
     @wait 700
-    gloam: Then we'll go back the way that he came.`, 'tea'],
+    gloam: Then we'll go back the way that he came.`, 'saga'],
 
   // --- the first land ----------------------------------------------------------------
   'region-0': ['arrive', 0, `
@@ -503,7 +503,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 900
     gloam: Grudge. You can stop now. He's gone.
     @wait 1000
-    grudge: In a moment, my lord.`, 'tea'],
+    grudge: In a moment, my lord.`, 'dust'],
   'ruin-1': ['ruin', 0, `
     @party -200
     @prop paperwall 150 22 2
@@ -570,7 +570,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 800
     fizz (hurt): I don't like it when they stop.
     @wait 900
-    gloam: No. I don't think that I do, either.`, 'tea'],
+    gloam: No. I don't think that I do, either.`, 'dust'],
 
   // --- the strongholds: each of them has something in it that has been waiting ------------
   'keep-0': ['ruin', 0, `
@@ -708,7 +708,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 2200
     @fade out 1700
     > When the king looked back from the top of the hill there were forty golems in that field, and a hundred and six sheep, and nobody was holding anything up.
-    @wait 900`, 'tea'],
+    @wait 900`, 'dust'],
 
   // --- the night before --------------------------------------------------------
   'eve-0': ['camp', 0, `
@@ -752,7 +752,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 700
     @fade out 1500
     > He did not sleep. He lay and counted between one step and the next, the way that you do with thunder. It never got any further away.
-    @wait 600`, 'tea'],
+    @wait 600`, 'camp'],
 
   // --- Sir Reginald --------------------------------------------------------------
   'before-0': ['boss', 0, `
@@ -816,7 +816,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 600
     gloam: Grudge. Would you mind?
     @wait 500
-    grudge: Very much, my lord. I have minded for years.`, 'boss'],
+    grudge: Very much, my lord. I have minded for years.`, 'omen'],
   'after-0': ['ruin', 0, `
     @party -200
     @at reginald 300 66 l
@@ -1034,7 +1034,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @wait 900
     gloam: Was it "bother"?
     @wait 600
-    grudge: It was not "bother", my lord.`, 'tea'],
+    grudge: It was not "bother", my lord.`, 'camp'],
   'fire-2': ['camp', 0, `
     @party -110
     @fade in 900
@@ -1046,7 +1046,7 @@ const SOURCE: Record<string, [SetName, number, string, string?]> = {
     @item none
     gloam: Do they know that we lost?
     @wait 800
-    grudge: I should think that they know we are going back in the morning.`, 'tea'],
+    grudge: I should think that they know we are going back in the morning.`, 'camp'],
   'fire-3': ['camp', 0, `
     @party -110
     @fade in 900

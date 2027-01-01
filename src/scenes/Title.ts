@@ -132,7 +132,7 @@ export class Title extends Phaser.Scene {
     y += hasRun ? 50 : 62;
     button(m, x, y, 300, 44, { label: 'FREE PLAY', icon: 'icon-map', iconSize: 26, onPress: () => this.freePlay() });
     y += 50;
-    const home = button(m, x, y, 147, 44, { label: 'HOME', icon: 'deed', iconSize: 26, onPress: () => go(this, 'camp') });
+    const home = button(m, x, y, 147, 44, { label: 'HOME', icon: 'coin-0', iconSize: 22, onPress: () => go(this, 'camp') });
     if (affordable(homeOf('story'))) home.root.add(this.add.rectangle(136, 10, 10, 10, 0xffcf3f).setStrokeStyle(2, 0x1a1026));
     button(m, x + 153, y, 147, 44, { label: 'CODEX', icon: 'icon-codex', iconSize: 26, onPress: () => go(this, 'codex') });
     button(m, 756, 8, 146, 44, { label: 'HOW TO PLAY', tone: 'quiet', onPress: () => openHelp(this) });

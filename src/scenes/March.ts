@@ -16,7 +16,7 @@ const ABOUT: Record<NodeKind, [string, string]> = {
   battle: ['FORTRESS', 'Drive everybody out, then pick a reward.'],
   elite: ['STRONGHOLD', 'Bigger and meaner. Always pays a relic.'],
   boss: ['BOSS', ''],
-  shop: ['BLACK MARKET', 'Monsters, relics and training, for gold.'],
+  shop: ['BLACK MARKET', 'Monsters, relics and training, for coins.'],
   event: ['SOMETHING ODD', 'Could be good. Could be paperwork.'],
   rest: ['CAMPFIRE', 'Heal, or train a monster.'],
   treasure: ['UNATTENDED LUGGAGE', 'A relic, free of charge.'],

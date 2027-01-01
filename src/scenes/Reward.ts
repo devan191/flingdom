@@ -22,7 +22,7 @@ export class Reward extends Phaser.Scene {
     new TopBar(m);
     new RosterBar(m, 478);
     centred(this, VIEW_W / 2, 58, p.title, 4, C.gold1);
-    const extras = [p.gold ? `+${p.gold} GOLD` : '', p.interest ? `+${p.interest} INTEREST` : '', p.hearts ? `+${p.hearts} HEARTS` : ''].filter(Boolean).join('   ');
+    const extras = [p.gold ? `+${p.gold} COINS` : '', p.interest ? `+${p.interest} INTEREST` : '', p.hearts ? `+${p.hearts} HEARTS` : ''].filter(Boolean).join('   ');
     const relics = p.stages[0][0]?.type === 'relic' && p.stages[0].every((w) => w.type === 'relic');
     centred(this, VIEW_W / 2, 104, data.again || !extras ? '' : extras, 2, C.butter);
     centred(this, VIEW_W / 2, 126, relics ? 'CHOOSE A RELIC' : 'CHOOSE A REWARD', 2, C.cream1);

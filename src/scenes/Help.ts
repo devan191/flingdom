@@ -143,7 +143,7 @@ const PAGES: Page[] = [
     p.say(L, TOP, 'No story, just castles. Four lands, four bosses and all twelve monsters. Pick your own way across the map. It is saved apart from the story, and never changes it.', { max: 820 });
     const rows: [string, string, string][] = [
       ['battle', 'FORTRESS', 'Win, and pick a reward.'], ['elite', 'STRONGHOLD', 'Harder. Always pays a relic.'],
-      ['shop', 'BLACK MARKET', 'Spend your gold.'], ['event', 'SOMETHING ODD', 'A choice to make.'],
+      ['shop', 'BLACK MARKET', 'Spend your coins.'], ['event', 'SOMETHING ODD', 'A choice to make.'],
       ['rest', 'CAMPFIRE', 'Heal, or train a monster.'], ['treasure', 'LUGGAGE', 'A free relic.'],
     ];
     rows.forEach(([key, name, what], i) => {
@@ -153,7 +153,7 @@ const PAGES: Page[] = [
       p.say(x + 40, y + 20, what, { color: C.cream1, max: 356 });
     });
     p.say(L, 358, 'THROWS: everybody in your team goes once. If heroes are left after that, you lose a heart and the team goes again.', { max: 820 });
-    p.say(L, 412, 'TWO THE SAME merge into a stronger one. Lose every heart and the run is over, but the deeds you earned stay, to spend at home.', { color: C.gold1, max: 820 });
+    p.say(L, 412, 'TWO THE SAME merge into a stronger one. Lose every heart and the run is over, but the coins you sent home stay there, for doing up the house.', { color: C.gold1, max: 820 });
   } },
 ];
 

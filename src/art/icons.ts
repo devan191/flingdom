@@ -133,7 +133,6 @@ export function drawFrame(rarity: Rarity): Px {
   return p.outline(C.ink);
 }
 
-export const drawDeed = (): Px => new Px(14, 14).rect(3, 2, 8, 10, C.cream0).rect(1, 1, 10, 2, C.cream1).rect(3, 11, 10, 2, C.cream2).rect(5, 5, 4, 1, C.cream3).rect(5, 7, 3, 1, C.cream3).rect(8, 8, 3, 3, C.imp1).set(9, 9, C.imp0).outline(C.ink);
 
 export function drawMedal(): Px {
   const p = new Px(22, 26);

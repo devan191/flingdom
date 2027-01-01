@@ -112,7 +112,7 @@ export const AUDIT_SCENES: Record<string, [SetName, number, string, string?]> = 
     gloam: How old was he?
     murmur: Seven and three quarters. He told me once. It's the only thing he ever did tell me.
     @wait 1200
-    > The king stayed where he was for a little while, with his knees getting wet, in case there was anybody else.`, 'tea'],
+    > The king stayed where he was for a little while, with his knees getting wet, in case there was anybody else.`, 'dust'],
   'ruin-3': ['ruin', 1, `
     @party -200
     @prop drawers 170 18 2
@@ -165,7 +165,7 @@ export const AUDIT_SCENES: Record<string, [SetName, number, string, string?]> = 
     @wait 900
     @fade out 1400
     > She weighed nothing whatever. He was surprised to find how careful he was being.
-    @wait 700`, 'tea'],
+    @wait 700`, 'dust'],
 
   // --- the Long Gallery ------------------------------------------------------------------
   'keep-1': ['ruin', 1, `
@@ -367,7 +367,7 @@ export const AUDIT_SCENES: Record<string, [SetName, number, string, string?]> = 
     @wait 1200
     @fade out 1500
     > He lay awake, and tried to hum it to himself, and got it wrong in the same place every time. After a while he began to listen for something just after the mistake. He did not know what he expected to hear.
-    @wait 700`, 'region1'],
+    @wait 700`, 'camp'],
 
   // --- the Appraiser ---------------------------------------------------------------------
   'before-1': ['boss', 1, `
@@ -440,7 +440,7 @@ export const AUDIT_SCENES: Record<string, [SetName, number, string, string?]> = 
     @wait 1200
     murmur: ...There's a fine.
     @wait 700
-    gloam: I'll pay it.`, 'boss'],
+    gloam: I'll pay it.`, 'omen'],
 
   'after-1': ['boss', 1, `
     @party -190

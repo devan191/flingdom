@@ -77,8 +77,8 @@ export class Settings extends Phaser.Scene {
     const playing = hasRun() && data.from !== 'title';
     if (playing) {
       button(m, 220, 434, 240, 44, { label: 'SAVE AND QUIT', onPress: () => leave(() => persist()) });
-      button(m, 470, 434, 240, 44, { label: 'ABANDON RUN', tone: 'quiet', onPress: () => confirm(m, 'GIVE UP?', 'This run will be lost, along with its deeds.', 'ABANDON', () => leave(() => setRun(null))) });
-    } else button(m, 220, 434, 490, 44, { label: 'ERASE ALL PROGRESS', tone: 'quiet', onPress: () => confirm(m, 'ERASE EVERYTHING?', 'Deeds, unlocks, records and all runs. This cannot be undone.', 'ERASE', () => leave(() => { setRun(null); resetSave(); })) });
+      button(m, 470, 434, 240, 44, { label: 'ABANDON RUN', tone: 'quiet', onPress: () => confirm(m, 'GIVE UP?', 'This run will be lost, and nothing from it goes home.', 'ABANDON', () => leave(() => setRun(null))) });
+    } else button(m, 220, 434, 490, 44, { label: 'ERASE ALL PROGRESS', tone: 'quiet', onPress: () => confirm(m, 'ERASE EVERYTHING?', 'Coins, unlocks, records and all runs. This cannot be undone.', 'ERASE', () => leave(() => { setRun(null); resetSave(); })) });
     const done = button(m, VIEW_W / 2 - 120, 482, 240, 44, { label: 'DONE', scale: 3, tone: 'main', onPress: close });
     m.setFocus(done.item);
   }

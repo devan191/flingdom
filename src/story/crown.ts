@@ -116,7 +116,7 @@ export const CROWN_SCENES: Record<string, [SetName, number, string, string?]> = 
     @wait 2200
     grudge: ...The door is open. It has got a chair in it.
     @wait 1300
-    grudge: You need not knock.`, 'tea'],
+    grudge: You need not knock.`, 'dust'],
 
   'ruin-7': ['ruin', 3, `
     @party -200

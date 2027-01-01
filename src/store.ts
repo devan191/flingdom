@@ -10,13 +10,14 @@ export interface Save {
   introSeen: boolean;
   /** Finished the first-battle hints. */
   taught: boolean;
-  deeds: number;
+  /** Kept at home between journeys in the story. During one, it is all in his pocket. */
+  coins: number;
   upgrades: Record<string, number>;
   /** Highest rent increase available; 0 until the first win. */
   ascension: number;
   engine: EngineKind;
   /** Free Play has a home, a purse and unlocks of its own, so that nothing won there makes the story any easier. */
-  free: { deeds: number; upgrades: Record<string, number>; engine: EngineKind; taught: boolean };
+  free: { coins: number; upgrades: Record<string, number>; engine: EngineKind; taught: boolean };
   runs: number; wins: number;
   bestScore: number; bestLoop: number;
   daily: Record<string, number>;
@@ -29,7 +30,7 @@ export interface Save {
   remembered: string[];
   /** Short names of the things people on the road have said to you, so that they can think of something else. */
   heard: string[];
-  /** First-time feats that have already paid out deeds. */
+  /** First-time feats that have already paid out. */
   feats: string[];
   seen: { monsters: string[]; evolved: string[]; foes: string[]; relics: string[]; places: string[] };
   totals: { kills: number; blocks: number; handFlings: number; gold: number };
@@ -46,11 +47,11 @@ const TALE = 3;
 export function blankSave(): Save {
   return {
     version: 2, muted: false, settings: { music: 0.7, fx: 0.9, shake: true, flash: true, speed: 1, chatter: 1 },
-    introSeen: false, taught: false, deeds: 0, upgrades: {}, ascension: 0, engine: 'catapult', runs: 0, wins: 0,
+    introSeen: false, taught: false, coins: 0, upgrades: {}, ascension: 0, engine: 'catapult', runs: 0, wins: 0,
     bestScore: 0, bestLoop: 0, daily: {}, achievements: [], tale: TALE, story: [], remembered: [], heard: [], feats: [],
     seen: { monsters: [], evolved: [], foes: [], relics: [], places: [] },
     totals: { kills: 0, blocks: 0, handFlings: 0, gold: 0 }, run: null, freeRun: null, dailyRun: null,
-    free: { deeds: 0, upgrades: {}, engine: 'catapult', taught: false },
+    free: { coins: 0, upgrades: {}, engine: 'catapult', taught: false },
   };
 }
 
@@ -72,10 +73,12 @@ function graft<T>(base: T, from: unknown): T {
   return (typeof from === typeof base ? from : base) as T;
 }
 
+/** There used to be a second sort of money, and this is what one of them was worth. */
+const DEED = 20;
 /** Two rooms at home no longer do anything, so whoever paid for them is paid back. */
 function refund(s: Save): void {
   for (const [id, costs] of Object.entries({ kennel: [9, 13, 18], kitchen: [12] })) {
-    s.deeds += costs.slice(0, s.upgrades[id] ?? 0).reduce((a, b) => a + b, 0);
+    s.coins += costs.slice(0, s.upgrades[id] ?? 0).reduce((a, b) => a + b, 0) * DEED;
     delete s.upgrades[id];
   }
 }
@@ -85,12 +88,15 @@ export function parseSave(json: string | null): Save {
     const raw = JSON.parse(json ?? '{}');
     const s = graft(blank, raw);
     s.version = 2;
+    for (const [h, old] of [[s, raw], [s.free, raw?.free]] as const) if (typeof old?.deeds === 'number' && Number.isFinite(old.deeds) && old.coins === undefined) h.coins += Math.max(0, Math.round(old.deeds)) * DEED;
     // Older saves kept every kind of journey in the one slot.
     if (s.run && s.run.mode !== 'story') {
       if (s.run.mode === 'daily') s.dailyRun ??= s.run; else s.freeRun ??= s.run;
       s.run = null;
     }
     if (raw?.tale !== TALE) { s.tale = TALE; s.story = []; s.heard = []; s.run = null; refund(s); }
+    // Whatever is in the drawer comes along.
+    if (s.run?.mode === 'story' && Number.isFinite(s.run.gold)) { s.run.gold += s.coins; s.coins = 0; }
     if (![1, 1.5, 2].includes(s.settings.speed)) s.settings.speed = 1;
     if (![0, 1, 2].includes(s.settings.chatter)) s.settings.chatter = 1;
     for (const h of [s, s.free]) if (!['catapult', 'ballista', 'cannon'].includes(h.engine)) h.engine = 'catapult';
@@ -122,6 +128,7 @@ export function startOver(): void {
   save.remembered = [...new Set([...save.remembered, ...save.story.filter((id) => !id.startsWith('q/'))])];
   save.story = [];
   save.heard = [];
+  if (save.run) save.coins += save.run.gold;
   save.run = null;
   persist();
 }

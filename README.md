@@ -45,14 +45,14 @@ Each land is a new map with several ways across it. Every stop is something diff
 |---|---|
 | Fortress | Bring it down, then pick one reward: a monster, a relic or some training |
 | Stronghold | Bigger and meaner. Always pays a relic, and another reward on top |
-| Black market | Monsters, relics, healing and training, for gold |
+| Black market | Monsters, relics, healing and training, for coins |
 | Something odd | One of 17 strange encounters, each with a choice to make |
 | Luggage | A relic, free of charge |
 | Campfire | Heal, or train a monster |
 | Boss | A rare relic, another reward, two hearts, and the way into the next land |
 
 - **Merging.** Two of the same monster at the same level become one that is stronger. At level 3 it evolves, with a new name and a much bigger trick.
-- **A home to open up.** Runs pay out deeds. Spend them on 11 rooms with 25 upgrades: more hearts, starting gold, a stronger Demon Hand, three more monsters, 15 more relics and two more launchers.
+- **A home to open up.** Spend your coins on 11 rooms with 25 upgrades: more hearts, starting coins, a stronger Demon Hand, three more monsters, 15 more relics and two more launchers.
 - **Three launchers.** Old Bessie is good at everything, the Skewer shoots fast and flat, and every shot from the Belcher brings two smaller copies.
 - **Eight difficulty levels.** Each win unlocks the next, and each one keeps everything from the ones before it.
 - **Another round.** Beat the king and you can stop and count it all up, or keep everything and face it all again, harder.
@@ -90,13 +90,13 @@ Press again while a monster is in the air, and it does its trick.
 | Digby | Tunnels, and comes up under the foundations | Comes up 3 times along the way |
 | Rattles | Bursts into 8 piercing bones | 16 |
 | Gulp | Opens a void that drags everything in | A bigger one, which explodes when full |
-| Nibbles | Swallows blocks whole, for double gold | Swallows everything nearby, for triple |
+| Nibbles | Swallows blocks whole, for double coins | Swallows everything nearby, for triple |
 
 ### The people inside
 
 15 kinds of hero, each with a name, a voice and a face. They act after every throw, they bicker, they jeer when you miss, and they panic when you do not.
 
-- **They fight back:** archers shoot monsters out of the sky, bombardiers fire cannonballs (catch them and throw them back), and the tax man takes your gold every turn.
+- **They fight back:** archers shoot monsters out of the sky, bombardiers fire cannonballs (catch them and throw them back), and the tax man takes your coins every turn.
 - **They look after each other:** priests shield, cooks heal, bards sing courage into everybody, and engineers mend the walls.
 - **They are awkward:** mages blink out of the way, jesters cartwheel, and hits bounce off paladins, so drop a roof on them.
 - **And there is a goose.** Nobody hired it. Nobody dares fire it.
@@ -117,7 +117,7 @@ Press again while a monster is in the air, and it does its trick.
 
 ## The rest of it
 
-- **An original score.** 20 pieces of music, written in code and played live by the browser, with their own battle themes for each land.
+- **An original score.** 35 pieces of medieval music for lute, harp, fiddle, pipe, shawm and voices, written in code and played live by the browser. Every land has a tune for its town, one for its roads and one for its battles.
 - **A Codex** of every monster, hero and relic you have met, 20 feats to earn, and the memories.
 - **How To Play,** with moving pictures, from the title or the settings at any time.
 - **Comfortable to play.** Menus and the map work with just the arrows and Enter. Screen shake and bright flashes can be turned off, battles can run at 1.5 or 2 times the speed, the chatter can be turned down, and it respects your system's reduced motion setting.

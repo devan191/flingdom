@@ -37,7 +37,7 @@ export class Opening extends Phaser.Scene {
     this.over = false;
     this.page = null;
     this.i = -1;
-    const m = enter(this, 'title');
+    const m = enter(this, 'legend');
     m.keys = false;
     this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, num('#07050d')).setDepth(-5);
     // Everything outside the picture is the dark of the room it is being told in.

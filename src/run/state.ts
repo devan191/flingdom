@@ -48,7 +48,6 @@ export interface RunState {
   pending: Pending | null;
   shop: ShopStock | null;
   event: string | null;
-  deedsEarned: number;
   /** Castles each friend has helped to bring down. */
   grown?: Record<string, number>;
   /** The last battle was lost, and nobody has said anything about it yet. */
@@ -156,13 +155,15 @@ export function newRun(o: NewRun = {}): RunState {
   const seed = daily ? hash('daily', date) : (o.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   const ascension = daily ? 0 : o.ascension ?? 0;
   const maxHearts = 5 + (daily ? 0 : rank('hearth', home)) - (ascension >= 2 ? 1 : 0);
+  const carried = save.coins;
+  if (story) save.coins = 0;
   const r: RunState = {
     v: 1, seed, mode: o.mode ?? 'normal', date, ascension, loop: 0, region: 0, map: story ? storyMap() : makeMap(hash(seed, 'map', 0, 0)), path: [],
-    phase: 'map', hearts: maxHearts, maxHearts, gold: daily ? 0 : [0, 120, 240, 400][rank('sofa', home)],
+    phase: 'map', hearts: maxHearts, maxHearts, gold: daily ? 0 : story ? carried : [0, 120, 240, 400][rank('sofa', home)],
     roster: (story ? friends() : START_ROSTER).map((kind) => ({ kind, level: 1 })), relics: [], engine: daily ? 'catapult' : o.engine ?? 'catapult',
     seenPlaces: [], seenEvents: [], dealt: {},
     stats: { battles: 0, elites: 0, bosses: 0, floors: 0, kills: 0, blocks: 0, throws: 0, waves: 0, bestChain: 0, handFlings: 0, goldEarned: 0, heartsLost: 0, evolved: 0, merges: 0 },
-    nonce: 0, pending: null, shop: null, event: null, deedsEarned: 0,
+    nonce: 0, pending: null, shop: null, event: null,
   };
   if (daily) {
     // Everyone gets the same odd little team and one odd relic, whatever they have unlocked.
@@ -172,7 +173,7 @@ export function newRun(o: NewRun = {}): RunState {
     gainRelic(r, pick(g, RELICS.filter((x) => x.rarity === 'uncommon' && x.apply)).id);
   } else {
     if (ascension >= 8) r.roster.pop();
-    if (rank('nursery', home)) pick(makeRng(hash(seed, 'nursery')), r.roster).level = 2;
+    if (!story && rank('nursery', home)) pick(makeRng(hash(seed, 'nursery')), r.roster).level = 2;
   }
   for (const u of r.roster) noteUnit(u);
   return r;

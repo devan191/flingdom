@@ -4,7 +4,7 @@ import { audio } from '../audio/audio';
 import { HORIZON, VIEW_H, VIEW_W } from '../config';
 import { MONSTERS, type Rarity, type Unit } from '../sim/defs';
 import { RELIC_BY_ID } from '../sim/relics';
-import type { Achievement } from '../run/progress';
+import { ACHIEVEMENT_COINS, type Achievement } from '../run/progress';
 import type { Home } from '../run/meta';
 import { describe, unitIcon, unitName, type Blurb } from '../run/rewards';
 import { run, ROSTER_MAX } from '../run/state';
@@ -516,7 +516,7 @@ export function tell(_s: Phaser.Scene, title: string, body: string, icon: string
   queue.push({ title: title.toUpperCase(), body, icon });
 }
 export function toastAchievements(s: Phaser.Scene, list: Achievement[], now = true): void {
-  for (const a of list) queue.push({ title: a.name, body: `${a.text}. +2 DEEDS`, icon: 'medal' });
+  for (const a of list) queue.push({ title: a.name, body: `${a.text}. +${ACHIEVEMENT_COINS} COINS`, icon: 'medal' });
   if (now) flushToasts(s);
 }
 export function flushToasts(s: Phaser.Scene): void {
@@ -535,9 +535,9 @@ export function flushToasts(s: Phaser.Scene): void {
   s.tweens.chain({ targets: root, tweens: [{ y: 4, duration: 260, ease: 'Back.Out' }, { y: -h - 10, delay: 2300, duration: 220 }], onComplete: () => { root.destroy(); finish(); flushToasts(s); } });
 }
 
-/** Shown on the first line of menus that spend deeds. */
-export function deeds(s: Phaser.Scene, x: number, y: number, home: Home): { root: Phaser.GameObjects.Container; refresh: () => void } {
-  const t = text(s, 18, -8, String(home.deeds), 2, C.butter);
-  const root = s.add.container(x, y, [pic(s, 0, 0, 'deed', 28), t]).setDepth(D.bar + 1);
-  return { root, refresh: () => t.setText(String(home.deeds)) };
+/** Shown on the first line of menus that spend coins. */
+export function purse(s: Phaser.Scene, x: number, y: number, home: Home): { root: Phaser.GameObjects.Container; refresh: () => void } {
+  const t = text(s, 18, -8, String(home.coins), 2, C.butter);
+  const root = s.add.container(x, y, [pic(s, 0, 0, 'coin-0', 24), t]).setDepth(D.bar + 1);
+  return { root, refresh: () => t.setText(String(home.coins)) };
 }

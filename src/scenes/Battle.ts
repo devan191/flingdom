@@ -134,7 +134,7 @@ export class Battle extends Phaser.Scene {
     cam.setRoundPixels(true);
     cam.setSize(ARENA_W, ARENA_H).setScroll(0, -GRASS);
     cam.fadeIn(250, 26, 16, 38);
-    audio.song(setup.kind !== 'boss' ? (`war${setup.region}` as 'war0') : setup.region === 3 ? 'king' : 'boss');
+    audio.song(setup.kind === 'elite' ? 'siege' : setup.kind !== 'boss' ? (`war${setup.region}` as 'war0') : setup.region === 3 ? 'king' : 'boss');
     if (setup.kind === 'boss') audio.boss();
     this.events.once('shutdown', () => {
       this.scene.stop('hud');

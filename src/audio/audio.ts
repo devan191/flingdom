@@ -1,6 +1,7 @@
 import type { Material, MonsterKind } from '../sim/defs';
 import { persist, save } from '../store';
-import { SONGS, midiHz as hz, type SongName, type Voice, type Wave } from './song';
+import { HELD, PARTNER, PLUCKED, SONGS, isBattle, midiHz as hz, type Held, type Plucked, type SongName, type Voice, type Wave } from './song';
+import { pluck } from './pluck';
 
 /** Most simultaneous effect voices. Extra ones in a big collapse are simply dropped. */
 const MAX_VOICES = 32;
@@ -10,6 +11,19 @@ const prefs = () => (save as unknown as { settings?: { music?: number; fx?: numb
 /** One playing song. Two exist at once only during a crossfade. */
 interface Deck { name: SongName; gain: GainNode; hot: GainNode; next: number; index: number; stopAt: number }
 interface Tone { attack?: number; echo?: boolean; out?: AudioNode }
+
+/** How each player who can hold a note holds it: how far apart the strings are tuned, how much the note wavers, how dull it is, and how it stops. */
+const PLAYERS: Record<Held, { cents: number[]; wobble: number; dull: number; stop: number; breath?: number }> = {
+  strings: { cents: [-6, 6], wobble: 0, dull: 0, stop: 0.25 },
+  fiddle: { cents: [-3, 3], wobble: 9, dull: 3600, stop: 0.09 },
+  pipe: { cents: [0], wobble: 7, dull: 0, stop: 0.06, breath: 0.16 },
+  shawm: { cents: [-2, 3], wobble: 5, dull: 4200, stop: 0.05 },
+  organ: { cents: [-2, 2], wobble: 0, dull: 3000, stop: 0.08, breath: 0.03 },
+  men: { cents: [-10, 0, 9], wobble: 5, dull: 1050, stop: 0.22, breath: 0.03 },
+  choir: { cents: [-11, 0, 10], wobble: 8, dull: 1500, stop: 0.3, breath: 0.05 },
+};
+/** How long somebody can be away from a place before its song starts again from the top. */
+const REMEMBER = 150;
 
 /** Every sound is synthesised on the fly: no audio files anywhere. */
 class Audio {
@@ -22,6 +36,9 @@ class Audio {
   private hall!: GainNode;
   private noise!: AudioBuffer;
   private waves = new Map<Wave, PeriodicWave>();
+  private strings = new Map<string, AudioBuffer>();
+  private wobbles = new Map<number, GainNode>();
+  private spots = new Map<SongName, { index: number; at: number }>();
   private last = new Map<string, number>();
   private voices = 0;
   private decks: Deck[] = [];
@@ -37,7 +54,17 @@ class Audio {
       return;
     }
     if (typeof AudioContext === 'undefined') return;
-    const ctx = (this.ctx = new AudioContext());
+    const ctx = new AudioContext();
+    this.build(ctx);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void ctx.suspend();
+      else void ctx.resume();
+    });
+    window.setInterval(() => this.schedule(), 40);
+    if (this.wanted) this.startDeck(this.wanted, 0.1, 0.5);
+  }
+  private build(ctx: BaseAudioContext): void {
+    this.ctx = ctx as AudioContext;
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -12;
     limiter.ratio.value = 14;
@@ -85,8 +112,14 @@ class Audio {
     this.waves.set('thin', pulse(0.125)).set('reed', pulse(0.25)).set('square', pulse(0.5));
     const bell = new Float32Array([0, 1, 0, 0.22, 0, 0, 0.16, 0, 0, 0.05]);
     const partials = (list: number[]) => ctx.createPeriodicWave(new Float32Array(list.length), new Float32Array(list));
-    this.waves.set('piano', partials([0, 1, 0.52, 0.2, 0.16, 0.07, 0.05, 0.03, 0.02])).set('strings', partials([0, 1, 0.46, 0.34, 0.2, 0.15, 0.1, 0.07, 0.05, 0.03]));
-    // A cold stone hall for the piano and the strings to stand in.
+    this.waves.set('strings', partials([0, 1, 0.46, 0.34, 0.2, 0.15, 0.1, 0.07, 0.05, 0.03]))
+      .set('fiddle', partials([0, 0.8, 1, 0.62, 0.5, 0.42, 0.2, 0.24, 0.14, 0.1, 0.08, 0.06, 0.05]))
+      .set('pipe', partials([0, 1, 0.14, 0.2, 0.03, 0.05, 0.01]))
+      .set('shawm', partials([0, 0.55, 0.8, 1, 0.85, 0.6, 0.42, 0.34, 0.2, 0.16, 0.12, 0.08, 0.06]))
+      .set('organ', partials([0, 1, 0.55, 0.16, 0.34, 0.04, 0.08, 0.02, 0.14]))
+      .set('men', partials([0, 0.8, 1, 0.85, 0.6, 0.3, 0.14, 0.12, 0.1, 0.06]))
+      .set('choir', partials([0, 1, 0.7, 0.5, 0.22, 0.3, 0.16, 0.06, 0.05]));
+    // A cold stone hall for everybody to stand in.
     const hall = ctx.createConvolver();
     const size = Math.round(ctx.sampleRate * 3.2);
     const air = ctx.createBuffer(2, size, ctx.sampleRate);
@@ -99,13 +132,6 @@ class Audio {
     this.hall = gain(0.55, hall);
     hall.connect(this.ducker);
     this.waves.set('bell', ctx.createPeriodicWave(new Float32Array(bell.length), bell));
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) void ctx.suspend();
-      else void ctx.resume();
-    });
-    window.setInterval(() => this.schedule(), 40);
-    if (this.wanted) this.startDeck(this.wanted, 0.4);
   }
 
   /** True while the browser is holding back music the player would want to hear. */
@@ -158,18 +184,33 @@ class Audio {
 
   // --- music --------------------------------------------------------------
 
-  /** Crossfades to a song. Safe to call before unlock() and with the current song. */
+  /** Goes over to a song. Safe to call before unlock() and with the current song. */
   song(name: SongName): void {
-    if (this.wanted === name) return;
+    const was = this.wanted;
+    if (was === name) return;
     this.wanted = name;
-    if (this.ctx) this.startDeck(name, 0.9);
+    if (!this.ctx) return;
+    // It may have got there by itself already.
+    if (this.decks.some((d) => d.stopAt === Infinity && d.name === name)) return;
+    // A fight comes straight in. Anything else lets the last song finish its breath first.
+    if (isBattle(name)) { this.fadeOut(0.45); this.startDeck(name, 0.25, 0.15); }
+    else { const long = was && isBattle(was) ? 1.1 : 1.7; this.fadeOut(long); this.startDeck(name, this.decks.length ? long * 0.6 : 0.1, 0.9); }
   }
   /** No music at all, until somebody asks for some. */
   quiet(fade = 0.5): void {
     this.wanted = null;
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    for (const d of this.decks) if (d.stopAt === Infinity) { d.gain.gain.cancelScheduledValues(t); d.gain.gain.setTargetAtTime(0, t, fade / 3); d.stopAt = t + fade * 1.6; }
+    if (this.ctx) this.fadeOut(fade * 1.6);
+  }
+  private fadeOut(seconds: number): void {
+    const t = this.ctx!.currentTime;
+    for (const d of this.decks) {
+      if (d.stopAt < Infinity) continue;
+      const { barSteps } = SONGS[d.name];
+      this.spots.set(d.name, { index: d.index - (d.index % barSteps), at: t });
+      d.gain.gain.cancelScheduledValues(t);
+      d.gain.gain.setTargetAtTime(0, t, seconds / 4);
+      d.stopAt = t + seconds;
+    }
   }
   /** 0..1: brings in extra drums, harmony and arpeggios while a chain is rolling. */
   intensity(level: number): void {
@@ -179,30 +220,27 @@ class Audio {
     if (!this.ctx) return;
     for (const d of this.decks) d.hot.gain.setTargetAtTime(v, this.ctx.currentTime, v > d.hot.gain.value ? 0.12 : 0.9);
   }
-  private startDeck(name: SongName, fade: number): void {
+  private startDeck(name: SongName, wait: number, fade: number): void {
     const ctx = this.ctx!;
-    const t = ctx.currentTime;
-    for (const d of this.decks) {
-      if (d.stopAt < Infinity) continue;
-      d.gain.gain.cancelScheduledValues(t);
-      d.gain.gain.setTargetAtTime(0, t, fade / 3);
-      d.stopAt = t + fade * 1.6;
-    }
+    const t = ctx.currentTime + wait;
+    // Somebody who has only stepped indoors for a moment comes back to the same tune where they left it.
+    const spot = this.spots.get(name);
+    const index = spot && /^(region|road|inn|tavern|psalm|hall|camp|map|shop)/.test(name) && t - spot.at < REMEMBER ? spot.index : 0;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.setTargetAtTime(1, t + fade * 0.25, fade / 3);
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.setTargetAtTime(SONGS[name].level, t, index ? fade / 2 : fade / 6);
     gain.connect(this.ducker);
     const hot = ctx.createGain();
     hot.gain.value = this.heat;
     hot.connect(gain);
-    this.decks.push({ name, gain, hot, next: t + 0.1, index: 0, stopAt: Infinity });
+    this.decks.push({ name, gain, hot, next: t, index, stopAt: Infinity });
   }
   private schedule(): void {
     const ctx = this.ctx!;
     if (ctx.state !== 'running') return;
     const now = ctx.currentTime;
     this.decks = this.decks.filter((d) => {
-      if (now < d.stopAt + 1.5) return true;
+      if (now < d.stopAt + 2.5) return true;
       d.gain.disconnect();
       return false;
     });
@@ -213,37 +251,133 @@ class Audio {
         for (const v of song.steps[d.index].voices) if (!v.hot || this.heat > 0 || d.hot.gain.value > 0.02) this.playVoice(v, d);
         d.next += song.stepSeconds;
         d.index = (d.index + 1) % song.steps.length;
+        if (!d.index && d.stopAt === Infinity) this.passOn(d);
       }
     }
   }
+  /** All the way round. Somebody else has a turn, and this one rings out. */
+  private passOn(d: Deck): void {
+    const { wanted } = this;
+    const to = wanted && (d.name === wanted ? PARTNER[wanted] : wanted);
+    if (!to) return;
+    d.stopAt = d.next;
+    this.spots.delete(to);
+    this.startDeck(to, d.next - this.ctx!.currentTime + (isBattle(to) ? 0 : 0.5), 0.05);
+  }
+  /** Plays a song through as fast as it can be worked out, for anybody who wants to measure it. */
+  async render(name: SongName, heat = 0, rate = 32000): Promise<AudioBuffer> {
+    const song = SONGS[name];
+    const ctx = new OfflineAudioContext(2, Math.ceil((song.steps.length * song.stepSeconds + 2.5) * rate), rate);
+    const a = new Audio();
+    a.build(ctx);
+    a.master.gain.value = 0.8;
+    a.music.gain.value = 0.35;
+    a.heat = heat;
+    a.startDeck(name, 0.05, 0.05);
+    const [d] = a.decks;
+    // A second at a time, the way that it goes when it is played for real.
+    let i = 0;
+    const ahead = (until: number) => { for (; i < song.steps.length && d.next < until; i++, d.next += song.stepSeconds) for (const v of song.steps[i].voices) if (!v.hot || heat) a.playVoice(v, d); };
+    ahead(1.2);
+    for (let t = 1; t < ctx.length / rate; t++) void ctx.suspend(t).then(() => { ahead(t + 1.2); return ctx.resume(); });
+    return ctx.startRendering();
+  }
   private playVoice(v: Voice, d: Deck): void {
     const out = v.hot ? d.hot : d.gain;
+    const at = d.next + v.late;
     const opt = { attack: v.attack, echo: v.echo && d.stopAt === Infinity, out };
-    if (v.wave === 'noise') this.hiss(v.hz > 5000 ? 'highpass' : 'bandpass', v.hz, v.toHz, d.next, v.len, v.vol, opt);
-    else if (v.wave === 'strings') this.bow(v, d.next, out);
-    // A held key rings on into the next bar.
-    else this.tone(v.wave, v.hz, v.toHz, d.next, v.wave === 'piano' ? Math.max(1.5, v.len * 1.7) : v.len, v.vol, opt);
+    if (v.wave === 'noise') this.hiss(v.hz > 5000 ? 'highpass' : 'bandpass', v.hz, v.toHz, at, v.len, v.vol, opt);
+    else if (HELD.includes(v.wave)) this.sustain(v, at, out);
+    else if (PLUCKED.includes(v.wave)) this.string(v, at, out);
+    else this.tone(v.wave, v.hz, v.toHz, at, v.len, v.vol, opt);
   }
-  /** Two players a hair out of tune with each other, swelling and dying away. */
-  private bow(v: Voice, at: number, out: AudioNode): void {
+  /** One string of a lute or a harp, worked out once and kept. */
+  private string(v: Voice, at: number, out: AudioNode): void {
     const ctx = this.ctx!;
+    const wave = v.wave as Plucked;
+    const key = `${wave}${v.midi}`;
+    let buffer = this.strings.get(key);
+    if (!buffer) {
+      const data = pluck(ctx.sampleRate, v.hz, wave);
+      buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      buffer.getChannelData(0).set(data);
+      this.strings.set(key, buffer);
+    }
+    const ring = Math.min(Math.max(wave === 'harp' ? 1.5 : 1, v.len * 1.5), buffer.length / ctx.sampleRate);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(v.vol, at);
+    g.gain.setValueAtTime(v.vol, at + ring * 0.7);
+    g.gain.linearRampToValueAtTime(0, at + ring);
+    g.connect(out);
+    if (v.echo) g.connect(this.hall);
+    const s = ctx.createBufferSource();
+    s.buffer = buffer;
+    s.connect(g);
+    s.start(at);
+    s.stop(at + ring + 0.02);
+    s.onended = () => g.disconnect();
+  }
+  /** One waver, shared by everybody who wavers by that much. */
+  private wobble(cents: number): GainNode {
+    let g = this.wobbles.get(cents);
+    if (!g) {
+      const o = this.ctx!.createOscillator();
+      o.frequency.value = 4.7 + cents * 0.09;
+      g = this.ctx!.createGain();
+      g.gain.value = cents;
+      o.connect(g);
+      o.start();
+      this.wobbles.set(cents, g);
+    }
+    return g;
+  }
+  /** Somebody bowing, blowing or singing: it swells, it stays, and it stops. */
+  private sustain(v: Voice, at: number, out: AudioNode): void {
+    const ctx = this.ctx!;
+    const p = PLAYERS[v.wave as Held];
     const g = ctx.createGain();
     const rise = Math.min(v.attack, v.len * 0.5);
     g.gain.setValueAtTime(0, at);
     g.gain.linearRampToValueAtTime(v.vol, at + rise);
-    g.gain.setValueAtTime(v.vol, at + Math.max(rise, v.len * 0.72));
-    g.gain.linearRampToValueAtTime(0, at + v.len + 0.25);
+    g.gain.setValueAtTime(v.vol, at + Math.max(rise, v.len * (p.stop > 0.2 ? 0.72 : 0.9)));
+    g.gain.linearRampToValueAtTime(0, at + v.len + p.stop);
     g.connect(out);
-    g.connect(this.hall);
-    [-6, 6].forEach((cents, i) => {
+    if (v.echo) g.connect(this.hall);
+    let into: AudioNode = g;
+    if (p.dull) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = p.dull;
+      f.connect(g);
+      into = f;
+    }
+    if (p.breath) {
+      const s = ctx.createBufferSource();
+      s.buffer = this.noise;
+      s.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = Math.min(6000, v.hz * 2.5);
+      const puff = ctx.createGain();
+      puff.gain.setValueAtTime(p.breath, at);
+      puff.gain.linearRampToValueAtTime(p.breath * 0.2, at + Math.min(0.12, v.len));
+      s.connect(f);
+      f.connect(puff);
+      puff.connect(g);
+      s.start(at, Math.random() * 0.9);
+      s.stop(at + v.len + p.stop);
+      s.onended = () => puff.disconnect();
+    }
+    p.cents.forEach((cents, i) => {
       const o = ctx.createOscillator();
-      o.setPeriodicWave(this.waves.get('strings')!);
+      o.setPeriodicWave(this.waves.get(v.wave)!);
       o.frequency.value = v.hz;
       o.detune.value = cents;
-      o.connect(g);
+      if (p.wobble && v.len > 0.35) this.wobble(p.wobble).connect(o.detune);
+      o.connect(into);
       o.start(at);
-      o.stop(at + v.len + 0.3);
-      if (i) o.onended = () => g.disconnect();
+      o.stop(at + v.len + p.stop + 0.05);
+      if (i === p.cents.length - 1) o.onended = () => { g.disconnect(); if (into !== g) into.disconnect(); };
     });
   }
 

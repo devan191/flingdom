@@ -4,6 +4,7 @@ import { save } from '../store';
 import { RELIC_BY_ID } from '../sim/relics';
 import { MONSTERS, type MonsterKind } from '../sim/defs';
 import type { MapNode } from './map';
+import { homeOf, rank } from './meta';
 import { addUnit, gainRelic, heal, here, leaveNode, levelUp, rngFor, rollRelics, type RunState } from './state';
 import type { BattleResult, NodeKind } from './types';
 
@@ -97,18 +98,19 @@ const GROWS = [2, 7];
 export function won(r: RunState, b: BattleResult): News[] {
   const { kind } = here(r)!;
   const news: News[] = [];
-  r.gold += b.gold;
-  r.stats.goldEarned += b.gold;
-  save.totals.gold += b.gold;
+  const home = homeOf('story');
+  const coins = b.gold + [0, 15, 30, 50][rank('sofa', home)];
+  r.gold += coins;
+  r.stats.goldEarned += coins;
+  save.totals.gold += coins;
   r.grown ??= {};
   for (const u of [...r.roster]) {
     const n = r.grown[u.kind] = (r.grown[u.kind] ?? 0) + 1;
-    if (n !== GROWS[u.level - 1]) continue;
+    if (u.level >= 3 || n < GROWS[u.level - 1] - rank('nursery', home)) continue;
     levelUp(r, r.roster.indexOf(u));
     news.push({ title: `${nameOf(u.kind)} has grown stronger`, body: u.level === 2 ? MONSTERS[u.kind].evolvedHint : 'Hits harder than before.', icon: `${u.kind}-idle` });
   }
   fallIn(r);
-  save.deeds += kind === 'boss' ? 8 : kind === 'elite' ? 3 : 1;
   if (kind === 'elite') news.push(...find(r, 'spoils', 'uncommon'));
   if (kind === 'boss') heal(r, r.maxHearts);
   leaveNode(r);

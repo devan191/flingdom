@@ -21,7 +21,7 @@ export class Summary extends Phaser.Scene {
     const r = run();
     if (r.mode === 'story') return this.chapter();
     backdrop(this, r.phase === 'won' ? 3 : r.region, r.phase === 'won' ? 0.35 : 0.65);
-    const m = enter(this, 'title');
+    const m = enter(this, r.phase === 'won' ? 'party' : 'dust');
     if (r.phase === 'won') this.ending(m, r);
     else {
       audio.lose();
@@ -37,7 +37,7 @@ export class Summary extends Phaser.Scene {
     if (r.region === 2) return this.third();
     if (r.region > 0) return this.second(names);
     backdrop(this, 0, 0.78);
-    const m = enter(this, 'tea');
+    const m = enter(this, 'hall');
     centred(this, VIEW_W / 2, 62, 'THE END OF THE FIRST PART', 4, C.gold1);
     const bell = pic(this, VIEW_W / 2 - 74, 196, 'keep-bell', 104);
     const lamp = pic(this, VIEW_W / 2 + 74, 196, 'keep-lantern', 112);
@@ -127,22 +127,22 @@ export class Summary extends Phaser.Scene {
     };
     const rows: [string, string][] = [
       ['STOPS CLEARED', String(s.floors)], ['HEROES THROWN OUT', String(s.kills)], ['BLOCKS BROKEN', String(s.blocks)],
-      ['BEST CHAIN', String(s.bestChain)], ['THINGS FLUNG BY HAND', String(s.handFlings)], ['MONSTERS MERGED', String(s.merges)], ['GOLD EARNED', String(s.goldEarned)],
+      ['BEST CHAIN', String(s.bestChain)], ['THINGS FLUNG BY HAND', String(s.handFlings)], ['MONSTERS MERGED', String(s.merges)], ['COINS EARNED', String(s.goldEarned)],
     ];
     rows.forEach(([a, b], i) => row(58, 128 + i * 27, a, b));
     row(58, 336, 'SCORE', String(points), C.gold1);
     label(this, 58, 372, end.best ? 'A NEW RECORD!' : `BEST: ${r.mode === 'daily' ? save.daily[r.date] : save.bestScore}`, 2, end.best ? C.slime1 : C.cream3);
 
-    label(this, 508, 128, 'DEEDS FOR YOUR HOME', 2, C.gold1);
+    label(this, 508, 128, 'COINS SENT HOME', 2, C.gold1);
     // A long list of firsts folds into one line so it always fits.
-    const lines = end.lines.length > 7 ? [...end.lines.slice(0, 6), { name: 'AND OTHER FEATS', deeds: end.lines.slice(6).reduce((n, l) => n + l.deeds, 0) }] : end.lines;
+    const lines = end.lines.length > 7 ? [...end.lines.slice(0, 6), { name: 'AND OTHER FEATS', coins: end.lines.slice(6).reduce((n, l) => n + l.coins, 0) }] : end.lines;
     if (!lines.length) label(this, 508, 160, 'None this time.', 2, C.cream2, 390);
-    lines.forEach((l, i) => row(508, 158 + i * 25, l.name, `+${l.deeds}`, C.butter));
-    pic(this, 524, 380, 'deed', 32);
+    lines.forEach((l, i) => row(508, 158 + i * 25, l.name, `+${l.coins}`, C.butter));
+    pic(this, 524, 380, 'coin-0', 28);
     label(this, 550, 370, `+${end.total}`, 3, C.butter);
-    label(this, 902, 372, `YOU HAVE ${homeOf(r.mode).deeds}`, 2, C.cream1).setOrigin(1, 0);
+    label(this, 902, 372, `AT HOME: ${homeOf(r.mode).coins}`, 2, C.cream1).setOrigin(1, 0);
 
-    const home = button(m, 230, 430, 260, 66, { label: 'GO HOME', sub: 'SPEND DEEDS', scale: 3, tone: 'main', onPress: () => go(this, 'camp', { free: true }) });
+    const home = button(m, 230, 430, 260, 66, { label: 'GO HOME', sub: 'SPEND THE COINS', scale: 3, tone: 'main', onPress: () => go(this, 'camp', { free: true }) });
     button(m, 510, 430, 220, 66, { label: 'RETRY', sub: 'STRAIGHT BACK IN', scale: 3, onPress: () => startRun(this, r.mode === 'daily' ? { mode: 'daily' } : { ascension: r.ascension }) });
     m.onBack = () => go(this, 'title');
     m.setFocus(home.item);

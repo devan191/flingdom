@@ -80,7 +80,7 @@ export function catalogue(): Art {
   for (const { key, frames, draw } of ANIMS) for (let i = 0; i < frames; i++) art[`${key}-${i}`] = () => draw(i);
   return Object.assign(art, {
     'heart-on': () => S.drawHeart(true), 'heart-off': () => S.drawHeart(false), 'crown-on': () => S.drawCrown(true), 'crown-off': () => S.drawCrown(false),
-    star: S.drawStar, deed: S.drawDeed, medal: S.drawMedal, sign: S.drawSign, frostlay: S.drawFrostlay, shield: S.drawShield,
+    star: S.drawStar, medal: S.drawMedal, sign: S.drawSign, frostlay: S.drawFrostlay, shield: S.drawShield,
     bone: S.drawBone, cannonball: S.drawCannonball, arrow: S.drawArrow, spark: S.drawSpark, ember: S.drawEmber, mound: S.drawMound,
     logo: () => drawLogo('THE KNOCK', 10),
   });

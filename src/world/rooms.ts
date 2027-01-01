@@ -54,6 +54,13 @@ export const THEMES: Theme[][] = [
   ],
 ];
 const SONGS: SongName[] = ['region0', 'region1', 'region2', 'region3'];
+/** What is playing at a stop on the road: the town's own tune, the walk between, somebody's kitchen, or whoever is waiting at the end of it. */
+export function songAt(region: number, indoors: boolean, kind: string): SongName {
+  if (indoors) return (['inn', 'inn', 'tavern', 'psalm'] as const)[region];
+  if (kind === 'start') return SONGS[region];
+  if (kind === 'rest') return 'inn';
+  return kind === 'boss' ? 'omen' : (['road0', 'road1', 'road2', 'road3'] as const)[region];
+}
 
 /** Fills the edges of a road with the scenery of a theme, leaving [from, to] clear. */
 function dress(room: Room, theme: Theme, rng: () => number, clear: [number, number] | null): void {
@@ -85,16 +92,16 @@ const thing = (k: Scenery, x: number, y = -8, more: Partial<Thing> = {}): Thing 
 /** Rooms that belong to the story rather than to a road. */
 export function setRoom(set: SetName, region: number): Room {
   if (set === 'hall') {
-    const room = empty(3, 2060, { floor: 'hall', indoors: true, song: 'tea', start: 440, anchor: 440 });
+    const room = empty(3, 2060, { floor: 'hall', indoors: true, song: 'hall', start: 440, anchor: 440 });
     room.things.push(thing('throne', 440, -6), thing('banner', 250, -10, { look: undefined }), thing('candles', 330, -4), thing('candles', 550, -4, { look: undefined }),
       thing('window', 660, -34, { look: LOOKS.window![1] }), thing('portrait', 830, -50), thing('column', 960), thing('shelf', 1090, -8, { look: LOOKS.shelf![1] }), thing('shelf', 1226, -8), thing('candles', 1330, -4, { look: undefined }),
       thing('cupboard', 1430, -6), thing('column', 1540, -8, { look: undefined }), thing('window', 1650, -34), thing('stove', 1780, -6), thing('door', 1950, -10), thing('column', 90, -8, { look: undefined }));
     return room;
   }
-  if (set === 'door') return { ...empty(3, 960, { floor: 'hall', indoors: true, song: 'tea' }), things: [thing('column', 90), thing('window', 230, -34), thing('candles', 370, -6), thing('portrait', 520, -50, { look: undefined }), thing('candles', 660, -6), thing('door', 820, -14)] };
+  if (set === 'door') return { ...empty(3, 960, { floor: 'hall', indoors: true, song: 'hall' }), things: [thing('column', 90), thing('window', 230, -34), thing('candles', 370, -6), thing('portrait', 520, -50, { look: undefined }), thing('candles', 660, -6), thing('door', 820, -14)] };
   if (set === 'throne') return { ...empty(3, 960, { floor: 'hall', indoors: true, song: 'king' }), things: [thing('column', 90), thing('window', 230, -34), thing('banner', 380, -10), thing('window', 560, -34), thing('column', 860), thing('candles', 470, -4)] };
   if (set === 'gate') {
-    const room = empty(3, 1500, { song: 'tea', anchor: 480 });
+    const room = empty(3, 1500, { song: 'hall', anchor: 480 });
     room.things.push(thing('darkhouse', 330, -8, { behind: true }), thing('opengate', 230, -10, { look: '> Your own front gate, from the outside. It is a great deal bigger than you thought. A long way back, you can see the door.' }), thing('hedge', 440), thing('grave', 590, -4),
       thing('milestone', 680, -4, { look: `> It is only a rock. It has a B on it, cut very neatly.
         gloam: Where did you find a stone, out here?
@@ -104,7 +111,7 @@ export function setRoom(set: SetName, region: number): Room {
       thing('mailbox', 1290, -4, { look: '> It is so full that the lid has come off. The rain has got into the letters, and every one of them has run, except for the word at the top. It says "PLEASE".' }), thing('topiary', 1400));
     return room;
   }
-  if (set === 'camp') return { ...empty(region, 960, { song: 'tea' }), things: [thing('tent', 760, -2), thing(region === 1 ? 'pine' : region === 2 ? 'crates' : region === 3 ? 'wirewillow' : 'oak', 150), thing('luggage', 640, 6)] };
+  if (set === 'camp') return { ...empty(region, 960, { song: 'camp' }), things: [thing('tent', 760, -2), thing(region === 1 ? 'pine' : region === 2 ? 'crates' : region === 3 ? 'wirewillow' : 'oak', 150), thing('luggage', 640, 6)] };
   // --- the way home ---
   if (set === 'homegate' || set === 'graveside') {
     const room = empty(3, 1500, { anchor: 760, start: 760 });

@@ -35,7 +35,7 @@ export class Codex extends Phaser.Scene {
   create(data: { tab?: number }): void {
     const tab = data.tab ?? 0;
     backdrop(this, 3, 0.65);
-    const m = enter(this, 'title');
+    const m = enter(this, 'inn');
     button(m, 10, 8, 100, 44, { label: 'BACK', tone: 'quiet', onPress: () => go(this, 'title') });
     m.onBack = () => go(this, 'title');
     const list = entries(tab);

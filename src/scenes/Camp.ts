@@ -8,13 +8,13 @@ import { checkAchievements } from '../run/progress';
 import { ENGINES, type EngineKind } from '../sim/defs';
 import { persist, save } from '../store';
 import { ensureCamp } from './textures';
-import { box, button, centred, confirm, deeds, enter, go, hotspot, label, tile, toastAchievements, type Button, type Menu } from './ui';
+import { box, button, centred, confirm, enter, go, hotspot, label, pic, purse as purseAt, tile, toastAchievements, type Button, type Menu } from './ui';
 import { moreHearts, parkRun, resumeRun, savedRun } from '../run/state';
 import { wrap } from '../run/wrap';
 
 const wrapTo = (s: string, w: number) => wrap(s, w, 2);
 
-/** Home: spend deeds on rooms, choose how friends are thrown, then go back to the road. Free Play has a home of its own, and sets out from it. */
+/** Home: spend coins on rooms, choose how friends are thrown, then go back to the road. Free Play has a home of its own, and sets out from it. */
 export class Camp extends Phaser.Scene {
   private chosen = 0;
   private hard = -1;
@@ -34,11 +34,11 @@ export class Camp extends Phaser.Scene {
     this.add.image(VIEW_W / 2, 270, ensureCamp(this)).setDepth(0);
     this.add.rectangle(VIEW_W / 2, 270, 960, 540, num(C.ink), 0.45).setDepth(1);
     this.add.rectangle(VIEW_W / 2, 455, 960, 170, num(C.ink), 0.6).setDepth(1);
-    const m = enter(this, 'map');
+    const m = enter(this, free ? 'map' : 'hall');
     button(m, 10, 8, 100, 44, { label: 'BACK', tone: 'quiet', onPress: () => go(this, 'title') });
     m.onBack = () => go(this, 'title');
     centred(this, VIEW_W / 2, 12, free ? 'FREE PLAY' : 'THE CASTLE, WHILE YOU ARE OUT', 3, C.gold1);
-    const purse = deeds(this, 850, 30, purseOf);
+    const purse = purseAt(this, 840, 30, purseOf);
 
     const W = 226;
     const paints: (() => void)[] = [];
@@ -48,6 +48,7 @@ export class Camp extends Phaser.Scene {
       const g = this.add.graphics().setDepth(11);
       const name = label(this, x + 12, y + 11, u.name, 2, C.cream0);
       const cost = label(this, x + W - 12, y + 36, '', 2, C.butter).setOrigin(1, 0);
+      const coin = pic(this, 0, y + 44, 'coin-0', 16).setDepth(12);
       let focused = false;
       const paint = () => {
         const n = rank(u.id, purseOf);
@@ -58,8 +59,9 @@ export class Camp extends Phaser.Scene {
           g.fillStyle(num(C.ink)).fillRect(x + 12 + k * 18, y + 38, 14, 12).fillStyle(num(k < n ? C.gold1 : C.cream4)).fillRect(x + 13 + k * 18, y + 39, 12, 10);
           if (k < n) g.fillStyle(num(C.gold0)).fillRect(x + 14 + k * 18, y + 40, 4, 3);
         });
-        name.setTint(num(n || c! <= purseOf.deeds ? C.cream0 : C.cream2));
-        cost.setText(c === null ? 'DONE' : `${c}`).setTint(num(c === null ? C.slime1 : c <= purseOf.deeds ? C.butter : C.cream3));
+        name.setTint(num(n || c! <= purseOf.coins ? C.cream0 : C.cream2));
+        cost.setText(c === null ? 'DONE' : `${c}`).setTint(num(c === null ? C.slime1 : c <= purseOf.coins ? C.butter : C.cream3));
+        coin.setVisible(c !== null).setX(x + W - 24 - cost.width);
       };
       paints.push(paint);
       hotspot(m, x, y, W, 62, { press: () => { audio.click(); show(i); }, paint: (f) => { focused = f; paint(); } });
@@ -85,7 +87,7 @@ export class Camp extends Phaser.Scene {
         label(this, 34, 290, n ? `NOW: ${ranks[n - 1]}` : `${u.name}: Still under a dust sheet`, 2, C.cream2, 660),
         label(this, 34, 324, c === null ? 'Finished. It looks wonderful.' : `NEXT: ${ranks[n]}`, 2, c === null ? C.slime1 : C.cream0, 660),
       ];
-      build = button(m, 716, 288, 214, 60, { label: c === null ? 'DONE' : `OPEN IT FOR ${c}`, tone: 'main', enabled: c !== null && c <= purseOf.deeds, onPress: () => {
+      build = button(m, 716, 288, 214, 60, { label: c === null ? 'DONE' : 'OPEN IT', sub: c === null ? '' : `${c} COINS`, tone: 'main', enabled: c !== null && c <= purseOf.coins, onPress: () => {
         if (!buyUpgrade(u.id, purseOf)) return void audio.denied();
         audio.buy();
         const r = waiting();

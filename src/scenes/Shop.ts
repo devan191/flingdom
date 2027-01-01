@@ -71,7 +71,7 @@ export class Shop extends Phaser.Scene {
     show(this.chosen);
 
     const service = (x: number, name: string, price: number, on: boolean, act: () => void) =>
-      button(m, x, 340, 222, 62, { label: name, sub: on || price ? `${price} GOLD` : '', enabled: on && r.gold >= price, onPress: act });
+      button(m, x, 340, 222, 62, { label: name, sub: on || price ? `${price} COINS` : '', enabled: on && r.gold >= price, onPress: act });
     service(story ? 252 : 20, 'HEAL 1 HEART', priceOf(r, PRICES.heal), !s.healed && r.hearts < r.maxHearts, () => { if (buyHeal(r)) { audio.heart(true); this.again(); } });
     const train = priceOf(r, PRICES.train);
     if (!story) service(252, 'TRAIN A MONSTER', train, !s.trained && r.roster.some((u) => u.level < 3), () =>

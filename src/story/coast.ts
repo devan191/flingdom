@@ -146,7 +146,7 @@ export const COAST_SCENES: Record<string, [SetName, number, string, string?]> = 
     @item lantern
     @wait 1900
     @item none
-    > Fizz did not shout for the rest of that day. It was extremely quiet. Nobody liked it at all.`, 'tea'],
+    > Fizz did not shout for the rest of that day. It was extremely quiet. Nobody liked it at all.`, 'dust'],
 
   'ruin-5': ['ruin', 2, `
     @party -200
@@ -511,7 +511,7 @@ export const COAST_SCENES: Record<string, [SetName, number, string, string?]> = 
     @wait 1500
     @fade out 1500
     > Nobody slept much. Every so often somebody turned over, and began to say something, and then said that it was nothing, and good night.
-    @wait 700`, 'region2'],
+    @wait 700`, 'camp'],
 
   // --- Captain Escrow ---------------------------------------------------------------------
   'before-2': ['boss', 2, `
@@ -593,7 +593,7 @@ export const COAST_SCENES: Record<string, [SetName, number, string, string?]> = 
     @walk escrow 200 44 110
     escrow (panic): ALL HANDS! ALL HANDS ON DECK! HE SHAN'T HAVE HER! NOT WHILE I'M CAPTAIN!
     @wait 700
-    > But it was running down into his beard, and he could not very well wipe it, with everybody looking.`, 'boss'],
+    > But it was running down into his beard, and he could not very well wipe it, with everybody looking.`, 'omen'],
 
   'after-2': ['boss', 2, `
     @party -190

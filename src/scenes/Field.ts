@@ -21,7 +21,7 @@ import { ARRIVE, SEE, type Quest } from '../story/row';
 import { CAST, PARTY, type Speaker } from '../story/script';
 import { pendingScene, ruinScene } from '../story/when';
 import { arrival, beyond, ENDS, Ground, HAND_MADE, makePlace, type Exit, type P, type Place, type Prop, type Side, type Soul, type Stop, type Way } from '../world/places';
-import { sizeOf, type Room } from '../world/rooms';
+import { sizeOf, songAt, type Room } from '../world/rooms';
 import { Coach } from './coach';
 import { DUSK, reducedMotion } from './fx';
 import { ensureScenery, faceTexture, glow, groundTexture, portalTexture } from './textures';
@@ -99,7 +99,7 @@ export class Field extends World {
     at.x = at.y = undefined;
     this.eye = { x: this.came.x, y: this.came.y };
     const indoors = !!this.place_.paper;
-    return { region: r.region, floor: r.region as 0, indoors, width: this.ground.w, things: [], people: [], anchor: this.came.x, start: this.came.x, song: (['region0', 'region1', 'region2', 'region3'] as const)[r.region] };
+    return { region: r.region, floor: r.region as 0, indoors, width: this.ground.w, things: [], people: [], anchor: this.came.x, start: this.came.x, song: songAt(r.region, indoors, kind) };
   }
   /** The roads on from the stop where you last settled something. */
   private waysOn(r: RunState): Map<Way, number> {

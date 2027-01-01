@@ -124,7 +124,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
   gulp: mon('GULP', 'EVENT HORIZON', 'INHALE', 'Opens a hungry void that drags everything in', 'A bigger void that explodes when full', 'rare', 11, 3.4, 0.1, [0.8, 1, 2, 1]),
   mole: mon('DIGBY', 'TREMORJAW', 'DIG', 'Tunnels underground and erupts under the foundations', 'Erupts 3 times along the tunnel', 'uncommon', 11, 4.2, 0.05, [1.2, 1.4, 2, 1.4]),
   bones: mon('RATTLES', 'OSSUARY', 'SCATTER', 'Bursts into 8 piercing bones', 'Bursts into 16 piercing bones', 'uncommon', 10, 3.2, 0.25, [0.9, 1.5, 2.4, 1.6]),
-  mimic: mon('NIBBLES', 'GLUTTON', 'CHOMP', 'Swallows blocks whole and pays double gold', 'Swallows everything nearby for triple gold', 'rare', 12, 4, 0.1, [1, 1.4, 2, 1.6]),
+  mimic: mon('NIBBLES', 'GLUTTON', 'CHOMP', 'Swallows blocks whole and pays double coins', 'Swallows everything nearby for triple coins', 'rare', 12, 4, 0.1, [1, 1.4, 2, 1.6]),
 };
 export const MONSTER_KINDS = Object.keys(MONSTERS) as MonsterKind[];
 /** Damage and ability strength per level. */
@@ -164,7 +164,7 @@ export const FOES: Record<FoeKind, FoeDef> = {
   jester: foe('JESTER', 'Cartwheels out of the way once per throw.', 18, 17, 27, 26, 3),
   bard: foe('BARD', 'While the song lasts, heroes take less harm.', 18, 18, 27, 24, 3),
   alchemist: foe('ALCHEMIST', 'Full of potions. Handle roughly.', 18, 18, 28, 24, 2),
-  taxman: foe('TAX MAN', 'Takes gold every turn. Throw him out to get double back.', 26, 18, 29, 20, 2),
+  taxman: foe('TAX MAN', 'Takes coins every turn. Throw him out to get double back.', 26, 18, 29, 20, 2),
   paladin: foe('PALADIN', 'Direct hits bounce off. Try dropping a roof.', 60, 22, 30, 36, 4),
   reginald: foe('SIR REGINALD', 'His fortress walks towards you.', 320, 40, 58, 250, 0, true),
   archmage: foe('THE APPRAISER', 'Bends gravity. Smash the wards to hurt him.', 250, 38, 64, 300, 0, true),

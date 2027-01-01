@@ -210,13 +210,13 @@ describe('events', () => {
 });
 
 describe('progress', () => {
-  it('pays deeds, unlocks rent increases once, and records dailies', () => {
+  it('sends coins home, unlocks rent increases once, and records dailies', () => {
     const r = campaign(5);
     const end = endRun(r);
     expect(end).toMatchObject({ won: true, best: true, unlockedAscension: 1 });
-    expect(end.total).toBeGreaterThan(40);
-    expect(save.free.deeds).toBe(end.total);
-    expect(save.deeds).toBe(0);
+    expect(end.total).toBeGreaterThan(800);
+    expect(save.free.coins).toBe(end.total);
+    expect(save.coins).toBe(0);
     const again = endRun(campaign(6));
     expect(again.total).toBeLessThan(end.total);
     expect(again.unlockedAscension).toBeNull();
@@ -228,7 +228,7 @@ describe('progress', () => {
     const r = newRun({ seed: 1 });
     Object.assign(r.stats, { floors: 6, elites: 0, bosses: 0 });
     endRun(r);
-    expect(UPGRADES.some((u) => u.costs[0] <= save.free.deeds)).toBe(false); // 5 deeds: nearly there...
+    expect(UPGRADES.some((u) => u.costs[0] <= save.free.coins)).toBe(false); // 100 coins: nearly there...
     checkAchievements(r, result());
     expect(buyUpgrade('sofa', save.free)).toBe(true); // ...and the first achievement tips it over
     expect(rank('sofa', save.free)).toBe(1);
@@ -241,15 +241,15 @@ describe('progress', () => {
     expect(ACHIEVEMENTS).toHaveLength(20);
   });
   it('starts a rewritten story again for old players, and keeps everything else', () => {
-    const { tale, ...old } = { ...blankSave(), deeds: 40, wins: 2, story: ['legend', 'home'], heard: ['x'] };
+    const { tale, ...old } = { ...blankSave(), coins: undefined, deeds: 40, wins: 2, story: ['legend', 'home'], heard: ['x'] };
     const s = parseSave(JSON.stringify(old));
-    expect([s.story, s.heard, s.deeds, s.wins, s.tale]).toEqual([[], [], 40, 2, tale]);
+    expect([s.story, s.heard, s.coins, s.wins, s.tale]).toEqual([[], [], 800, 2, tale]);
     expect(parseSave(JSON.stringify({ ...s, story: ['legend'] })).story).toEqual(['legend']);
   });
   it('shrugs off broken save files', () => {
     for (const bad of [null, '', '{', '[]', '7', 'null', '{"deeds":"lots","settings":{"speed":99,"music":-4},"run":{"v":1},"seen":5,"upgrades":{"sofa":"x","hearth":1}}']) {
       const s = parseSave(bad);
-      expect(typeof s.deeds).toBe('number');
+      expect(Number.isFinite(s.coins)).toBe(true);
       expect(s.settings.speed).toBe(1);
       expect(s.settings.music).toBeGreaterThanOrEqual(0);
       expect(Array.isArray(s.seen.monsters)).toBe(true);
@@ -326,7 +326,7 @@ describe('two runs at once', () => {
 describe('Free Play', () => {
   beforeEach(() => setRun(null));
   /** Everything about the story that a player would notice changing. */
-  const tale = () => JSON.stringify([save.run, save.story, save.heard, save.deeds, save.upgrades, save.engine, save.taught]);
+  const tale = () => JSON.stringify([save.run, save.story, save.heard, save.coins, save.upgrades, save.engine, save.taught]);
 
   it('never touches the story, whatever happens in it', () => {
     save.story = ['legend', 'q/walked'];
@@ -341,7 +341,7 @@ describe('Free Play', () => {
       endRun(r);
       setRun(null);
     }
-    save.free.deeds = 999;
+    save.free.coins = 99999;
     for (const u of UPGRADES) while (buyUpgrade(u.id, save.free));
     save.free.engine = 'cannon';
     expect(tale()).toBe(before);
@@ -391,9 +391,56 @@ describe('Free Play', () => {
     expect([first('normal'), first('story')]).toEqual([false, false]);
   });
   it('picks up a journey from before there was a story', () => {
-    const { freeRun: _, free: __, ...old } = { ...blankSave(), tale: 0, run: newRun({ seed: 21 }), deeds: 12 };
+    const { freeRun: _, free: __, ...old } = { ...blankSave(), tale: 0, run: newRun({ seed: 21 }), coins: undefined, deeds: 12 };
     const s = parseSave(JSON.stringify(old));
-    expect([s.run, s.freeRun?.seed, s.deeds, s.free.deeds]).toEqual([null, 21, 12, 0]);
+    expect([s.run, s.freeRun?.seed, s.coins, s.free.coins]).toEqual([null, 21, 240, 0]);
+  });
+});
+
+describe('coins', () => {
+  beforeEach(() => setRun(null));
+  const sofa = () => UPGRADES.find((u) => u.id === 'sofa')!.costs[0];
+  it('are the same coins on the road and at home', () => {
+    setRun(newRun({ mode: 'story', seed: 11 }));
+    run().gold = sofa() + 30;
+    parkRun();
+    const home = homeOf('story');
+    expect(home.coins).toBe(sofa() + 30);
+    expect(buyUpgrade('sofa', home)).toBe(true);
+    expect(buyUpgrade('sofa', home)).toBe(false);
+    expect([savedRun('run')!.gold, save.coins, save.free.coins, save.upgrades.sofa]).toEqual([30, 0, 0, 1]);
+  });
+  it('are not lost when the story is begun again, and do not grow either', () => {
+    setRun(newRun({ mode: 'story', seed: 11 }));
+    run().gold = 500;
+    parkRun();
+    startOver();
+    expect(homeOf('story').coins).toBe(500);
+    setRun(newRun({ mode: 'story', seed: 12 }));
+    expect([run().gold, save.coins, homeOf('story').coins]).toEqual([500, 0, 500]);
+  });
+  it('are what the old deeds turn into, once', () => {
+    const story = newRun({ mode: 'story', seed: 11 });
+    story.gold = 70;
+    const { coins: _, free: { coins: __, ...free }, ...rest } = { ...blankSave(), run: story };
+    const s = parseSave(JSON.stringify({ ...rest, deeds: 5, free: { ...free, deeds: 3 } }));
+    expect([s.run!.gold, s.coins, s.free.coins]).toEqual([170, 0, 60]);
+    const again = parseSave(JSON.stringify(s));
+    expect([again.run!.gold, again.coins, again.free.coins]).toEqual([170, 0, 60]);
+  });
+  it('turn up down the back of the sofa, and the nursery hurries everybody along', () => {
+    const play = (up: Record<string, number>) => {
+      save.upgrades = up;
+      save.story = ['q/walked'];
+      const r = newRun({ mode: 'story', seed: 11 });
+      enterNode(r, 0);
+      const b = result({ gold: 100 });
+      applyBattle(r, b);
+      won(r, b);
+      return [r.gold, r.roster[0].level];
+    };
+    expect(play({})).toEqual([100, 1]);
+    expect(play({ sofa: 2, nursery: 1 })).toEqual([130, 2]);
   });
 });
 
